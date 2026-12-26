@@ -30,14 +30,16 @@
 <div id="panel" class="hidden"></div>
 
 <div id="touch" class="hidden">
+  <!-- Joystick flotante: nace donde apoyas el pulgar en la mitad izquierda -->
+  <div id="joyzone" aria-label="Zona de movimiento"></div>
   <div id="joy"><div id="joy-knob"></div></div>
+  <div id="joy-hint">◯<span>apoya el pulgar</span></div>
+  <!-- Solo botones con decisión; usar/descansar es automático por contexto -->
   <div id="touchbtns">
     <button data-act="melee" id="btn-melee" class="big" title="Golpear al ritmo (J)">👊<span>Golpe</span></button>
     <button data-act="shoot" title="Disparar (Q)">🔫<span>Disparo</span></button>
-    <button data-act="interact" title="Usar (E)">✋<span>Usar</span></button>
     <button data-act="run" title="Correr (Shift)">🏃<span>Correr</span></button>
     <button data-act="light" title="Linterna (F)">🔦<span>Luz</span></button>
-    <button data-act="rest" title="Dormir (R)">💤<span>Dormir</span></button>
   </div>
 </div>
 
@@ -62,7 +64,7 @@
       <button id="btn-new" class="ghost">Nueva partida</button>
       <button id="btn-cover-help" class="ghost">Cómo sobrevivir</button>
     </div>
-    <div class="cover-foot">PC: WASD · Shift correr · J golpe al ritmo · E usar · F linterna · Q disparar · R dormir · N sonido · 🔊 escucha: los gemidos llegan de lejos &nbsp;·&nbsp; Móvil: joystick y botones, en horizontal</div>
+    <div class="cover-foot">PC: WASD · Shift correr · J golpe al ritmo · F linterna · Q disparar · N sonido · 🔊 escucha: los gemidos llegan de lejos &nbsp;·&nbsp; Móvil: joystick flotante y botones con decisión, en horizontal; hablar, bici, atrancar y descansar pasan solos al acercarte</div>
   </div>
 </div>
 

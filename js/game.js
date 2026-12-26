@@ -38,7 +38,7 @@
   }
   resize();
 
-  let seed = 'ciudad-1', world, player, zombies = [], npcs = [], particles = [], floaters = [];
+  let seed = 'ciudad-1', world, player, zombies = [], npcs = [], fauna = [], particles = [], floaters = [];
   let looted = new Set(), deadZombies = new Set(), doorStates = {}, timeH = 9, day = 1, noise = null, noiseT = 0;
   let started = false, paused = false, cam = { x: 0, y: 0 }, keys = {}, joy = { x: 0, y: 0 }, touchRun = false;
   let companion = null, discovered = new Set(), partsFound = new Set(), kills = 0, survivorNo = 1;
@@ -46,6 +46,10 @@
   let explored = new Set(), exploredMarkT = 0;
   let rhythm = { active: false, t: 0, period: 0.9, target: null }, beatShown = false;
   let audioFireSources = [], groanCd = 0;
+  // Contexto automático: sin botón «usar». Acercarte y quedarte un instante
+  // habla, monta la bici, atranca o descansa según el sitio; moverte cancela.
+  let autoCtx = { key: null, t: 0, label: '' }, autoCd = {};
+  let faunaSoundCd = 0;
   const EXPLORE_CELL = 96;
   const exploreKey = (x, y) => Math.floor(x / EXPLORE_CELL) + ',' + Math.floor(y / EXPLORE_CELL);
   const rnd = () => Math.random();
@@ -146,7 +150,7 @@
     }
     player = newPlayer(world.start.x, world.start.y);
     const p = openPointNear(player.x, player.y, player.r); player.x = p.x; player.y = p.y;
-    companion = null; spawnZombies(); spawnNPCs(); refreshWeather(false); refreshAudioSources();
+    companion = null; fauna = L.generateFauna(world, seed); spawnZombies(); spawnNPCs(); refreshWeather(false); refreshAudioSources();
     cam.x = player.x; cam.y = player.y;
     toast('💡 Has visto una luz encendida a lo lejos. Sigue la flecha, pero cruza cada calle como si te miraran.');
     updateHUD();
@@ -214,7 +218,7 @@
         attrs: s.player.attrs, xp: s.player.xp || {}, ammo: s.player.ammo });
       player.inv.items = s.player.inv || [];
       const p = openPointNear(player.x, player.y, player.r); player.x = p.x; player.y = p.y;
-      spawnZombies(); spawnNPCs(); refreshWeather(false); refreshAudioSources(); cam.x = player.x; cam.y = player.y;
+      fauna = L.generateFauna(world, seed); spawnZombies(); spawnNPCs(); refreshWeather(false); refreshAudioSources(); cam.x = player.x; cam.y = player.y;
       return true;
     } catch (e) { return false; }
   }
@@ -324,12 +328,12 @@
       const def = L.ITEMS[item.item];
       if (def.ammo) {
         player.ammo += def.ammo; looted.add(item.id);
-        toast('🧨 Munición +' + def.ammo + ' (total ' + player.ammo + ')'); emitNoise('loot'); Sound.event('lootAmmo', {}); continue;
+        toast(def.icon + ' ' + def.catLabel + ': ' + def.label + ' +' + def.ammo + ' (total ' + player.ammo + ')'); emitNoise('loot'); Sound.event('lootAmmo', {}); continue;
       }
       if (L.invAdd(player.inv, item.item)) {
         looted.add(item.id); emitNoise('loot');
-        if (def.part) { partsFound.add(def.part); toast('⭐ Pieza de escape: ' + def.label + ' — busca a su especialista'); Sound.event('lootPart', {}); }
-        else { toast(def.icon + ' ' + def.label + ' → mochila (' + player.inv.items.length + '/' + player.inv.capacity + ')'); Sound.event('loot', {}); }
+        if (def.part) { partsFound.add(def.part); toast(def.icon + ' ' + def.catLabel + ': ' + def.label + ' — busca a su especialista'); Sound.event('lootPart', {}); }
+        else { toast(def.icon + ' ' + def.catLabel + ': ' + def.label + ' → mochila (' + player.inv.items.length + '/' + player.inv.capacity + ')'); Sound.event('loot', {}); }
         burst(item.x, item.y, '#f2c14e', 8);
       } else if (!item.warned) {
         item.warned = true;
@@ -494,6 +498,179 @@
     save();
   }
 
+
+  // ---------- Fauna que huye de ti y de los zombis ----------
+  function updateFauna(dt) {
+    faunaSoundCd -= dt;
+    // Amenazas cercanas: tú (más si corres o vas en bici) y zombis próximos.
+    const threats = [{ x: player.x, y: player.y, speed: player.speed,
+      weight: player.crouched ? 0.45 : player.bike ? 1.5 : player.speed > 185 ? 1.35 : 1,
+      radiusMul: player.crouched ? 0.55 : 1 }];
+    for (const z of zombies) {
+      if (z.hp <= 0 || z.downed > 0) continue;
+      if (Math.abs(z.x - player.x) < 1500 && Math.abs(z.y - player.y) < 1500) {
+        threats.push({ x: z.x, y: z.y, speed: z.speed, weight: 1.15 });
+      }
+    }
+    if (noise && noise.radius > 150) {
+      threats.push({ x: noise.x, y: noise.y, speed: 0, weight: 1.3, radiusMul: noise.radius / 220 });
+    }
+    for (const a of fauna) {
+      const dp = Math.hypot(a.x - player.x, a.y - player.y);
+      if (dp > 1900 && a.state !== 'fly') continue; // lejos: duerme, sin coste
+      a.phase += dt * (a.state === 'fly' ? 16 : a.speed > 60 ? 11 : 2.2);
+      const flee = L.faunaFlee(a, threats);
+      if (a.kind === 'pajaro') {
+        if (a.state !== 'fly' && flee.urgency > 0.16) {
+          a.state = 'fly'; a.fleeT = R_GROAN(2.6, 4.6);
+          a.vx = flee.x * 300; a.vy = flee.y * 300;
+          // La bandada delata que algo se mueve: ruido y señal visual.
+          emitNoise('birds', a.x, a.y);
+          if (faunaSoundCd <= 0) { faunaSoundCd = 1.6;
+            Sound.event('birdFlush', { x: a.x, y: a.y }); }
+          burst(a.x, a.y, '#d8c9a8', 3);
+        }
+        if (a.state === 'fly') {
+          a.fleeT -= dt;
+          a.alt = Math.min(1, a.alt + dt * 1.5);
+          const tx = flee.urgency > 0.05 ? flee.x : Math.cos(a.angle);
+          const ty = flee.urgency > 0.05 ? flee.y : Math.sin(a.angle);
+          a.vx += (tx * 430 - a.vx) * Math.min(1, dt * 2.2);
+          a.vy += (ty * 430 - a.vy) * Math.min(1, dt * 2.2);
+          a.x += a.vx * dt; a.y += a.vy * dt;
+          a.speed = Math.hypot(a.vx, a.vy);
+          if (a.speed > 10) a.angle = Math.atan2(a.vy, a.vx);
+          if (a.fleeT <= 0 && flee.urgency < 0.04 && !insideBuilding(a)) {
+            a.state = 'land';
+          }
+        } else if (a.state === 'land') {
+          if (insideBuilding(a)) { a.state = 'fly'; a.fleeT = Math.max(a.fleeT, 1.2); }
+          a.alt = Math.max(0, a.alt - dt * 1.1);
+          a.vx *= Math.exp(-dt * 3); a.vy *= Math.exp(-dt * 3);
+          a.x += a.vx * dt; a.y += a.vy * dt; a.speed = Math.hypot(a.vx, a.vy);
+          if (a.alt <= 0) { a.state = 'perch'; a.homeX = a.x; a.homeY = a.y; a.speed = 0; }
+        } else {
+          // Picotea y da saltitos cerca de casa; de noche duerme quieto.
+          a.wanderT -= dt;
+          if (a.wanderT <= 0) { a.wanderT = R_GROAN(1.5, 5);
+            a.tx = a.homeX + (rnd() - .5) * 130; a.ty = a.homeY + (rnd() - .5) * 130; }
+          const d = Math.hypot(a.tx - a.x, a.ty - a.y);
+          if (!isNight() && d > 12) {
+            moveWithCollision(a, { x: (a.tx - a.x) / d, y: (a.ty - a.y) / d }, dt,
+              { maxSpeed: 52, accel: 420, brake: 520, turnRate: 5, alignFloor: 0.8 });
+          } else { a.vx *= .8; a.vy *= .8; a.speed *= .8; }
+        }
+        continue;
+      }
+      // Mamíferos: pastan/deambulan y salen corriendo de quien se acerque.
+      if (flee.urgency > 0.14) {
+        if (a.state !== 'flee' && faunaSoundCd <= 0) {
+          faunaSoundCd = 1.1;
+          Sound.event('animalFlee', { x: a.x, y: a.y, kind: a.kind });
+          emitNoise('animal', a.x, a.y);
+        }
+        a.state = 'flee'; a.fleeT = 0.9;
+        const sp = a.kind === 'conejo' ? 315 : a.kind === 'gato' ? 285 : 245;
+        // Zigzag del conejo/rata al huir.
+        const zig = a.kind === 'gato' ? 0 : Math.sin(a.phase * 1.7) * 0.38;
+        const ca = Math.cos(zig), sa = Math.sin(zig);
+        const ix = flee.x * ca - flee.y * sa, iy = flee.x * sa + flee.y * ca;
+        moveWithCollision(a, { x: ix, y: iy }, dt,
+          { maxSpeed: sp, accel: 900, brake: 900, turnRate: 4.6, alignFloor: 0.72 });
+      } else if (a.state === 'flee') {
+        a.fleeT -= dt;
+        if (a.fleeT <= 0) { a.state = 'graze'; a.homeX = a.x; a.homeY = a.y; }
+        moveWithCollision(a, null, dt,
+          { maxSpeed: 60, accel: 500, brake: 700, turnRate: 4, alignFloor: 0.8 });
+      } else {
+        a.wanderT -= dt;
+        if (a.wanderT <= 0) { a.wanderT = R_GROAN(2, 7);
+          a.tx = a.homeX + (rnd() - .5) * 260; a.ty = a.homeY + (rnd() - .5) * 260; }
+        const d = Math.hypot(a.tx - a.x, a.ty - a.y);
+        if (d > 18 && rnd() < 0.85) {
+          moveWithCollision(a, { x: (a.tx - a.x) / d, y: (a.ty - a.y) / d }, dt,
+            { maxSpeed: a.kind === 'rata' ? 74 : 58, accel: 460, brake: 560, turnRate: 4.2, alignFloor: 0.8 });
+        } else { a.vx *= .82; a.vy *= .82; a.speed *= .82; }
+      }
+    }
+  }
+
+  // ---------- Contexto automático (sin botón «usar») ----------
+  // Lo que antes era E/R con botón dedicado ahora pasa solo al acercarte y
+  // quedarte un instante: hablar/unirse, montar la bici, atrancar para
+  // dormir y descansar con cansancio. Moverse cancela; en PC, E y R siguen
+  // como atajo manual. Solo quedan botones con decisión: golpe, disparo,
+  // correr y linterna.
+  function autoContext(dt) {
+    for (const k of Object.keys(autoCd)) { autoCd[k] -= dt; if (autoCd[k] <= 0) delete autoCd[k]; }
+    let action = null;
+    const still = player.speed < 46;
+    const b = insideBuilding(player);
+    // Descansar: cama/refugio + cansancio (o noche) + quieto un instante.
+    if (b && (b.beds > 0 || world.refuges.includes(b.id)) && still &&
+        (player.fatigue > 62 || (isNight() && player.fatigue > 40)) && !autoCd.rest) {
+      action = { key: 'rest:' + b.id, label: '💤 Descansando… (muévete para cancelar)',
+        need: 1.5, run: () => { autoCd.rest = 20; rest(); } };
+    }
+    // Atrancar: dentro, junto a la puerta, de noche o con peligro/cansancio.
+    if (!action && b && still && !autoCd['door:' + b.id]) {
+      const dpos = L.doorPos(b), st = exteriorDoor(b);
+      const danger = isNight() || player.fatigue > 55 ||
+        zombies.some(z => z.hp > 0 && Math.hypot(z.x - player.x, z.y - player.y) < 520);
+      if (!st.barricaded && !st.broken && danger &&
+          Math.hypot(dpos.x - player.x, dpos.y - player.y) < 96) {
+        action = { key: 'barricade:' + b.id, label: '🚪 Atrancando la puerta…',
+          need: 1.1, run: () => { autoCd['door:' + b.id] = 14; interact('door'); } };
+      } else if (st.barricaded && Math.hypot(dpos.x - player.x, dpos.y - player.y) < 84 &&
+          player.speed > 60) {
+        // Empujar contra la atrancada desde dentro la desatranca sola.
+        action = { key: 'unbarricade:' + b.id, label: '🚪 Retirando el atranco…',
+          need: 0.55, run: () => { autoCd['door:' + b.id] = 8; interact('door'); } };
+      }
+    }
+    // Gente: acercarte y quedarte habla; si no llevas acompañante, se une.
+    if (!action && still) {
+      for (const n of npcs) {
+        if (autoCd['npc:' + n.id] || companion === n) continue;
+        if (Math.hypot(n.x - player.x, n.y - player.y) < 92 &&
+            L.hasLineOfSight(world, player, n, doorStates)) {
+          action = { key: 'npc:' + n.id,
+            label: '💬 Hablando con ' + n.name + '…',
+            need: 1.15,
+            run: () => { autoCd['npc:' + n.id] = 26; interact('npc'); } };
+          break;
+        }
+      }
+    }
+    // Bici/patines: quedarte junto a ella te monta; parado del todo y sin
+    // mando un rato, te bajas. Dentro de edificios no se monta.
+    if (!action && !player.bike && still && !b && !autoCd.bike) {
+      for (const bike of world.bikes) {
+        if (Math.hypot(bike.x - player.x, bike.y - player.y) < 70 &&
+            L.hasLineOfSight(world, player, bike, doorStates)) {
+          action = { key: 'bike:' + bike.id,
+            label: bike.kind === 'bicicleta' ? '🚲 Montando…' : '🛼 Calzándote los patines…',
+            need: 0.8, run: () => { autoCd.bike = 6; interact('bike'); } };
+          break;
+        }
+      }
+    }
+    if (!action && player.bike && player.speed < 14 && !autoCd.bike) {
+      action = { key: 'dismount', label: '🚲 Bajándote… (muévete para seguir)',
+        need: 1.6, run: () => { autoCd.bike = 6; interact('bike'); } };
+    }
+    if (!action) { if (autoCtx.key) { autoCtx.key = null; autoCtx.t = 0; autoCtx.label = ''; updateHUD(); } return; }
+    if (autoCtx.key !== action.key) {
+      autoCtx.key = action.key; autoCtx.t = 0; autoCtx.label = action.label;
+      addFloater(player.x, player.y - 54, action.label, '#fff8e7'); updateHUD();
+    }
+    autoCtx.t += dt;
+    if (autoCtx.t >= action.need) {
+      autoCtx.key = null; autoCtx.t = 0; autoCtx.label = '';
+      action.run();
+    }
+  }
+
   function update(dt) {
     if (!started || paused) return;
     timeH += dt * (24 / 600);
@@ -546,7 +723,7 @@
     if (player.speed > 198) emitNoise(onBike ? 'bike' : 'run');
     else if (player.speed > 104 && rnd() < dt * 2) emitNoise('walk');
     if (run && player.speed > 160) gainXP('agilidad', dt * .25);
-    autoLoot(); meleeAuto(dt); updateObjective();
+    autoLoot(); meleeAuto(dt); updateObjective(); updateFauna(dt); autoContext(dt);
 
     const playerBuilding = insideBuilding(player);
     const playerLit = player.flashlight || (playerBuilding && playerBuilding.lit);
@@ -814,13 +991,13 @@
   };
   window.__newWorld = () => { startWorld('ciudad-' + Math.floor(rnd() * 99999), false); paused = false; hidePanel(); save(); };
 
-  function interact() {
+  function interact(prefer) {
     let bestDoor = null, bestBuilding = null, bd = 92;
     for (const b of world.buildings) {
       const d = L.doorPos(b), dist = Math.hypot(d.x - player.x, d.y - player.y);
       if (dist < bd && (dist < 58 || L.hasLineOfSight(world, player, d, doorStates))) { bd = dist; bestDoor = d; bestBuilding = b; }
     }
-    if (bestBuilding) {
+    if (bestBuilding && prefer !== 'npc' && prefer !== 'bike') {
       // La puerta se empuja al pasar; E es para atrancarla o desatrancarla.
       const st = exteriorDoor(bestBuilding);
       if (st.broken) { toast('🚪 Esta puerta está rota. Ya no protege de nada.'); Sound.event('doorBang', { x: bestDoor.x, y: bestDoor.y }); return; }
@@ -832,8 +1009,9 @@
         '🚪 Atranco retirado. La puerta vuelve a ser abatible: se empuja al pasar.');
       save(); return;
     }
-    if (player.bike) { player.bike = null; Sound.event('bikeMount', {}); toast('Te bajas. A pie se gira mejor y se hace menos ruido.'); return; }
-    for (const bike of world.bikes) if (Math.hypot(bike.x - player.x, bike.y - player.y) < 66 && L.hasLineOfSight(world, player, bike, doorStates)) {
+    if (prefer === 'door') { Sound.event('ui', {}); return; }
+    if (prefer !== 'npc' && player.bike) { player.bike = null; Sound.event('bikeMount', {}); toast('Te bajas. A pie se gira mejor y se hace menos ruido.'); return; }
+    if (prefer !== 'npc') for (const bike of world.bikes) if (Math.hypot(bike.x - player.x, bike.y - player.y) < 66 && L.hasLineOfSight(world, player, bike, doorStates)) {
       if (insideBuilding(player)) { toast('Dentro no.'); Sound.event('full', {}); return; }
       player.bike = bike; Sound.event('bikeMount', {});
       toast(bike.kind === 'bicicleta' ? '🚲 Bicicleta: rápida, giro amplio, ruido de ruedas.' : '🛼 Patines: rápidos y traicioneros al girar.');
@@ -856,7 +1034,7 @@
     if (def.fatigue) {
       player.fatigue = clamp(player.fatigue + def.fatigue, 0, 100); L.invRemove(player.inv, item);
       Sound.event(item === 'bebida' ? 'drink' : 'eat', {});
-      toast(def.icon + ' ' + def.label + ': cansancio ' + def.fatigue);
+      toast(def.icon + ' ' + def.catLabel + ': ' + def.label + ' · cansancio ' + def.fatigue);
     } else if (item === 'venda') {
       player.health = Math.min(100, player.health + 18); L.invRemove(player.inv, item); Sound.event('medicine', {}); toast('🩹 Venda puesta.');
     } else if (item === 'antibiotico') {
@@ -866,7 +1044,7 @@
       player.health = Math.min(100, player.health + 30); L.invRemove(player.inv, item);
       Sound.event('medicine', {}); toast('💉 Morfina. Todo duele menos un rato.');
     } else {
-      toast(def.icon + ' ' + def.label + (def.weapon ? ' (arma automática al acercarte)' : def.gun ? ' (Q o clic para disparar)' : ''));
+      toast(def.icon + ' ' + def.catLabel + ': ' + def.label + (def.weapon ? ' (arma automática al acercarte)' : def.gun ? ' (Q o clic para disparar)' : ''));
       return;
     }
     updateHUD(); save(); showInventory();
@@ -879,7 +1057,7 @@
   function hidePanel() { $('panel').classList.add('hidden'); paused = false; Sound.update({ paused: false }, 0.1); }
   window.__closePanel = hidePanel;
   function showInventory() {
-    const items = player.inv.items.map((item, i) => '<span class="item">' + L.ITEMS[item].icon + ' ' + L.ITEMS[item].label +
+    const items = player.inv.items.map((item, i) => '<span class="item"><i class="cat-ico" style="background:' + L.ITEMS[item].catColor + '">' + L.ITEMS[item].icon + '</i> <small>' + L.ITEMS[item].catLabel + '</small><br><b>' + L.ITEMS[item].label + '</b>' +
       ' <button onclick="window.__useItem(\'' + item + '\')">Usar</button> <button onclick="window.__dropItem(' + i + ')">Descartar</button></span>').join(' ') ||
       '<i>Mochila vacía. El loot se recoge solo al pasar.</i>';
     const recipes = L.RECIPES.map(r => '<button ' + (L.canCraft(player.inv, r) ? '' : 'disabled') +
@@ -938,7 +1116,8 @@
       '<p><b>Golpe al ritmo:</b> cuando un zombi esté cerca, un anillo se cierra sobre ti. Pulsa el botón 👊 (o J) justo cuando llegue al círculo: pegas más fuerte, apuntas mejor a la cabeza y entrenas Fuerza y Agilidad. Si no pulsas, golpeas solo, normal.</p>' +
       '<p>El loot se recoge solo y hay poco. Duerme donde puedas; de noche, la linterna y las ventanas encendidas delatan. Lluvia, nieve, niebla y viento cambian visión, ruido y pasos.</p>' +
       '<p><b>Escucha:</b> el clima se oye amortiguado dentro de casa, las pisadas cambian según la superficie, las puertas crujen al empujarlas y los gemidos llegan con dirección y distancia —tras un muro, apagados—. 🔊 en el HUD silencia; el deslizador ajusta el volumen (tecla N).</p>' +
-      '<p><b>PC:</b> WASD · Shift correr · C agacharse · J golpe al ritmo · E puerta/bici/gente · F linterna · Q o clic disparar · R descansar · M mapa · N sonido.<br><b>Móvil en horizontal:</b> joystick y botones; el 👊 grande es el golpe al ritmo; toca un zombi para dispararle.</p>');
+      '<p><b>Sin botón «usar»:</b> acércate y quédate un instante y el personaje habla, se une a quien haya, monta la bici, atranca la puerta si hace falta y descansa si el cansancio aprieta; moverte cancela. Solo quedan botones con decisión: golpe, disparo, correr y linterna. La fauna huye de ti y de los zombis: una bandada que sale volando delata que algo se mueve. En el suelo cada objeto muestra solo su tipo —comida, medicina, arma…— y el texto al recogerlo dice qué es.</p>' +
+      '<p><b>PC:</b> WASD · Shift correr · C agacharse · J golpe al ritmo · E/R atajos de contexto · F linterna · Q o clic disparar · M mapa · N sonido.<br><b>Móvil en horizontal:</b> joystick flotante donde apoyes el pulgar a la izquierda y botones a la derecha; el 👊 grande es el golpe al ritmo; toca un zombi para dispararle.</p>');
   }
   function updateHUD() {
     if (!player) return;
@@ -954,7 +1133,8 @@
       '<span>' + (isNight() ? '🌙' : '☀️') + ' ' + fmtTime() + '</span>' +
       (player.infected ? '<span class="warn">🤒</span>' : '') +
       (companion ? '<span>🤝 ' + companion.name + '</span>' : '');
-    $('hint').textContent = (b ? '📍 ' + b.label + (room ? ' · ' + room.name : '') : '📍 ' + (d ? d.name : 'Afueras')) +
+    $('hint').textContent = (autoCtx.label ? autoCtx.label + '  ·  ' : '') +
+      (b ? '📍 ' + b.label + (room ? ' · ' + room.name : '') : '📍 ' + (d ? d.name : 'Afueras')) +
       (o ? '  ·  🎯 ' + o.short + ' · ' + od + ' m' : '');
   }
 
@@ -1173,6 +1353,161 @@
     g.save(); g.translate(z.x, z.y - 48); g.font = 'bold italic 17px Georgia'; g.textAlign = 'center';
     g.fillStyle = '#fff8e7'; g.strokeStyle = '#2e2622'; g.lineWidth = 4;
     g.strokeText('¡remata!', 0, 0); g.fillText('¡remata!', 0, 0); g.restore();
+  }
+
+
+  // Icono genérico del tipo de objeto, dibujado: lata, botella, botiquín,
+  // caja de material, arma, balas, llave inglesa o pieza con estrella.
+  // El texto al recogerlo desvela qué es en concreto.
+  function drawItemIcon(g, cat, color) {
+    g.save();
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    const ink = '#241a12';
+    if (cat === 'comida') { // lata con etiqueta
+      g.fillStyle = '#c9cfc9'; g.strokeStyle = ink; g.lineWidth = 2.6;
+      g.beginPath(); g.roundRect(-9, -12, 18, 24, 3); g.fill(); g.stroke();
+      g.fillStyle = color; g.fillRect(-9, -4, 18, 10);
+      g.strokeStyle = 'rgba(36,26,18,.7)'; g.lineWidth = 1.6;
+      g.beginPath(); g.ellipse(0, -12, 9, 3, 0, 0, L.TAU); g.stroke();
+      g.fillStyle = '#fff8e7'; g.beginPath(); g.arc(0, 1, 3.4, 0, L.TAU); g.fill();
+    } else if (cat === 'bebida') { // botella
+      g.fillStyle = color; g.strokeStyle = ink; g.lineWidth = 2.6;
+      g.beginPath(); g.moveTo(-4, -13); g.lineTo(4, -13); g.lineTo(4, -7);
+      g.quadraticCurveTo(9, -3, 9, 3); g.lineTo(9, 11); g.quadraticCurveTo(9, 13, 6, 13);
+      g.lineTo(-6, 13); g.quadraticCurveTo(-9, 13, -9, 11); g.lineTo(-9, 3);
+      g.quadraticCurveTo(-9, -3, -4, -7); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#fff8e7'; g.fillRect(-9, 1, 18, 7);
+      g.fillStyle = ink; g.fillRect(-4.5, -15, 9, 3.4);
+      g.globalAlpha = .5; g.fillStyle = '#ffffff'; g.fillRect(-6, -5, 3, 15); g.globalAlpha = 1;
+    } else if (cat === 'medicina') { // botiquín con cruz
+      g.fillStyle = '#fff8e7'; g.strokeStyle = ink; g.lineWidth = 2.6;
+      g.beginPath(); g.roundRect(-12, -8, 24, 19, 3); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(-6, -8); g.quadraticCurveTo(0, -15, 6, -8); g.stroke();
+      g.fillStyle = color;
+      g.fillRect(-2.6, -4, 5.2, 11); g.fillRect(-5.5, -1.2, 11, 5.2);
+    } else if (cat === 'material') { // caja con tablones
+      g.fillStyle = color; g.strokeStyle = ink; g.lineWidth = 2.6;
+      g.beginPath(); g.roundRect(-12, -9, 24, 20, 2); g.fill(); g.stroke();
+      g.strokeStyle = 'rgba(36,26,18,.75)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(-12, -2); g.lineTo(12, -2); g.moveTo(-12, 5); g.lineTo(12, 5);
+      g.moveTo(0, -9); g.lineTo(0, 11); g.stroke();
+      g.fillStyle = '#3a3a3a';
+      for (const [x, y] of [[-9, -6], [9, -6], [-9, 8], [9, 8]]) {
+        g.beginPath(); g.arc(x, y, 1.7, 0, L.TAU); g.fill();
+      }
+    } else if (cat === 'arma') { // palo/cuchillo cruzados: se lee «arma»
+      g.strokeStyle = '#7a5230'; g.lineWidth = 5.4;
+      g.beginPath(); g.moveTo(-10, 12); g.lineTo(8, -11); g.stroke();
+      g.strokeStyle = ink; g.lineWidth = 1.8;
+      g.beginPath(); g.moveTo(-10, 12); g.lineTo(8, -11); g.stroke();
+      g.fillStyle = '#c9cfc9'; g.strokeStyle = ink; g.lineWidth = 2.2;
+      g.beginPath(); g.moveTo(11, -13); g.quadraticCurveTo(13, -2, 5, 7);
+      g.lineTo(1, 3); g.quadraticCurveTo(6, -4, 7, -11); g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = color; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(2, 5); g.lineTo(-3, 11); g.stroke();
+    } else if (cat === 'municion') { // tres balas
+      for (const dx of [-8, 0, 8]) {
+        g.fillStyle = '#d8a83a'; g.strokeStyle = ink; g.lineWidth = 2.2;
+        g.beginPath(); g.moveTo(dx - 3.4, 12); g.lineTo(dx - 3.4, -2);
+        g.quadraticCurveTo(dx, -13, dx + 3.4, -2); g.lineTo(dx + 3.4, 12);
+        g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = color; g.fillRect(dx - 3.4, 6, 6.8, 3.4);
+      }
+    } else if (cat === 'herramienta') { // llave inglesa
+      g.strokeStyle = '#9aa4a8'; g.lineWidth = 6.4;
+      g.beginPath(); g.moveTo(-8, 12); g.lineTo(5, -4); g.stroke();
+      g.strokeStyle = ink; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(-8, 12); g.lineTo(5, -4); g.stroke();
+      g.fillStyle = '#c9cfc9'; g.strokeStyle = ink; g.lineWidth = 2.4;
+      g.beginPath(); g.arc(8, -8, 7, 0.7, L.TAU - 0.9); g.lineTo(8, -8); g.closePath();
+      g.fill(); g.stroke();
+      g.fillStyle = color; g.beginPath(); g.arc(-8, 12, 3.4, 0, L.TAU); g.fill();
+    } else { // pieza de escape: engranaje con estrella
+      g.fillStyle = color; g.strokeStyle = ink; g.lineWidth = 2.4;
+      g.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * L.TAU, a2 = a + L.TAU / 16;
+        g.lineTo(Math.cos(a) * 13, Math.sin(a) * 13);
+        g.lineTo(Math.cos(a2) * 9.5, Math.sin(a2) * 9.5);
+      }
+      g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#fff8e7'; g.beginPath(); g.arc(0, 0, 5.6, 0, L.TAU); g.fill(); g.stroke();
+      g.fillStyle = '#b3402e'; g.font = '900 10px Georgia'; g.textAlign = 'center';
+      g.fillText('★', 0, 3.6);
+    }
+    g.restore();
+  }
+  // Fauna cenital: pájaro con alas (y sombra que se separa al volar),
+  // conejo con orejas, gato con cola, rata con cola larga.
+  function drawAnimal(g, a) {
+    const flap = Math.sin(a.phase) ;
+    g.save(); g.translate(a.x, a.y);
+    const alt = a.alt || 0;
+    g.fillStyle = 'rgba(24,20,16,' + (0.3 - alt * 0.16) + ')';
+    g.beginPath(); g.ellipse(5 + alt * 16, 7 + alt * 12, 13 - alt * 3, 7 - alt * 2, .4, 0, L.TAU); g.fill();
+    g.translate(0, -alt * 46); g.scale(1 + alt * 0.35, 1 + alt * 0.35);
+    g.rotate(a.angle + Math.PI / 2); // frente = -y local
+    const hop = a.kind === 'conejo' && a.speed > 60 ? Math.abs(Math.sin(a.phase)) * 5 : 0;
+    g.translate(0, -hop);
+    const palettes = {
+      pajaro: ['#4a5a72', '#7a4a3a', '#3a3a42', '#8a9455', '#c9c2b4'],
+      conejo: ['#a89880', '#8a7a66', '#c4b8a4', '#6b5a4a'],
+      gato: ['#c47a3a', '#4a4238', '#d8d2c4', '#7a7a72'],
+      rata: ['#6b6258', '#57504a', '#7d7468', '#4a4440'],
+    };
+    const body = (palettes[a.kind] || palettes.rata)[a.variant % 4];
+    g.strokeStyle = 'rgba(36,26,18,.85)'; g.lineWidth = 2;
+    if (a.kind === 'pajaro') {
+      const wing = a.state === 'fly' ? flap * 13 : 3;
+      g.fillStyle = body;
+      for (const side of [-1, 1]) {
+        g.beginPath(); g.ellipse(side * (11 + wing * .4), -wing * .35, 12, 5.4,
+          side * (0.5 + wing * .035), 0, L.TAU); g.fill(); g.stroke();
+      }
+      g.beginPath(); g.ellipse(0, 1, 7.5, 11, 0, 0, L.TAU); g.fill(); g.stroke();
+      g.globalAlpha = .35; g.fillStyle = '#fff8e7';
+      g.beginPath(); g.ellipse(0, -2, 4.6, 7, 0, 0, L.TAU); g.fill(); g.globalAlpha = 1;
+      g.fillStyle = body; g.beginPath(); g.arc(0, -10, 5.4, 0, L.TAU); g.fill(); g.stroke();
+      g.fillStyle = '#e8a83a'; g.beginPath();
+      g.moveTo(-2.4, -14); g.lineTo(2.4, -14); g.lineTo(0, -19); g.closePath(); g.fill();
+      g.strokeStyle = body; g.lineWidth = 4.4; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(0, 10); g.lineTo(-4, 17); g.moveTo(0, 10); g.lineTo(4, 17); g.stroke();
+    } else if (a.kind === 'conejo') {
+      g.strokeStyle = body; g.lineWidth = 4.6; g.lineCap = 'round';
+      for (const side of [-1, 1]) {
+        g.beginPath(); g.moveTo(side * 3.4, -8);
+        g.quadraticCurveTo(side * 6, -17, side * 5, -23 - hop); g.stroke();
+      }
+      g.fillStyle = body;
+      g.beginPath(); g.ellipse(0, 2, 8.6, 12, 0, 0, L.TAU); g.fill(); g.stroke();
+      g.beginPath(); g.arc(0, -9, 6, 0, L.TAU); g.fill(); g.stroke();
+      g.fillStyle = '#fff8e7'; g.beginPath(); g.arc(0, 13, 4, 0, L.TAU); g.fill();
+    } else if (a.kind === 'gato') {
+      const tail = Math.sin(a.phase * .8) * 6;
+      g.strokeStyle = body; g.lineWidth = 4.2; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(0, 11); g.quadraticCurveTo(9 + tail, 17, 13 + tail, 8); g.stroke();
+      g.fillStyle = body;
+      g.beginPath(); g.ellipse(0, 1, 7.6, 12.4, 0, 0, L.TAU); g.fill(); g.stroke();
+      g.globalAlpha = .28; g.strokeStyle = '#241a12'; g.lineWidth = 2;
+      for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(-6, -3 + i * 6); g.lineTo(6, -5 + i * 6); g.stroke(); }
+      g.globalAlpha = 1; g.fillStyle = body;
+      g.beginPath(); g.arc(0, -11, 6.2, 0, L.TAU); g.fill(); g.stroke();
+      for (const side of [-1, 1]) {
+        g.beginPath(); g.moveTo(side * 5.4, -14); g.lineTo(side * 3, -20); g.lineTo(side * 1, -14);
+        g.closePath(); g.fill(); g.stroke();
+      }
+    } else { // rata
+      g.strokeStyle = '#b89a8a'; g.lineWidth = 2.6; g.lineCap = 'round';
+      const sway = Math.sin(a.phase * 1.4) * 5;
+      g.beginPath(); g.moveTo(0, 10); g.quadraticCurveTo(sway, 19, sway * 1.7, 27); g.stroke();
+      g.fillStyle = body;
+      g.beginPath(); g.ellipse(0, 1, 6.4, 11, 0, 0, L.TAU); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(0, -10, 4.6, 6.4, 0, 0, L.TAU); g.fill(); g.stroke();
+      for (const side of [-1, 1]) {
+        g.fillStyle = '#c4a294'; g.beginPath(); g.arc(side * 4.6, -13, 2.8, 0, L.TAU); g.fill();
+      }
+    }
+    g.restore();
   }
 
   function drawFurniture(g, f) {
@@ -1773,21 +2108,29 @@
       ctx.fillStyle = 'rgba(30,25,20,.3)'; ctx.beginPath(); ctx.ellipse(5, 8, 19, 9, .4, 0, L.TAU); ctx.fill();
       ctx.strokeStyle = 'rgba(255,248,231,.95)'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, 0, 25 + Math.sin(performance.now() / 240 + item.x) * 3, 0, L.TAU); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,196,40,.97)'; ctx.strokeStyle = '#1d140d'; ctx.lineWidth = 3.2;
-      ctx.beginPath(); ctx.arc(0, 0, 19, 0, L.TAU); ctx.fill(); ctx.stroke();
-      ctx.font = '21px serif'; ctx.textAlign = 'center'; ctx.fillText(L.ITEMS[item.item].icon, 0, 8); ctx.restore();
+      const def = L.ITEMS[item.item];
+      ctx.fillStyle = def.catColor; ctx.strokeStyle = '#1d140d'; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.arc(0, 0, 20, 0, L.TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,248,231,.92)';
+      ctx.beginPath(); ctx.arc(0, 0, 16.4, 0, L.TAU); ctx.fill();
+      drawItemIcon(ctx, def.cat, def.catColor); ctx.restore();
     }
     for (const e of world.escapes) { ctx.font = '80px serif'; ctx.textAlign = 'center'; ctx.fillText(e.label.split(' ')[0], e.x, e.y); }
     for (const h of world.hordes) if (h.interest > .12) {
       ctx.fillStyle = 'rgba(179,64,46,.18)'; ctx.beginPath(); ctx.arc(h.x, h.y, 85 + h.size * 2.2, 0, L.TAU); ctx.fill();
     }
     const entities = [];
+    for (const a of fauna) {
+      if (a.x < left - 90 || a.x > left + vw + 90 || a.y < top - 90 || a.y > top + vh + 90) continue;
+      if (a.alt > 0.25 || entityVisible(a)) entities.push({ e: a, kind: 'animal' });
+    }
     for (const n of npcs) if (entityVisible(n)) entities.push({ e: n, kind: 'npc' });
     for (const z of zombies) if (z.hp > 0 && z.x > left - 100 && z.x < left + vw + 100 && z.y > top - 100 && z.y < top + vh + 100 && entityVisible(z)) entities.push({ e: z, kind: 'zombie' });
     entities.push({ e: player, kind: 'player' });
     entities.sort((a, b) => a.e.y - b.e.y);
     for (const item of entities) {
-      if (item.kind === 'zombie' && item.e.downed > 0) drawDownedZombie(ctx, item.e);
+      if (item.kind === 'animal') drawAnimal(ctx, item.e);
+      else if (item.kind === 'zombie' && item.e.downed > 0) drawDownedZombie(ctx, item.e);
       else drawPerson(ctx, item.e, item.kind);
       if (item.kind === 'npc') {
         ctx.font = 'bold 25px Georgia'; ctx.textAlign = 'center';
@@ -1887,31 +2230,61 @@
     }
     if (best) shoot(best);
   });
-  const joyEl = $('joy'), knob = $('joy-knob'); let joyId = null;
-  function joyMove(e) {
-    const r = joyEl.getBoundingClientRect();
-    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-    const m = Math.hypot(dx, dy), max = 38;
-    if (m > max) { dx *= max / m; dy *= max / m; }
-    joy.x = dx / max; joy.y = dy / max;
-    knob.style.left = (28 + dx) + 'px'; knob.style.top = (28 + dy) + 'px';
+  // Joystick flotante: la base nace donde apoyas el pulgar en la mitad
+  // izquierda y sigue el arrastre si te pasas del radio, para que el pulgar
+  // nunca se salga del mando. Al soltar, desaparece.
+  const joyEl = $('joy'), knob = $('joy-knob'), joyZone = $('joyzone');
+  let joyId = null, joyBase = { x: 0, y: 0 };
+  function joyPlace() {
+    joyEl.style.left = joyBase.x + 'px'; joyEl.style.top = joyBase.y + 'px';
   }
-  joyEl.addEventListener('pointerdown', e => { joyId = e.pointerId; joyEl.setPointerCapture(joyId); joyMove(e); });
-  joyEl.addEventListener('pointermove', e => { if (e.pointerId === joyId) joyMove(e); });
-  const joyEnd = () => { joyId = null; joy.x = joy.y = 0; knob.style.left = '28px'; knob.style.top = '28px'; };
-  joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
+  function joyMove(e) {
+    const max = 40, dead = 5;
+    let dx = e.clientX - joyBase.x, dy = e.clientY - joyBase.y;
+    const m = Math.hypot(dx, dy);
+    if (m > max) { // la base persigue al pulgar: flotante de verdad
+      joyBase.x += dx - dx / m * max; joyBase.y += dy - dy / m * max;
+      joyPlace(); dx = e.clientX - joyBase.x; dy = e.clientY - joyBase.y;
+    }
+    const mm = Math.hypot(dx, dy);
+    if (mm < dead) { joy.x = 0; joy.y = 0; }
+    else { joy.x = dx / max; joy.y = dy / max; }
+    const half = joyEl.offsetWidth / 2 - 24;
+    knob.style.left = (half + dx) + 'px'; knob.style.top = (half + dy) + 'px';
+  }
+  joyZone.addEventListener('pointerdown', e => {
+    if (!started || paused || joyId !== null) return;
+    e.preventDefault();
+    joyId = e.pointerId;
+    try { joyZone.setPointerCapture(joyId); } catch (err) {}
+    joyBase = { x: e.clientX, y: e.clientY };
+    joyPlace(); joyEl.classList.add('active');
+    const hint = $('joy-hint'); if (hint) hint.classList.add('hidden');
+    joyMove(e);
+  });
+  joyZone.addEventListener('pointermove', e => { if (e.pointerId === joyId) joyMove(e); });
+  const joyEnd = e => {
+    if (e && e.pointerId !== joyId) return;
+    joyId = null; joy.x = joy.y = 0;
+    joyEl.classList.remove('active');
+    const half = joyEl.offsetWidth / 2 - 24;
+    knob.style.left = half + 'px'; knob.style.top = half + 'px';
+  };
+  joyZone.addEventListener('pointerup', joyEnd);
+  joyZone.addEventListener('pointercancel', joyEnd);
   document.querySelectorAll('#touchbtns button').forEach(btn => {
     const act = btn.dataset.act;
     btn.addEventListener('pointerdown', e => {
       e.preventDefault();
       if (act === 'melee') meleePress();
       if (act === 'shoot') shoot(null);
-      if (act === 'interact') interact();
-      if (act === 'run') touchRun = true;
+      if (act === 'run') { touchRun = true; btn.classList.add('beat'); }
       if (act === 'light') toggleFlashlight();
-      if (act === 'rest') rest();
     });
-    btn.addEventListener('pointerup', () => { if (act === 'run') touchRun = false; });
+    const releaseBtn = () => { if (act === 'run') { touchRun = false; btn.classList.remove('beat'); } };
+    btn.addEventListener('pointerup', releaseBtn);
+    btn.addEventListener('pointercancel', releaseBtn);
+    btn.addEventListener('pointerleave', releaseBtn);
   });
   if (isTouch) $('touch').classList.remove('hidden');
   function beginGame() {

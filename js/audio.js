@@ -1,6 +1,7 @@
-// ¡Que vienen! — sonido y ambientación 100 % procedural con WebAudio.
-// Sin archivos externos: clima, fuego, pisadas por superficie, puertas,
-// gemidos posicionales, combate, música generativa de tensión y latido.
+// ¡Que vienen! — sonido y ambientación con WebAudio.
+// Casi todo procedural (clima, fuego, pisadas, puertas, combate, tensión);
+// los gemidos de zombi usan grabaciones libres CC0/dominio público de
+// assets/audio/ (ver CREDITOS.md) con síntesis de respaldo si no cargan.
 // Arranca tras el primer gesto (política del navegador) y limita las voces
 // simultáneas para que el móvil no sufra. El silencio también juega: en
 // calma la música casi desaparece y mandan el clima y los gemidos lejanos.
@@ -19,6 +20,45 @@
   let state = { weather: 'clear', inside: false, night: false, tension: 0,
     health: 100, fatigue: 0, paused: false, fire: null, water: 1e9,
     bikeSpeed: 0, bikeKind: null, surface: 'grass' };
+  // Gemidos grabados (CC0/dominio público, CREDITOS.md): se cargan tras el
+  // primer gesto y se reproducen posicionales con variación de tono según
+  // la variante del zombi. Si la red o el formato fallan, manda la síntesis.
+  const GROAN_FILES = ['assets/audio/gemido-1.ogg', 'assets/audio/gemido-2.ogg',
+    'assets/audio/gemido-20.ogg', 'assets/audio/gemido-21.ogg',
+    'assets/audio/gemido-moan.ogg'];
+  let groanBuffers = [], groanLoadTried = false;
+  function loadGroans() {
+    if (groanLoadTried || !ctx || typeof fetch !== 'function') return;
+    groanLoadTried = true;
+    for (const url of GROAN_FILES) {
+      fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then(buf => ctx.decodeAudioData(buf))
+        .then(decoded => { groanBuffers.push(decoded); })
+        .catch(() => { /* sin archivo: la síntesis cubre el gemido */ });
+    }
+  }
+  function playGroanSample(o, vol, rateMul) {
+    if (!groanBuffers.length || !claim(o.priority)) return false;
+    const seed = Math.abs(o.seed || 0);
+    const buf = groanBuffers[seed % groanBuffers.length];
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    // Cada zombi suena a sí mismo: tono por variante y tipo (gordo grave,
+    // rápido agudo), con un pelín de azar para que no se repita clavado.
+    let rate = 0.86 + ((seed * 37) % 30) / 100;
+    if (o.kind === 'gordo') rate *= 0.78;
+    if (o.kind === 'rapido') rate *= 1.14;
+    src.playbackRate.value = rate * (rateMul || 1) * R(0.97, 1.03);
+    const env = gainNode(0), t = ctx.currentTime + (o.delay || 0);
+    const dur = buf.duration / src.playbackRate.value;
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.05);
+    env.gain.setValueAtTime(Math.max(0.0002, vol), t + Math.max(0.06, dur - 0.18));
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    // Un toque de aire grave bajo la grabación: cuerpo sin taparla.
+    src.connect(env); env.connect(out(Object.assign({ maxDistance: 1150 }, o), 1).input);
+    src.start(t); src.stop(t + dur + 0.05); release(src);
+    return true;
+  }
   let schedT = 0, musicT = 2, birdT = 3, cricketT = 0.4, dripT = 4,
     crackleT = 0.2, heartT = 0, breathT = 0, chainT = 0, padNodes = [];
   const rnd = Math.random;
@@ -107,6 +147,7 @@
       }
       if (ctx.state === 'suspended') ctx.resume();
       unlocked = true;
+      loadGroans();
       return true;
     } catch (e) { return false; }
   }
@@ -196,14 +237,24 @@
 
   // ---------- Voces con nombre ----------
   function groan(o, base, dur, vol) {
-    // Gemido: fundamental grave con vibrato, formante y aire. Cada zombi
-    // suena distinto según su variante (o.seed).
+    // Primero la grabación libre; si aún no cargó, síntesis mejorada:
+    // garganta con dos formantes que se mueven, vibrato irregular, subgrave
+    // y respiración raspada. Cada zombi suena distinto según su variante.
+    const rateMul = base < 80 ? 0.82 : base > 120 ? 1.12 : 1;
+    if (playGroanSample(o, vol * 2.6, rateMul)) return;
     const seed = o.seed || 0, f = base * (0.82 + ((seed * 37) % 40) / 100);
-    tone(Object.assign({}, o, { type: 'sawtooth', freq: f, freqEnd: f * R(0.72, 0.9),
-      dur, vol, attack: dur * 0.3, filterFreq: 620, q: 2.2 }));
-    tone(Object.assign({}, o, { type: 'triangle', freq: f * 2.02, freqEnd: f * 1.6,
-      dur: dur * 0.9, vol: vol * 0.4, attack: dur * 0.35, filterFreq: 1100 }));
-    noiseHit(Object.assign({}, o, { dur: dur * 0.8, freq: 480, q: 0.6, vol: vol * 0.35, attack: dur * 0.3 }));
+    tone(Object.assign({}, o, { type: 'sawtooth', freq: f * R(0.94, 1.05), freqEnd: f * R(0.68, 0.88),
+      dur, vol, attack: dur * 0.28, filterFreq: 560, q: 3.1 }));
+    tone(Object.assign({}, o, { type: 'sawtooth', freq: f * 2.02, freqEnd: f * 1.55,
+      dur: dur * 0.92, vol: vol * 0.34, attack: dur * 0.34, filterFreq: 980, q: 4.2 }));
+    tone(Object.assign({}, o, { type: 'triangle', freq: f * 3.1, freqEnd: f * 2.3,
+      dur: dur * 0.7, delay: dur * 0.12, vol: vol * 0.16, attack: dur * 0.3, filterFreq: 1500, q: 5 }));
+    tone(Object.assign({}, o, { type: 'sine', freq: f * 0.5, freqEnd: f * 0.4,
+      dur, vol: vol * 0.55, attack: dur * 0.3 }));
+    noiseHit(Object.assign({}, o, { dur: dur * 0.85, freq: 620, freqEnd: 340, q: 0.7,
+      vol: vol * 0.4, attack: dur * 0.3 }));
+    noiseHit(Object.assign({}, o, { dur: dur * 0.4, delay: dur * 0.55, freq: 1900,
+      freqEnd: 900, q: 1.1, vol: vol * 0.14, attack: dur * 0.12 }));
   }
   function stepSound(o) {
     const surf = o.surface || 'grass';
@@ -419,6 +470,23 @@
       noiseHit(Object.assign({}, o, { dur: 1.6, brown: true, freq: 300, freqEnd: 80,
         filterType: 'lowpass', vol: 0.24, attack: 0.2, priority: 3 }));
     },
+    birdFlush(o) { // bandada que sale: aleteo y chillidos cortos, discreto
+      for (let i = 0; i < 4; i++) noiseHit(Object.assign({}, o, { dur: 0.13, delay: i * 0.07,
+        freq: R(1100, 1700), freqEnd: 700, q: 0.8, vol: 0.07, maxDistance: 900 }));
+      for (let i = 0; i < 3; i++) tone(Object.assign({}, o, { type: 'sine',
+        freq: R(2800, 3900), freqEnd: R(2100, 2700), dur: 0.11, delay: 0.04 + i * 0.13,
+        vol: 0.045, maxDistance: 900 }));
+    },
+    animalFlee(o) { // roce de hierba y, según especie, un sonido breve
+      noiseHit(Object.assign({}, o, { dur: 0.32, freq: R(1500, 2300), freqEnd: 800,
+        q: 0.6, vol: 0.06, maxDistance: 620 }));
+      if (o.kind === 'gato') tone(Object.assign({}, o, { type: 'sawtooth', freq: 620,
+        freqEnd: 880, dur: 0.22, delay: 0.05, vol: 0.028, filterFreq: 1800, maxDistance: 620 }));
+      else if (o.kind === 'rata') tone(Object.assign({}, o, { type: 'sine', freq: R(3400, 4200),
+        freqEnd: 2600, dur: 0.09, delay: 0.03, vol: 0.03, maxDistance: 520 }));
+      else for (let i = 0; i < 3; i++) noiseHit(Object.assign({}, o, { dur: 0.07,
+        delay: i * 0.16, freq: 700, filterType: 'lowpass', vol: 0.05, maxDistance: 620 }));
+    },
     ui(o) { tone(Object.assign({}, o, { type: 'triangle', freq: 740, dur: 0.09, vol: 0.045 })); },
     paper(o) { noiseHit(Object.assign({}, o, { dur: 0.22, freq: 2600, q: 0.5, vol: 0.05 })); },
   };
@@ -572,6 +640,7 @@
     isMuted: () => muted, getVolume: () => volume,
     isUnlocked: () => unlocked,
     _voices: () => voices, _maxVoices: MAX_VOICES,
+    _groanFiles: GROAN_FILES.slice(), _groansLoaded: () => groanBuffers.length,
     _events: Object.keys(EVENTS),
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -31,9 +31,11 @@ class FakeAudioContext {
   createDynamicsCompressor() { return new FakeNode(); }
   createBuffer(ch, len) { return { getChannelData: () => new Float32Array(len) }; }
   resume() { this.state = 'running'; return Promise.resolve(); }
+  decodeAudioData(buf) { return Promise.resolve({ duration: 1.1, length: buf.byteLength }); }
   suspend() { this.state = 'suspended'; return Promise.resolve(); }
 }
 const store = {};
+const fsAssets = require('fs');
 const sandbox = {
   console, setTimeout, clearTimeout, Math, JSON,
   localStorage: {
@@ -42,6 +44,8 @@ const sandbox = {
   },
   document: { hidden: false, addEventListener() {} },
   AudioContext: FakeAudioContext,
+  fetch: url => Promise.resolve({ ok: true,
+    arrayBuffer: () => Promise.resolve(new ArrayBuffer(2048)) }),
 };
 sandbox.window = sandbox;
 sandbox.globalThis = sandbox;
@@ -95,4 +99,20 @@ ok(prefs.muted === true && Math.abs(prefs.volume - 0.35) < 1e-9, 'preferencias p
 ok(A.toggleMute() === false && A.event('ui', {}) === true, 'al desilenciar vuelve el sonido');
 ok(A.setVolume(2) === 1 && A.setVolume(-1) === 0, 'volumen acotado 0..1');
 
-console.log('OK — ' + n + ' comprobaciones de sonido');
+// Gemidos grabados CC0/dominio público: archivos presentes y cargados.
+ok(A._groanFiles.length >= 4, 'gemidos grabados declarados: ' + A._groanFiles.join(', '));
+for (const f of A._groanFiles) {
+  const full = path.join(__dirname, '..', f);
+  ok(fsAssets.existsSync(full) && fsAssets.statSync(full).size > 4000,
+    'archivo de gemido presente y con peso: ' + f);
+}
+ok(fsAssets.existsSync(path.join(__dirname, '..', 'CREDITOS.md')), 'CREDITOS.md con licencias');
+// La carga es asíncrona: al resolverse, los gemidos usan la grabación.
+setTimeout(() => {
+  ok(A._groansLoaded() === A._groanFiles.length,
+    'gemidos grabados decodificados: ' + A._groansLoaded());
+  ok(A.event('zombieGroan', { x: 1120, y: 1000, seed: 5 }) === true, 'gemido grabado suena posicional');
+  ok(A.event('birdFlush', { x: 1100, y: 900 }) === true, 'bandada que sale volando suena');
+  ok(A.event('animalFlee', { x: 1080, y: 1000, kind: 'gato' }) === true, 'gato que huye suena discreto');
+  console.log('OK — ' + n + ' comprobaciones de sonido');
+}, 30);

@@ -403,4 +403,49 @@ for (const seed of ['ciudad-1', 'otra', 'xyz-42', 'que-vienen']) {
     'tensión: acotada a 1');
 }
 
+// Iconos genéricos por tipo y fauna que huye
+{
+  for (const [id, def] of Object.entries(L.ITEMS)) {
+    ok(def.cat && L.ITEM_CATEGORIES[def.cat], 'objeto ' + id + ' con categoría genérica');
+    ok(def.icon === L.ITEM_CATEGORIES[def.cat].icon && def.catLabel,
+      'objeto ' + id + ': icono del tipo, texto concreto (' + def.label + ')');
+  }
+  ok(L.itemCategory('pistola').id === 'arma' && L.itemCategory('antibiotico').id === 'medicina' &&
+     L.itemCategory('bateria').id === 'pieza' && L.itemCategory('municion').id === 'municion',
+    'categorías: arma/medicina/pieza/munición se leen sin saber el objeto exacto');
+  ok(L.ITEMS.venda.icon === L.ITEMS.morfina.icon && L.ITEMS.venda.label !== L.ITEMS.morfina.label,
+    'misma categoría, mismo icono; el texto desvela cuál es');
+
+  ok(L.faunaDensity('bosque').total > L.faunaDensity('centro').total * 4,
+    'fauna: bosque mucho más vivo que el centro');
+  ok(L.faunaDensity('granjas').total > L.faunaDensity('industrial').total,
+    'fauna: granjas más que industrial');
+  const w = L.generateWorld('ciudad-1');
+  const fauna = L.generateFauna(w, 'ciudad-1');
+  ok(fauna.length > 320, 'fauna repartida por el mundo: ' + fauna.length);
+  ok(fauna.some(a => a.kind === 'pajaro') && fauna.some(a => a.kind === 'conejo') &&
+     fauna.some(a => a.kind === 'gato') && fauna.some(a => a.kind === 'rata'),
+    'fauna: pájaros, conejos, gatos y ratas');
+  ok(fauna.every(a => !L.buildingAt(w, a.x, a.y)), 'fauna: nadie nace dentro de un edificio');
+  const bosque = fauna.filter(a => a.district === 'bosque').length;
+  const centro = fauna.filter(a => a.district === 'centro').length;
+  ok(bosque > centro * 3, 'fauna generada: bosque ' + bosque + ' frente a centro ' + centro);
+  const fauna2 = L.generateFauna(w, 'ciudad-1');
+  ok(JSON.stringify(fauna.map(a => [a.kind, Math.round(a.x)])) ===
+     JSON.stringify(fauna2.map(a => [a.kind, Math.round(a.x)])), 'fauna determinista por semilla');
+
+  const bird = { kind: 'pajaro', x: 0, y: 0 };
+  const calm = L.faunaFlee(bird, [{ x: 900, y: 0, speed: 60 }]);
+  ok(calm.urgency === 0, 'fauna: lejos no se inmuta');
+  const scared = L.faunaFlee(bird, [{ x: 90, y: 0, speed: 220 }]);
+  ok(scared.urgency > 0.35 && scared.x < -0.9, 'fauna: huye en dirección contraria a la amenaza');
+  const zombieNear = L.faunaFlee({ kind: 'conejo', x: 0, y: 0 },
+    [{ x: 0, y: 80, speed: 120, weight: 1.15 }]);
+  ok(zombieNear.urgency > 0.3 && zombieNear.y < -0.9, 'fauna: también huye de los zombis');
+  const crouched = L.faunaFlee(bird, [{ x: 190, y: 0, speed: 40, weight: 0.45, radiusMul: 0.55 }]);
+  const running = L.faunaFlee(bird, [{ x: 190, y: 0, speed: 240, weight: 1.35 }]);
+  ok(running.urgency > crouched.urgency, 'fauna: correr espanta más que ir agachado');
+  ok(L.noiseRadius('birds') > L.noiseRadius('walk'), 'bandada que sale volando hace ruido que delata');
+}
+
 console.log('OK — ' + n + ' comprobaciones');

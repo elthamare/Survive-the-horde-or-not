@@ -47,19 +47,45 @@
     oficina: { label: 'Oficinas', loot: ['bebida', 'cinta'], beds: 0 },
     iglesia: { label: 'Iglesia', loot: ['venda', 'comida'], beds: 1 },
   };
-  const ITEMS = {
-    comida: { label: 'Comida', icon: '🥫', fatigue: -9 }, bebida: { label: 'Bebida', icon: '🧃', fatigue: -6 },
-    venda: { label: 'Venda', icon: '🩹' }, antibiotico: { label: 'Antibiótico', icon: '💊' }, morfina: { label: 'Morfina', icon: '💉' },
-    tela: { label: 'Tela', icon: '🧵' }, cinta: { label: 'Cinta', icon: '🩹' }, clavos: { label: 'Clavos', icon: '📌' },
-    metal: { label: 'Metal', icon: '🔩' }, cable: { label: 'Cable', icon: '〰️' }, combustible: { label: 'Combustible', icon: '⛽' },
-    palo: { label: 'Palo', icon: '🏏', weapon: 1 }, 'palo-clavos': { label: 'Palo con clavos', icon: '🏏', weapon: 2 },
-    'llave-inglesa': { label: 'Llave inglesa', icon: '🔧', weapon: 1.4 }, cuchillo: { label: 'Cuchillo', icon: '🔪', weapon: 1.6 },
-    pistola: { label: 'Pistola', icon: '🔫', gun: true }, escopeta: { label: 'Escopeta', icon: '🔫', gun: true },
-    municion: { label: 'Munición ×4', icon: '🧨', ammo: 4 }, llave: { label: 'Llave', icon: '🔑' },
-    antorcha: { label: 'Antorcha', icon: '🔦' }, molotov: { label: 'Molotov', icon: '🍾' },
-    bateria: { label: 'Batería', icon: '🔋', part: 'helicoptero' }, helice: { label: 'Hélice', icon: '🌀', part: 'barco' },
-    valvula: { label: 'Válvula', icon: '⚙️', part: 'tren' }, lona: { label: 'Lona', icon: '⛺', part: 'globo' },
+  // Icono genérico por tipo: en el suelo solo se lee la categoría (comida,
+  // medicina, arma…); el texto al recogerlo y en la mochila desvela qué es.
+  const ITEM_CATEGORIES = {
+    comida: { label: 'Comida', icon: '🍲', color: '#e8873a' },
+    bebida: { label: 'Bebida', icon: '🥤', color: '#4a9ec4' },
+    medicina: { label: 'Medicina', icon: '✚', color: '#d84a5a' },
+    material: { label: 'Material', icon: '🧱', color: '#a8794a' },
+    arma: { label: 'Arma', icon: '⚔️', color: '#8a5aa8' },
+    municion: { label: 'Munición', icon: '🧨', color: '#c43a2e' },
+    herramienta: { label: 'Herramienta', icon: '🔧', color: '#3a8a7a' },
+    pieza: { label: 'Pieza de escape', icon: '⭐', color: '#f2c14e' },
   };
+  const ITEMS = {
+    comida: { label: 'Lata de comida', cat: 'comida', fatigue: -9 },
+    bebida: { label: 'Botella de bebida', cat: 'bebida', fatigue: -6 },
+    venda: { label: 'Venda', cat: 'medicina' }, antibiotico: { label: 'Antibiótico', cat: 'medicina' },
+    morfina: { label: 'Morfina', cat: 'medicina' },
+    tela: { label: 'Tela', cat: 'material' }, cinta: { label: 'Cinta adhesiva', cat: 'material' },
+    clavos: { label: 'Clavos', cat: 'material' }, metal: { label: 'Chatarra de metal', cat: 'material' },
+    cable: { label: 'Cable', cat: 'material' }, combustible: { label: 'Bidón de combustible', cat: 'material' },
+    palo: { label: 'Palo', cat: 'arma', weapon: 1 }, 'palo-clavos': { label: 'Palo con clavos', cat: 'arma', weapon: 2 },
+    'llave-inglesa': { label: 'Llave inglesa', cat: 'herramienta', weapon: 1.4 },
+    cuchillo: { label: 'Cuchillo', cat: 'arma', weapon: 1.6 },
+    pistola: { label: 'Pistola', cat: 'arma', gun: true }, escopeta: { label: 'Escopeta', cat: 'arma', gun: true },
+    municion: { label: 'Munición ×4', cat: 'municion', ammo: 4 }, llave: { label: 'Llave', cat: 'herramienta' },
+    antorcha: { label: 'Antorcha', cat: 'herramienta' }, molotov: { label: 'Molotov', cat: 'arma' },
+    bateria: { label: 'Batería', cat: 'pieza', part: 'helicoptero' },
+    helice: { label: 'Hélice', cat: 'pieza', part: 'barco' },
+    valvula: { label: 'Válvula', cat: 'pieza', part: 'tren' },
+    lona: { label: 'Lona', cat: 'pieza', part: 'globo' },
+  };
+  for (const def of Object.values(ITEMS)) {
+    const c = ITEM_CATEGORIES[def.cat] || ITEM_CATEGORIES.material;
+    def.icon = c.icon; def.catLabel = c.label; def.catColor = c.color;
+  }
+  function itemCategory(item) {
+    const def = ITEMS[item];
+    return def ? Object.assign({ id: def.cat }, ITEM_CATEGORIES[def.cat]) : null;
+  }
   const RECIPES = [
     { id: 'venda', label: 'Venda', needs: ['tela'], gives: 'venda' },
     { id: 'palo-clavos', label: 'Palo con clavos', needs: ['palo', 'clavos'], gives: 'palo-clavos' },
@@ -1160,7 +1186,7 @@
   }
   function noiseRadius(kind) {
     return { quiet: 0, walk: 70, door: 95, doorRun: 205, window: 190, skate: 150, loot: 185, bike: 225,
-      run: 265, melee: 325, break: 430, shot: 1900 }[kind] || 0;
+      run: 265, melee: 325, break: 430, shot: 1900, birds: 240, animal: 120 }[kind] || 0;
   }
   function weatherAt(seedStr, day, timeH, x, y) {
     const period = Math.floor(((day || 1) * 24 + (timeH || 9)) / 6);
@@ -1316,14 +1342,98 @@
     if (o.night) t += 0.1;
     return clamp(t, 0, 1);
   }
+
+  // ---------- Fauna que huye ----------
+  // Pájaros y mamíferos pequeños repartidos por densidad de zona: bosque y
+  // granjas llenos de vida, centro casi vacío. Huyen del jugador y de los
+  // zombis; una bandada que sale volando es ruido y una señal visual de que
+  // algo se mueve ahí (también puede delatarte a ti).
+  const FAUNA_DENSITY = { // [pájaros, mamíferos] por distrito
+    bosque: [110, 70], granjas: [70, 60], costa: [55, 18], residencial: [38, 26],
+    puerto: [34, 16], estacion: [22, 14], sanitario: [16, 10], industrial: [14, 18],
+    centro: [10, 8],
+  };
+  function faunaDensity(districtId) {
+    const d = FAUNA_DENSITY[districtId] || [8, 6];
+    return { birds: d[0], mammals: d[1], total: d[0] + d[1] };
+  }
+  function generateFauna(world, seedStr) {
+    const rnd = mulberry(hashSeed(String(seedStr || world.seed) + '-fauna'));
+    const fauna = [];
+    let fid = 0;
+    function clearSpot(x, y, mammal) {
+      if (x < 240 || y < 240 || x > WORLD.w - 240 || y > WORLD.h - 240) return false;
+      if (world.river && x > world.river.x - 30 && x < world.river.x + world.river.w + 30) return false;
+      for (const b of world.buildings) {
+        if (x > b.x - 46 && x < b.x + b.w + 46 && y > b.y - 46 && y < b.y + b.h + 46) return false;
+      }
+      if (mammal) for (const r of world.roads || []) {
+        if (!r.rural && x > r.x - 8 && x < r.x + r.w + 8 && y > r.y - 8 && y < r.y + r.h + 8) return false;
+      }
+      return true;
+    }
+    for (const d of world.districts) {
+      const dens = faunaDensity(d.id);
+      for (let i = 0; i < dens.birds; i++) {
+        for (let tries = 0; tries < 14; tries++) {
+          const x = d.x + rnd() * d.w, y = d.y + rnd() * d.h;
+          if (!clearSpot(x, y, false)) continue;
+          fauna.push({ id: 'f' + (fid++), kind: 'pajaro', district: d.id, x, y, homeX: x, homeY: y,
+            vx: 0, vy: 0, angle: rnd() * TAU, speed: 0, r: 8, state: 'perch', alt: 0,
+            phase: rnd() * TAU, variant: Math.floor(rnd() * 5), fleeT: 0, wanderT: rnd() * 5, tx: x, ty: y });
+          break;
+        }
+      }
+      const mammalKinds = d.id === 'centro' || d.id === 'industrial' || d.id === 'puerto'
+        ? ['rata', 'gato', 'rata'] : d.id === 'bosque' || d.id === 'granjas'
+        ? ['conejo', 'conejo', 'gato', 'rata'] : ['gato', 'conejo', 'rata'];
+      for (let i = 0; i < dens.mammals; i++) {
+        for (let tries = 0; tries < 14; tries++) {
+          const x = d.x + rnd() * d.w, y = d.y + rnd() * d.h;
+          if (!clearSpot(x, y, true)) continue;
+          const kind = mammalKinds[Math.floor(rnd() * mammalKinds.length)];
+          fauna.push({ id: 'f' + (fid++), kind, district: d.id, x, y, homeX: x, homeY: y,
+            vx: 0, vy: 0, angle: rnd() * TAU, speed: 0, r: kind === 'rata' ? 7 : 10,
+            state: 'graze', alt: 0, phase: rnd() * TAU, variant: Math.floor(rnd() * 4),
+            fleeT: 0, wanderT: rnd() * 5, tx: x, ty: y });
+          break;
+        }
+      }
+    }
+    return fauna;
+  }
+  // Vector de huida: suma «lejos de cada amenaza» pesado por cercanía y por
+  // lo ruidosa/rápida que sea. Devuelve dirección, urgencia 0..1 y la
+  // amenaza más cercana; sin amenazas, urgencia 0.
+  function faunaFlee(animal, threats) {
+    let fx = 0, fy = 0, urgency = 0, nearest = null, nearestD = 1e9;
+    const baseRadius = animal.kind === 'pajaro' ? 300 : animal.kind === 'conejo' ? 260 :
+      animal.kind === 'gato' ? 230 : 200;
+    for (const t of threats || []) {
+      const dx = animal.x - t.x, dy = animal.y - t.y;
+      const d = Math.hypot(dx, dy);
+      const radius = baseRadius * (t.radiusMul || 1) + (t.speed || 0) * 0.55;
+      if (d < nearestD) { nearestD = d; nearest = t; }
+      if (d > radius) continue;
+      const w = Math.pow(1 - d / radius, 1.4) * (t.weight || 1);
+      const inv = 1 / Math.max(18, d);
+      fx += dx * inv * w; fy += dy * inv * w;
+      urgency = Math.max(urgency, clamp(w, 0, 1));
+    }
+    const m = Math.hypot(fx, fy);
+    return { x: m > 0.001 ? fx / m : 0, y: m > 0.001 ? fy / m : 0,
+      urgency, nearest, nearestD };
+  }
+
   const api = { TAU, clamp, lerp, dist, angDiff, hashSeed, mulberry, WORLD, WALL, DISTRICTS, BUILDING_TYPES,
-    ITEMS, RECIPES, generateWorld, stepBody, zombiePerceives, noiseRadius, weatherAt, objectiveChain,
+    ITEMS, ITEM_CATEGORIES, itemCategory, RECIPES, generateWorld, stepBody, zombiePerceives, noiseRadius, weatherAt, objectiveChain,
     headChance, rhythmJudge, makeInventory, invAdd, invCount, invRemove, canCraft, craft, districtAt, buildingAt,
     doorPos, doorOpening, doorState, openingAt, traversalAt, resolveCollisions, isOpenPoint,
     segmentIntersectsRect, hasLineOfSight, openingCrossed, nextWaypoint, carRect, rectsOverlap,
     DOOR_MAX_ANGLE, makeDoorState, doorStateFor, isDoorKind, doorGeometry, leafSegment,
     doorPush, stepDoor, occluderSegments, visibilityPolygon, pointInPolygon, segmentsCross,
-    OPENING_CLEAR, validateBuilding, spatialAudio, weatherAudioMix, surfaceAt, tensionLevel };
+    OPENING_CLEAR, validateBuilding, spatialAudio, weatherAudioMix, surfaceAt, tensionLevel,
+    FAUNA_DENSITY, faunaDensity, generateFauna, faunaFlee };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.QueVienenLogic = api;
 })(typeof window !== 'undefined' ? window : globalThis);
