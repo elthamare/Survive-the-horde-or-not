@@ -1,5 +1,6 @@
 // ¡Que vienen! — lógica pura (navegador y Node): mundo amplio, interiores reales,
-// muros sólidos, puertas/ventanas, física pesada pero ágil, sentidos, clima y objetivos.
+// muros sólidos, puertas abatibles, movimiento libre con giro costoso, visión con
+// oclusión real, sentidos, clima y objetivos.
 (function (root) {
   'use strict';
   const TAU = Math.PI * 2;
@@ -13,16 +14,18 @@
   // Escala deliberadamente amplia: cruzar una calle ancha es exponerse de verdad.
   const WORLD = { w: 7600, h: 5500 };
   const WALL = 16;
+  // Entorno apagado a propósito: lo interactuable (muros, puertas, loot, coches)
+  // se dibuja saturado y con borde fuerte para que resalte sobre este fondo.
   const DISTRICTS = [
-    { id: 'centro', name: 'Centro', x: 3050, y: 1800, w: 1600, h: 1250, color: '#8a7a63' },
-    { id: 'residencial', name: 'Residencial', x: 1350, y: 1500, w: 1700, h: 1550, color: '#7d8a5f' },
-    { id: 'sanitario', name: 'Sanitario', x: 4600, y: 1350, w: 1250, h: 1100, color: '#7f9296' },
-    { id: 'industrial', name: 'Industrial', x: 4800, y: 2550, w: 1550, h: 1250, color: '#77685c' },
-    { id: 'puerto', name: 'Puerto', x: 2950, y: 3850, w: 2200, h: 950, color: '#5f7d86' },
-    { id: 'estacion', name: 'Estación', x: 1200, y: 3200, w: 1550, h: 950, color: '#7a6a72' },
-    { id: 'bosque', name: 'Bosque y colinas', x: 350, y: 200, w: 6900, h: 1250, color: '#4d6b45' },
-    { id: 'granjas', name: 'Granjas', x: 350, y: 1350, w: 1100, h: 2650, color: '#8a9455' },
-    { id: 'costa', name: 'Costa', x: 350, y: 4750, w: 6900, h: 550, color: '#c2b280' },
+    { id: 'centro', name: 'Centro', x: 3050, y: 1800, w: 1600, h: 1250, color: '#8d8474' },
+    { id: 'residencial', name: 'Residencial', x: 1350, y: 1500, w: 1700, h: 1550, color: '#85907a' },
+    { id: 'sanitario', name: 'Sanitario', x: 4600, y: 1350, w: 1250, h: 1100, color: '#8b979a' },
+    { id: 'industrial', name: 'Industrial', x: 4800, y: 2550, w: 1550, h: 1250, color: '#83776c' },
+    { id: 'puerto', name: 'Puerto', x: 2950, y: 3850, w: 2200, h: 950, color: '#758a90' },
+    { id: 'estacion', name: 'Estación', x: 1200, y: 3200, w: 1550, h: 950, color: '#867a80' },
+    { id: 'bosque', name: 'Bosque y colinas', x: 350, y: 200, w: 6900, h: 1250, color: '#61755c' },
+    { id: 'granjas', name: 'Granjas', x: 350, y: 1350, w: 1100, h: 2650, color: '#939a78' },
+    { id: 'costa', name: 'Costa', x: 350, y: 4750, w: 6900, h: 550, color: '#c4b896' },
   ];
   const BUILDING_TYPES = {
     casa: { label: 'Casa', loot: ['comida', 'bebida', 'tela', 'palo'], beds: 1 },
@@ -385,34 +388,141 @@
   }
 
   function stepBody(body, input, dt, opts) {
-    // Pesado, pero menos que en la primera versión: responde antes y gira con más decisión.
-    const o = Object.assign({ maxSpeed: 150, accel: 205, brake: 330, turnRate: 2.8, drag: 0.75 }, opts || {});
+    // Movimiento libre, giro costoso: el desplazamiento responde al instante al
+    // mando (aceleración/frenada ágiles hacia la velocidad deseada), pero el
+    // cuerpo tarda en encarar la nueva dirección. Girar cuesta más cuanto más
+    // rápido vas (andando se gira mejor que corriendo) y moverte de espaldas o
+    // de lado a tu orientación es más lento hasta que terminas de girar: el
+    // radio de giro se nota sin que el personaje parezca un barco.
+    const o = Object.assign({ maxSpeed: 150, accel: 900, brake: 1100, turnRate: 2.6,
+      alignFloor: 0.52, turnRefSpeed: 170 }, opts || {});
     const speed = Math.hypot(body.vx, body.vy);
+    let desiredVx = 0, desiredVy = 0;
     if (input && (input.x || input.y)) {
+      const mag = Math.min(1, Math.hypot(input.x, input.y));
       const desired = Math.atan2(input.y, input.x);
       const diff = angDiff(desired, body.angle);
-      const turn = o.turnRate * (1 - clamp(speed / (o.maxSpeed * 1.7), 0, 0.55)) * dt;
+      // Giro de orientación: lento, y más lento a velocidad (correr/bici).
+      const speedFactor = clamp(o.turnRefSpeed / Math.max(speed, o.turnRefSpeed), 0.42, 1);
+      const turn = o.turnRate * speedFactor * dt;
       body.angle += clamp(diff, -turn, turn);
-      const align = Math.max(0, Math.cos(diff));
-      const a = o.accel * (0.38 + 0.62 * align) * dt;
-      body.vx += Math.cos(body.angle) * a; body.vy += Math.sin(body.angle) * a;
-    } else {
-      const d = Math.max(0, speed - o.brake * dt);
-      if (speed > 0.01) { body.vx *= d / speed; body.vy *= d / speed; } else { body.vx = 0; body.vy = 0; }
+      // Desplazamiento: inmediato hacia el mando, con techo según alineación
+      // cuerpo-dirección (de frente 100 %, de lado ~76 %, de espaldas alignFloor).
+      const align = o.alignFloor + (1 - o.alignFloor) * (Math.cos(diff) + 1) / 2;
+      const target = o.maxSpeed * mag * align;
+      desiredVx = Math.cos(desired) * target;
+      desiredVy = Math.sin(desired) * target;
     }
-    const dragF = Math.exp(-o.drag * dt); body.vx *= dragF; body.vy *= dragF;
-    const sp = Math.hypot(body.vx, body.vy);
-    if (sp > o.maxSpeed) { body.vx *= o.maxSpeed / sp; body.vy *= o.maxSpeed / sp; }
+    const dvx = desiredVx - body.vx, dvy = desiredVy - body.vy;
+    const dv = Math.hypot(dvx, dvy);
+    const rate = (input && (input.x || input.y)) ? o.accel : o.brake;
+    if (dv > 0.001) {
+      const step = Math.min(dv, rate * dt);
+      body.vx += dvx / dv * step; body.vy += dvy / dv * step;
+    }
     body.x += body.vx * dt; body.y += body.vy * dt;
     body.speed = Math.hypot(body.vx, body.vy);
     return body;
   }
 
+  // --- Puertas abatibles -------------------------------------------------
+  // Todas las puertas (exteriores e interiores) están CERRADAS por defecto.
+  // Al pasar las empujas: la hoja se abre en el sentido de tu paso, oscila y
+  // se cierra suave tras ti. Atrancar (solo exterior, con E) la convierte en
+  // barrera que los zombis golpean; rota, deja de proteger y de tapar la vista.
+  // Estado por hueco: { angle, vel, barricaded, broken, hp }. angle 0 = cerrada
+  // en el plano del muro; el signo dice hacia qué lado se ha abierto.
+  const DOOR_MAX_ANGLE = 1.92;
+  function makeDoorState() { return { angle: 0, vel: 0, barricaded: false, broken: false, hp: 100 }; }
   function doorState(doors, buildingId) {
+    // Compatibilidad con guardados antiguos { edificioId: {state,hp} }:
+    // 'closed' era atrancada, 'broken' rota, 'open' puerta normal (ahora abatible).
     const raw = doors && doors[buildingId];
-    if (!raw) return { state: 'open', hp: 100 };
-    if (typeof raw === 'string') return { state: raw, hp: raw === 'closed' ? 100 : 0 };
-    return { state: raw.state || 'open', hp: raw.hp == null ? 100 : raw.hp };
+    if (!raw) return { state: 'swing', hp: 100, barricaded: false, broken: false, angle: 0 };
+    if (typeof raw === 'string') {
+      return { state: raw === 'closed' ? 'barricaded' : raw, hp: raw === 'broken' ? 0 : 100,
+        barricaded: raw === 'closed', broken: raw === 'broken', angle: 0 };
+    }
+    if (raw.barricaded != null || raw.angle != null) {
+      return { state: raw.broken ? 'broken' : raw.barricaded ? 'barricaded' : 'swing',
+        hp: raw.hp == null ? 100 : raw.hp, barricaded: !!raw.barricaded,
+        broken: !!raw.broken, angle: raw.angle || 0 };
+    }
+    const st = raw.state || 'swing';
+    return { state: st === 'closed' ? 'barricaded' : st === 'open' ? 'swing' : st,
+      hp: raw.hp == null ? 100 : raw.hp, barricaded: st === 'closed',
+      broken: st === 'broken', angle: 0 };
+  }
+  function doorStateFor(opening, doors) {
+    if (!opening) return makeDoorState();
+    const raw = doors && (doors[opening.id] != null ? doors[opening.id] : doors[opening.building]);
+    if (!raw) return makeDoorState();
+    if (typeof raw === 'object' && (raw.angle != null || raw.barricaded != null || raw.broken != null)) {
+      return { angle: raw.angle || 0, vel: raw.vel || 0, barricaded: !!raw.barricaded,
+        broken: !!raw.broken, hp: raw.hp == null ? 100 : raw.hp };
+    }
+    const legacy = doorState(doors, opening.building);
+    return { angle: 0, vel: 0, barricaded: legacy.barricaded && opening.kind === 'door',
+      broken: legacy.broken && opening.kind === 'door', hp: legacy.hp };
+  }
+  function isDoorKind(opening) { return opening && (opening.kind === 'door' || opening.kind === 'internal'); }
+  // Geometría de la hoja: bisagra en un jambaje, hoja a lo largo del muro al cerrar.
+  function doorGeometry(opening) {
+    const horizontal = opening.side === 0 || opening.side === 2 || opening.side === 'h';
+    const half = opening.width / 2;
+    const hinge = horizontal ? { x: opening.cx - half, y: opening.cy } : { x: opening.cx, y: opening.cy - half };
+    const closedAngle = horizontal ? 0 : Math.PI / 2;
+    return { horizontal, hinge, closedAngle, width: opening.width,
+      normal: horizontal ? { x: 0, y: 1 } : { x: 1, y: 0 } };
+  }
+  function leafSegment(opening, state) {
+    const g = doorGeometry(opening);
+    const a = g.closedAngle + (state ? state.angle || 0 : 0);
+    return { x1: g.hinge.x, y1: g.hinge.y,
+      x2: g.hinge.x + Math.cos(a) * g.width, y2: g.hinge.y + Math.sin(a) * g.width };
+  }
+  // Empuje de un cuerpo que atraviesa: la hoja se abre hacia el lado al que vas.
+  // Devuelve { side, strength } o null si no está empujando esta puerta.
+  function doorPush(opening, e) {
+    if (!isDoorKind(opening) || !e) return null;
+    const g = doorGeometry(opening);
+    const dx = e.x - opening.cx, dy = e.y - opening.cy;
+    const along = g.horizontal ? dx : dy;      // a lo largo del muro
+    const across = g.horizontal ? dy : dx;     // a través del muro
+    if (Math.abs(along) > opening.width / 2 + (e.r || 17) * 0.6) return null;
+    if (Math.abs(across) > 46) return null;
+    const vAcross = g.horizontal ? e.vy : e.vx;
+    const speed = Math.hypot(e.vx, e.vy);
+    if (speed < 14) {
+      // Quieto en el hueco: la hoja se apoya contra ti, no se cierra encima.
+      return Math.abs(across) < 30 ? { side: across >= 0 ? 1 : -1, strength: 0.35, hold: true } : null;
+    }
+    if (Math.abs(vAcross) < speed * 0.28) return null; // se mueve paralelo al muro
+    // Signo del ángulo que lleva la hoja al lado destino: para muro horizontal
+    // (bisagra a la izquierda) ángulo positivo abre hacia +y; para muro vertical
+    // (bisagra arriba) ángulo positivo abre hacia -x. Se comprueba con la hoja.
+    const destSide = vAcross > 0 ? 1 : -1;
+    const probe = leafSegment(opening, { angle: 0.9 });
+    const midAcross = g.horizontal ? (probe.y1 + probe.y2) / 2 - opening.cy
+      : (probe.x1 + probe.x2) / 2 - opening.cx;
+    const side = (midAcross >= 0 ? 1 : -1) === destSide ? 1 : -1;
+    return { side, strength: clamp(speed / 150, 0.45, 1.7) };
+  }
+  function stepDoor(state, push, dt) {
+    if (state.broken) { state.angle = 0; state.vel = 0; return state; }
+    if (state.barricaded) { state.angle = 0; state.vel = 0; return state; }
+    // Muelle de cierre suave con vaivén amortiguado; el empuje vence al muelle.
+    let accel = -state.angle * 7.5 - state.vel * 2.6;
+    if (push) {
+      const target = push.side * DOOR_MAX_ANGLE;
+      accel += (target - state.angle) * 26 * push.strength;
+    }
+    state.vel += accel * dt;
+    state.angle += state.vel * dt;
+    if (state.angle > DOOR_MAX_ANGLE) { state.angle = DOOR_MAX_ANGLE; state.vel = Math.min(0, state.vel); }
+    if (state.angle < -DOOR_MAX_ANGLE) { state.angle = -DOOR_MAX_ANGLE; state.vel = Math.max(0, state.vel); }
+    if (!push && Math.abs(state.angle) < 0.012 && Math.abs(state.vel) < 0.05) { state.angle = 0; state.vel = 0; }
+    return state;
   }
   function buildingAt(world, x, y) {
     return world.buildings.find(b => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) || null;
@@ -427,15 +537,19 @@
     }
     return null;
   }
-  function traversalAt(world, x, y, doors) {
+  function traversalAt(world, x, y, doors, actor) {
     const o = openingAt(world, x, y, 4);
     if (!o) return { kind: null, factor: 1, opening: null };
     if (o.kind === 'window') return { kind: 'window', factor: 0.38, opening: o, noise: 'window' };
-    if (o.kind === 'door') {
-      const st = doorState(doors, o.building).state;
-      return { kind: 'door', factor: st === 'closed' ? 0 : 0.68, opening: o, noise: 'door', state: st };
-    }
-    return { kind: 'internal', factor: 0.84, opening: o, noise: null };
+    // Puerta abatible: empujarla frena un poco; al zombi le cuesta más.
+    // Atrancada no se pasa; rota, como si no hubiera puerta.
+    const st = doorStateFor(o, doors);
+    const state = st.broken ? 'broken' : st.barricaded ? 'barricaded' : 'swing';
+    if (state === 'barricaded') return { kind: o.kind, factor: 0, opening: o, noise: 'door', state };
+    if (state === 'broken') return { kind: o.kind, factor: 1, opening: o, noise: null, state };
+    const zombie = actor === 'zombie';
+    const factor = o.kind === 'door' ? (zombie ? 0.55 : 0.76) : (zombie ? 0.68 : 0.85);
+    return { kind: o.kind, factor, opening: o, noise: 'door', state };
   }
   function resolveCircleRect(e, rect) {
     const r = e.r || 17;
@@ -503,8 +617,11 @@
           const b = entry.item;
           if (e.x < b.x - 90 || e.x > b.x + b.w + 90 || e.y < b.y - 90 || e.y > b.y + b.h + 90) continue;
           for (const wall of b.layout.walls) if (resolveCircleRect(e, wall)) hit = true;
-          const door = doorOpening(b);
-          if (door && doorState(o.doors, b.id).state === 'closed' && resolveCircleRect(e, door)) hit = true;
+          // La hoja abatible cede al empujarla: solo bloquea si está atrancada.
+          for (const opening of b.layout.openings) {
+            if (isDoorKind(opening) && doorStateFor(opening, o.doors).barricaded &&
+                resolveCircleRect(e, opening)) hit = true;
+          }
           if (o.furniture) for (const f of b.layout.furniture) if (f.solid && resolveCircleRect(e, f)) hit = true;
         } else if (entry.type === 'car' && o.cars) {
           const car = entry.item;
@@ -547,16 +664,126 @@
     }
     return true;
   }
+  function segmentsCross(a, b, c, d) {
+    const rX = b.x - a.x, rY = b.y - a.y, sX = d.x - c.x, sY = d.y - c.y;
+    const denom = rX * sY - rY * sX;
+    if (Math.abs(denom) < 1e-9) return false;
+    const t = ((c.x - a.x) * sY - (c.y - a.y) * sX) / denom;
+    const u = ((c.x - a.x) * rY - (c.y - a.y) * rX) / denom;
+    return t > 0.001 && t < 0.999 && u >= 0 && u <= 1;
+  }
   function hasLineOfSight(world, a, b, doors) {
     const minX = Math.min(a.x, b.x) - 30, maxX = Math.max(a.x, b.x) + 30;
     const minY = Math.min(a.y, b.y) - 30, maxY = Math.max(a.y, b.y) + 30;
     for (const building of world.buildings) {
       if (building.x + building.w < minX || building.x > maxX || building.y + building.h < minY || building.y > maxY) continue;
       for (const wall of building.layout.walls) if (segmentIntersectsRect(a, b, wall)) return false;
-      const door = doorOpening(building);
-      if (door && doorState(doors, building.id).state === 'closed' && segmentIntersectsRect(a, b, door)) return false;
+      // Hoja de puerta: cerrada o atrancada tapa la vista; abierta, tapa solo
+      // donde está la hoja; rota, no tapa. Ventanas: se ve a través.
+      for (const opening of building.layout.openings) {
+        if (!isDoorKind(opening)) continue;
+        const st = doorStateFor(opening, doors);
+        if (st.broken) continue;
+        const leaf = leafSegment(opening, st);
+        if (segmentsCross(a, b, { x: leaf.x1, y: leaf.y1 }, { x: leaf.x2, y: leaf.y2 })) return false;
+      }
     }
     return true;
+  }
+  // Segmentos que tapan la vista cerca de un punto: ejes de muros y hojas de
+  // puerta en su ángulo actual. Las ventanas no tapan.
+  function occluderSegments(world, center, radius, doors) {
+    const segs = [];
+    for (const b of world.buildings) {
+      if (b.x + b.w < center.x - radius || b.x > center.x + radius ||
+          b.y + b.h < center.y - radius || b.y > center.y + radius) continue;
+      for (const wall of b.layout.walls) {
+        if (wall.w >= wall.h) segs.push({ x1: wall.x, y1: wall.y + wall.h / 2, x2: wall.x + wall.w, y2: wall.y + wall.h / 2 });
+        else segs.push({ x1: wall.x + wall.w / 2, y1: wall.y, x2: wall.x + wall.w / 2, y2: wall.y + wall.h });
+      }
+      for (const opening of b.layout.openings) {
+        if (!isDoorKind(opening)) continue;
+        const st = doorStateFor(opening, doors);
+        if (st.broken) continue;
+        segs.push(leafSegment(opening, st));
+      }
+    }
+    return segs;
+  }
+  // Polígono de visión real: rayos uniformes + rayos a las esquinas de los
+  // oclusores (±ε) para sombras nítidas tras muros y puertas cerradas.
+  // opts: { rays, coneAngle, coneHalf, coneRadius } — la linterna alarga el
+  // radio en su cono; fuera del cono manda el radio base (círculo nocturno).
+  // Rendimiento: oclusores agrupados por sector angular; cada rayo solo
+  // prueba los segmentos de su sector y descarta por distancia mínima.
+  function visibilityPolygon(world, origin, radius, doors, opts) {
+    const o = Object.assign({ rays: 144, coneAngle: null, coneHalf: 0.44, coneRadius: 0 }, opts || {});
+    const maxR = Math.max(radius, o.coneRadius || 0);
+    const rawSegs = occluderSegments(world, origin, maxR + 40, doors);
+    const SECTORS = 48, sectorSize = TAU / SECTORS;
+    const buckets = Array.from({ length: SECTORS }, () => []);
+    const segs = [];
+    for (const s of rawSegs) {
+      const sx = s.x2 - s.x1, sy = s.y2 - s.y1;
+      const len2 = sx * sx + sy * sy;
+      let t = len2 ? ((origin.x - s.x1) * sx + (origin.y - s.y1) * sy) / len2 : 0;
+      t = clamp(t, 0, 1);
+      const minDist = Math.hypot(origin.x - (s.x1 + sx * t), origin.y - (s.y1 + sy * t));
+      if (minDist > maxR + 4) continue;
+      const idx = segs.length;
+      segs.push({ x1: s.x1, y1: s.y1, sx, sy, minDist });
+      const a1 = Math.atan2(s.y1 - origin.y, s.x1 - origin.x);
+      const a2 = Math.atan2(s.y2 - origin.y, s.x2 - origin.x);
+      let start = a1, end = a1 + angDiff(a2, a1);
+      if (end < start) { const tmp = start; start = end; end = tmp; }
+      const s0 = Math.floor(start / sectorSize), s1 = Math.floor(end / sectorSize);
+      for (let k = s0; k <= s1; k++) buckets[((k % SECTORS) + SECTORS) % SECTORS].push(idx);
+    }
+    const angles = [];
+    for (let i = 0; i < o.rays; i++) angles.push(i / o.rays * TAU);
+    for (const s of segs) {
+      for (const [px, py] of [[s.x1, s.y1], [s.x1 + s.sx, s.y1 + s.sy]]) {
+        const d = Math.hypot(px - origin.x, py - origin.y);
+        if (d > maxR + 30 || d < 4) continue;
+        const a = Math.atan2(py - origin.y, px - origin.x);
+        angles.push(a - 0.0016, a + 0.0016);
+      }
+    }
+    angles.sort((a, b) => a - b);
+    const points = [];
+    for (const a of angles) {
+      let limit = radius;
+      if (o.coneAngle != null && o.coneRadius > radius) {
+        const off = Math.abs(angDiff(a, o.coneAngle));
+        if (off < o.coneHalf) {
+          const f = Math.cos(off / o.coneHalf * Math.PI / 2);
+          limit = radius + (o.coneRadius - radius) * f * f;
+        }
+      }
+      const dx = Math.cos(a), dy = Math.sin(a);
+      let best = limit;
+      const sector = ((Math.floor(a / sectorSize) % SECTORS) + SECTORS) % SECTORS;
+      for (const idx of buckets[sector]) {
+        const s = segs[idx];
+        if (s.minDist >= best) continue;
+        const denom = dx * s.sy - dy * s.sx;
+        if (Math.abs(denom) < 1e-9) continue;
+        const t = ((s.x1 - origin.x) * s.sy - (s.y1 - origin.y) * s.sx) / denom;
+        if (t <= 1 || t >= best) continue;
+        const u = ((s.x1 - origin.x) * dy - (s.y1 - origin.y) * dx) / denom;
+        if (u >= 0 && u <= 1) best = t;
+      }
+      points.push({ x: origin.x + dx * best, y: origin.y + dy * best, angle: a, dist: best });
+    }
+    return points;
+  }
+  function pointInPolygon(x, y, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i].x, yi = poly[i].y, xj = poly[j].x, yj = poly[j].y;
+      if (((yi > y) !== (yj > y)) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
   }
   function openingCrossed(world, a, b) {
     for (const building of world.buildings) {
@@ -572,9 +799,12 @@
     const toBuilding = buildingAt(world, target.x, target.y);
     const candidates = [];
     function addOpening(o, penalty) {
-      const st = o.kind === 'door' ? doorState(doors, o.building).state : 'open';
+      // Abatible: se empuja y se pasa despacio (penalización leve).
+      // Atrancada: solo si no hay alternativa; el zombi la golpeará.
+      const ds = isDoorKind(o) ? doorStateFor(o, doors) : null;
+      const st = o.kind === 'window' ? 'window' : ds.broken ? 'broken' : ds.barricaded ? 'barricaded' : 'swing';
       const score = Math.hypot(e.x - o.cx, e.y - o.cy) + Math.hypot(target.x - o.cx, target.y - o.cy) +
-        (o.kind === 'window' ? 190 : 0) + (st === 'closed' ? 520 : 0) + (penalty || 0);
+        (o.kind === 'window' ? 190 : st === 'swing' ? 26 : 0) + (st === 'barricaded' ? 520 : 0) + (penalty || 0);
       candidates.push({ x: o.cx, y: o.cy, opening: o, state: st, score, final: false });
     }
     if (fromBuilding && toBuilding && fromBuilding.id === toBuilding.id) {
@@ -596,7 +826,7 @@
     const best = candidates[0];
     if (!best) return { x: target.x, y: target.y, opening: null, final: true };
     // Ya en el hueco: atravesarlo hacia el objetivo en vez de quedarse en el centro.
-    if (best.opening && Math.hypot(e.x - best.x, e.y - best.y) < 24 && best.state !== 'closed') {
+    if (best.opening && Math.hypot(e.x - best.x, e.y - best.y) < 24 && best.state !== 'barricaded') {
       return { x: target.x, y: target.y, opening: best.opening, state: best.state, final: true };
     }
     return best;
@@ -619,7 +849,7 @@
     return { sees, hears, distance: d, vision };
   }
   function noiseRadius(kind) {
-    return { quiet: 0, walk: 70, door: 95, window: 190, skate: 150, loot: 185, bike: 225,
+    return { quiet: 0, walk: 70, door: 95, doorRun: 205, window: 190, skate: 150, loot: 185, bike: 225,
       run: 265, melee: 325, break: 430, shot: 1900 }[kind] || 0;
   }
   function weatherAt(seedStr, day, timeH, x, y) {
@@ -684,7 +914,9 @@
     ITEMS, RECIPES, generateWorld, stepBody, zombiePerceives, noiseRadius, weatherAt, objectiveChain,
     headChance, makeInventory, invAdd, invCount, invRemove, canCraft, craft, districtAt, buildingAt,
     doorPos, doorOpening, doorState, openingAt, traversalAt, resolveCollisions, isOpenPoint,
-    segmentIntersectsRect, hasLineOfSight, openingCrossed, nextWaypoint, carRect, rectsOverlap };
+    segmentIntersectsRect, hasLineOfSight, openingCrossed, nextWaypoint, carRect, rectsOverlap,
+    DOOR_MAX_ANGLE, makeDoorState, doorStateFor, isDoorKind, doorGeometry, leafSegment,
+    doorPush, stepDoor, occluderSegments, visibilityPolygon, pointInPolygon, segmentsCross };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.QueVienenLogic = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -26,18 +26,18 @@ Despiertas en un piso o cabaña y **has visto una luz encendida a lo lejos**: un
 - Generación por **semilla**: distritos y geografía reconocibles, posición exacta de edificios importantes, botín, refugios, especialistas y escapes variables por partida.
 - **Escala amplia:** casas, edificios y calles grandes, con aceras y pasos de cebra; salir por una puerta y cruzar una calle ancha lleva tiempo y te deja expuesto, como una decisión.
 - Calles como red transitable; edificios con **interior realista por habitaciones** —salón, cocina, dormitorio, baño y equivalentes por tipo— con muebles coherentes. Al entrar o mirar por una ventana, el tejado se desvanece. **Los muros bloquean de verdad**, sin traspasarlos ni parcialmente, para jugador, zombis y NPC.
-- **Puertas y ventanas importan:** cruzar una puerta frena y hace algo de ruido; colarse por una ventana es mucho más lento, ruidoso y se ve el gesto. Las puertas se abren, cierran y atrancan, y los zombis las usan o las golpean hasta romperlas. Por las ventanas se ve según la luz: un interior encendido delata, uno oscuro protege.
+- **Puertas abatibles y ventanas:** todas las puertas —de la calle y entre habitaciones— están **cerradas por defecto** y se empujan al pasar: la hoja se abre en el sentido de tu paso, oscila y se cierra suave tras ti, con ruido leve andando y claro si entras corriendo. Empujarla frena un poco; al zombi le cuesta más. Con E atrancas la puerta exterior con muebles: entonces bloquea y los zombis la golpean hasta romperla; sin atrancar, empujan y pasan despacio. Colarse por una ventana es mucho más lento, ruidoso y se ve el gesto. Por las ventanas se ve según la luz: un interior encendido delata, uno oscuro protege.
 - Coches, furgonetas y camiones abandonados como atrezzo y contenedores saqueables; algunos bloquean calles y crean cuellos de botella.
 - Lugares importantes señalados al descubrirlos: hospital, farmacia, armería, comisaría, puerto, estación, campo de fiestas.
 
-## 5. Movimiento pesado
+## 5. Movimiento libre, giro costoso
 
-Jugador, zombis y NPC comparten física: **aceleración con peso, frenada con inercia, giro con radio amplio según velocidad**, afinado tras la primera prueba para sentirse menos pesado sin convertirse en pelota. Cada paso cuenta: el cuerpo se inclina al girar, los pies se plantan, correr es ruidoso y cansa, agacharse es lento y silencioso.
+Jugador, zombis y NPC comparten física: **el desplazamiento responde al instante** —aceleración y frenada ágiles, nada de barco— y **lo que cuesta es girar**: el cuerpo tarda en encarar la nueva dirección, más cuanto más rápido vas (andando encaras antes que corriendo) y moverte de espaldas o de lado a tu orientación es más lento hasta completar el giro. Cada paso cuenta: el cuerpo se inclina al girar, los pies se plantan, correr es ruidoso y cansa, agacharse es lento y silencioso.
 
-- Andar: silencioso y sostenible. Correr: rápido, ruidoso, cansa.
-- Un zombi que te persigue no gira en seco: esquivar usando esquinas y puertas es una habilidad real.
-- **Bicicleta/patines:** más velocidad, giro aún más amplio, ruido de ruedas según superficie, caída si chocas fuerte. Se montan y desmontan; no entran en interiores.
-- En móvil, joystick con la misma inercia; en PC, WASD con la misma física. Nada de pelota deslizándose.
+- Andar: silencioso y sostenible. Correr: rápido, ruidoso, cansa y gira peor.
+- Un zombi que te persigue gira peor que tú: esquivar usando esquinas y puertas abatibles es una habilidad real.
+- **Bicicleta/patines:** más velocidad, giro aún más amplio e inercia propia, ruido de ruedas según superficie, caída si chocas fuerte. Se montan y desmontan; no entran en interiores.
+- En móvil, joystick con la misma respuesta; en PC, WASD con la misma física.
 
 ## 6. Zombis: visión mala, oído fino
 
@@ -70,6 +70,8 @@ Jugador, zombis y NPC comparten física: **aceleración con peso, frenada con in
 ## 10. Noche y linterna
 
 La noche es muy peligrosa: ves poco, los zombis oyen igual y las hordas se mueven más. La linterna te deja ver y saquear, pero **te delata** a distancia. Lo natural es refugiarse y dormir; salir de noche es sigilo visual a cambio de no ver lo que te oye.
+
+**Líneas de visión:** lo que el personaje no ve queda en penumbra, con oclusión real por muros, edificios y puertas cerradas —también de día: tras una esquina no hay visión—. Lo ya explorado se recuerda atenuado; lo nunca visto, casi negro, y quien no se ve no se dibuja. De noche tu visión es un **círculo alrededor hasta el límite de la pantalla** y la linterna lo alarga en cono hacia donde encarás. Las luces del mundo —farolas, ventanas encendidas, fuego— solo abren hueco si de verdad las ves.
 
 **Clima por zonas y días:** lluvia que tapa pasos pero oscurece y deja charcos con salpicaduras, nieve que ralentiza y amortigua, niebla que recorta la visión de todos, viento con hojas que altera el ruido y rayos ocasionales en tormenta. **Iluminación dinámica** contenida en rendimiento: farolas, ventanas encendidas, fuego y linterna abren huecos cálidos en la oscuridad; el interior es más oscuro que el exterior y la calidad se adapta si el móvil sufre.
 
@@ -105,22 +107,22 @@ Permadeath del personaje; el mundo persiste —saqueos, muertos, refugios, horda
 
 ## 16. Controles
 
-- **PC:** WASD/flechas moverse, Shift correr, Ctrl/C agacharse, E interactuar/puerta/bici, F linterna, clic en enemigo o Q/Espacio disparar al más cercano, R descansar, Tab/C inventario y crafteo, M mapa.
-- **Móvil:** joystick virtual con inercia, botones grandes de disparar, interactuar, correr, linterna y descansar; tocar un enemigo para dispararle; paneles táctiles de inventario/crafteo/mapa.
+- **PC:** WASD/flechas moverse, Shift correr, Ctrl/C agacharse, E atrancar puerta/bici/gente (las puertas se empujan al pasar), F linterna, clic en enemigo o Q/Espacio disparar al más cercano, R descansar, Tab/C inventario y crafteo, M mapa.
+- **Móvil:** joystick virtual con respuesta inmediata y giro costoso, botones grandes de disparar, interactuar, correr, linterna y descansar; tocar un enemigo para dispararle; paneles táctiles de inventario/crafteo/mapa.
 
 ## 17. Arte y sonido
 
-Novela gráfica pintada cenital: texturas procedurales con pincelada y grano de papel, luz cálida/fría por hora, sombras largas, lluvia/nieve/niebla/hojas y charcos. Personajes con **cuerpo de verdad** —cabeza con rostro y pelo, hombros, torso con ropa y mochila, brazos con codo y mano, piernas y pies que se plantan, sombra de contacto—, nada de pelotitas flotando; zombis demacrados con brazos caídos o alzados y marcas «¡!» / «?» integradas. Sonido generado: pasos según superficie, gruñidos con dirección, disparos que se oyen lejos, silencio que también juega.
+Novela gráfica pintada cenital: texturas procedurales con pincelada y grano de papel, luz cálida/fría por hora, sombras largas, lluvia/nieve/niebla/hojas y charcos. **Contraste de interactuables:** el entorno —suelo, calles, tejados, árboles— va apagado y desaturado, mientras muros, puertas, ventanas, objetos saqueables, coches y bici se dibujan saturados, con borde oscuro grueso y resaltado, para leerse de un vistazo como lo que se puede usar, cruzar o saquear. Personajes con **cuerpo de verdad** —cabeza con rostro y pelo, hombros, torso con ropa y mochila, brazos con codo y mano, piernas y pies que se plantan, sombra de contacto—, nada de pelotitas flotando; zombis demacrados con brazos caídos o alzados y marcas «¡!» / «?» integradas. Sonido generado: pasos según superficie, gruñidos con dirección, disparos que se oyen lejos, silencio que también juega.
 
 ## 18. Alcance de la primera versión jugable
 
-Núcleo primero: mundo continuo ciudad+alrededores, movimiento pesado, huir y ruido, entrar/saquear con loot automático, cansancio/descanso, noche/linterna, combate automático y disparo, hordas, NPC/refugio y acompañante simple, bicicleta, guardado. Los escapes completos —piezas, especialista y huida final— quedan señalados en el mapa como objetivo para la siguiente versión si el alcance lo exige; no se fingen hechos.
+Núcleo primero: mundo continuo ciudad+alrededores, movimiento libre con giro costoso, huir y ruido, puertas abatibles, líneas de visión con oclusión y memoria de lo explorado, entrar/saquear con loot automático, cansancio/descanso, noche/linterna, combate automático y disparo, hordas, NPC/refugio y acompañante simple, bicicleta, guardado. Los escapes completos —piezas, especialista y huida final— quedan señalados en el mapa como objetivo para la siguiente versión si el alcance lo exige; no se fingen hechos.
 
 ## 19. Riesgos
 
 | Riesgo | Mitigación |
 |---|---|
-| Movimiento pesado que frustra en móvil | Inercia afinable, giro asistido leve, probar en teléfono real |
+| Giro costoso que frustra en móvil | Desplazamiento inmediato, giro afinable por velocidad y Agilidad, probar en teléfono real |
 | Mundo continuo caro de simular | Abstracto lejos, detalle cerca, generación por semilla |
 | Loot automático que llena de basura | Pocos objetos, categorías útiles, craftear/descartar sencillo |
 | Realista pero aburrido | Decisiones constantes: ruido/velocidad, luz/visibilidad, descansar/avanzar |

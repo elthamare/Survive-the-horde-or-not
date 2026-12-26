@@ -27,22 +27,55 @@ for (const seed of ['ciudad-1', 'otra', 'xyz-42', 'que-vienen']) {
   }
   ok(!overlap, seed + ': edificios sin solapar');
 }
-// Movimiento pesado: tarda en acelerar, frena largo, gira amplio
+// Movimiento libre, giro costoso: el desplazamiento responde al instante,
+// lo que cuesta es encarar la nueva dirección (más corriendo que andando,
+// y el zombi gira peor que el jugador). Nada de barco.
 {
+  const walk = { maxSpeed: 152, accel: 980, brake: 1180, turnRate: 2.55, alignFloor: .52 };
+  const run = { maxSpeed: 248, accel: 980, brake: 1180, turnRate: 2.55, alignFloor: .52 };
   const b = { x: 0, y: 0, vx: 0, vy: 0, angle: 0, speed: 0 };
-  for (let i = 0; i < 30; i++) L.stepBody(b, { x: 1, y: 0 }, 1 / 60, { maxSpeed: 152, accel: 212, brake: 345, turnRate: 2.78, drag: .72 });
-  ok(b.speed > 45 && b.speed < 125, 'acelera pesado pero más ágil que antes: ' + b.speed.toFixed(0));
-  for (let i = 0; i < 240; i++) L.stepBody(b, { x: 1, y: 0 }, 1 / 60, { maxSpeed: 152, accel: 212, brake: 345, turnRate: 2.78, drag: .72 });
-  ok(b.speed > 120, 'alcanza velocidad de andar: ' + b.speed.toFixed(0));
+  for (let i = 0; i < 15; i++) L.stepBody(b, { x: 1, y: 0 }, 1 / 60, walk);
+  ok(b.speed > 105, 'desplazamiento inmediato: en 0,25 s ya va a ' + b.speed.toFixed(0));
+  for (let i = 0; i < 120; i++) L.stepBody(b, { x: 1, y: 0 }, 1 / 60, walk);
+  ok(b.speed > 145, 'alcanza velocidad de andar: ' + b.speed.toFixed(0));
   const x0 = b.x;
-  for (let i = 0; i < 60; i++) L.stepBody(b, null, 1 / 60, { maxSpeed: 152, accel: 212, brake: 345, turnRate: 2.78, drag: .72 });
-  ok(b.x - x0 > 12, 'frenada con inercia, sin pelota: ' + (b.x - x0).toFixed(0));
-  const c = { x: 0, y: 0, vx: 220, vy: 0, angle: 0, speed: 220 };
-  for (let i = 0; i < 30; i++) L.stepBody(c, { x: -1, y: 0 }, 1 / 60, { maxSpeed: 248, accel: 245, brake: 345, turnRate: 2.78, drag: .72 });
-  ok(Math.abs(L.angDiff(c.angle, Math.PI)) > 0.9, 'a velocidad cuesta girar en seco');
+  for (let i = 0; i < 60; i++) L.stepBody(b, null, 1 / 60, walk);
+  ok(b.speed < 4 && b.x - x0 < 26, 'frenada ágil, sin deriva de barco: ' + (b.x - x0).toFixed(0));
+  // Reversión: la velocidad cambia de sentido enseguida, el cuerpo no.
+  const rev = { x: 0, y: 0, vx: 152, vy: 0, angle: 0, speed: 152 };
+  let vxFlipT = -1;
+  for (let i = 0; i < 90; i++) {
+    L.stepBody(rev, { x: -1, y: 0 }, 1 / 60, walk);
+    if (vxFlipT < 0 && rev.vx < -40) vxFlipT = i / 60;
+  }
+  ok(vxFlipT > 0 && vxFlipT < 0.45, 'al invertir el mando ya te desplazas al revés en ' + vxFlipT.toFixed(2) + ' s');
+  const rev2 = { x: 0, y: 0, vx: 152, vy: 0, angle: 0, speed: 152 };
+  for (let i = 0; i < 30; i++) L.stepBody(rev2, { x: -1, y: 0 }, 1 / 60, walk);
+  ok(Math.abs(L.angDiff(rev2.angle, Math.PI)) > 0.85,
+    'pero a los 0,5 s el cuerpo aún no ha encarado el giro: quedan ' + Math.abs(L.angDiff(rev2.angle, Math.PI)).toFixed(2) + ' rad');
+  ok(rev2.speed < 118, 'de espaldas a tu orientación vas más lento hasta girar: ' + rev2.speed.toFixed(0));
+  // Girar 90° andando cuesta menos que corriendo.
+  function turnTime(opts, speed) {
+    const e = { x: 0, y: 0, vx: speed, vy: 0, angle: 0, speed };
+    for (let i = 0; i < 300; i++) {
+      L.stepBody(e, { x: 0, y: 1 }, 1 / 60, opts);
+      if (Math.abs(L.angDiff(e.angle, Math.PI / 2)) < 0.08) return i / 60;
+    }
+    return 99;
+  }
+  const tWalk = turnTime(walk, 152), tRun = turnTime(run, 248);
+  ok(tWalk < tRun, 'girar andando (' + tWalk.toFixed(2) + ' s) cuesta menos que corriendo (' + tRun.toFixed(2) + ' s)');
+  ok(tWalk > 0.35, 'y aun andando el giro se nota, no es instantáneo');
+  // El zombi gira peor que el jugador a igual velocidad.
+  const tZombie = turnTime({ maxSpeed: 138, accel: 430, brake: 560, turnRate: 1.28, alignFloor: .55 }, 138);
+  ok(tZombie > tWalk * 1.4, 'el zombi gira peor: ' + tZombie.toFixed(2) + ' s frente a ' + tWalk.toFixed(2) + ' s');
+  // La bici: desplazamiento con más inercia y giro mucho más amplio.
   const bike = { x: 0, y: 0, vx: 300, vy: 0, angle: 0, speed: 300 };
   const foot = { x: 0, y: 0, vx: 130, vy: 0, angle: 0, speed: 130 };
-  for (let i = 0; i < 30; i++) { L.stepBody(bike, { x: 0, y: 1 }, 1 / 60, { maxSpeed: 330, accel: 95, brake: 120, turnRate: 1.15, drag: .22 }); L.stepBody(foot, { x: 0, y: 1 }, 1 / 60, { maxSpeed: 152, accel: 212, brake: 345, turnRate: 2.78, drag: .72 }); }
+  for (let i = 0; i < 30; i++) {
+    L.stepBody(bike, { x: 0, y: 1 }, 1 / 60, { maxSpeed: 350, accel: 300, brake: 460, turnRate: 1.2, alignFloor: .16 });
+    L.stepBody(foot, { x: 0, y: 1 }, 1 / 60, walk);
+  }
   ok(Math.abs(bike.angle) < Math.abs(foot.angle), 'la bici gira más amplio que a pie');
 }
 // Visión mala, oído fino
@@ -96,14 +129,22 @@ for (const seed of ['ciudad-1', 'otra', 'xyz-42', 'que-vienen']) {
     const e = { x: opening.cx - dir.x * 92, y: opening.cy - dir.y * 92,
       vx: 0, vy: 0, angle: Math.atan2(dir.y, dir.x), speed: 0, r: 17 };
     for (let i = 0; i < 240; i++) {
-      L.stepBody(e, dir, 1 / 60, { maxSpeed: 152 * (factor || 1), accel: 212, brake: 345, turnRate: 2.78, drag: .72 });
+      L.stepBody(e, dir, 1 / 60, { maxSpeed: 152 * (factor || 1), accel: 980, brake: 1180, turnRate: 2.55, alignFloor: .52 });
       L.resolveCollisions(w, e, { doors, furniture: false, cars: false, trees: false });
     }
     return (e.x - opening.cx) * dir.x + (e.y - opening.cy) * dir.y;
   }
   const door = L.doorOpening(house);
-  ok(simulateCrossing(door, {}, 0.68) > 45, 'por la puerta abierta se pasa, frenando');
-  ok(simulateCrossing(door, { [house.id]: { state: 'closed', hp: 100 } }, 0.68) < -12, 'puerta atrancada bloquea de verdad');
+  ok(L.doorStateFor(door, {}).angle === 0 && !L.doorStateFor(door, {}).barricaded,
+    'toda puerta nace cerrada y abatible, sin atrancar');
+  ok(simulateCrossing(door, {}, 0.76) > 45, 'la puerta cerrada se empuja y se pasa, frenando un poco');
+  const barricaded = { [door.id]: { angle: 0, vel: 0, barricaded: true, broken: false, hp: 100 } };
+  ok(simulateCrossing(door, barricaded, 0.76) < -12, 'puerta atrancada bloquea de verdad');
+  ok(simulateCrossing(door, { [house.id]: { state: 'closed', hp: 100 } }, 0.76) < -12,
+    'guardado antiguo con puerta cerrada = atrancada, sigue bloqueando');
+  ok(L.traversalAt(w, door.cx, door.cy, {}, 'zombie').factor < L.traversalAt(w, door.cx, door.cy, {}).factor,
+    'al zombi empujar la puerta le cuesta más que a ti');
+  ok(L.noiseRadius('doorRun') > L.noiseRadius('door'), 'entrar corriendo por la puerta hace más ruido que andando');
   const win = house.layout.openings.find(o => o.kind === 'window');
   ok(L.traversalAt(w, win.cx, win.cy, {}).factor < L.traversalAt(w, door.cx, door.cy, {}).factor,
     'ventana penaliza más que puerta');
@@ -121,7 +162,7 @@ for (const seed of ['ciudad-1', 'otra', 'xyz-42', 'que-vienen']) {
   const e = { x: mid.x - dir.x * 92, y: mid.y - dir.y * 92, vx: 0, vy: 0,
     angle: Math.atan2(dir.y, dir.x), speed: 0, r: 17 };
   for (let i = 0; i < 300; i++) {
-    L.stepBody(e, dir, 1 / 60, { maxSpeed: 248, accel: 245, brake: 345, turnRate: 2.78, drag: .72 });
+    L.stepBody(e, dir, 1 / 60, { maxSpeed: 248, accel: 980, brake: 1180, turnRate: 2.55, alignFloor: .52 });
     L.resolveCollisions(w, e, { doors: {}, furniture: false, cars: false, trees: false });
   }
   ok((e.x - mid.x) * dir.x + (e.y - mid.y) * dir.y < -14, 'el muro bloquea incluso corriendo contra él');
@@ -135,11 +176,14 @@ for (const seed of ['ciudad-1', 'otra', 'xyz-42', 'que-vienen']) {
   ok(!L.hasLineOfSight(w, { x: mid.x - dir.x * 110, y: mid.y - dir.y * 110 },
     { x: mid.x + dir.x * 110, y: mid.y + dir.y * 110 }, {}), 'no se ve a través del muro');
   const dd = inward(door);
-  ok(L.hasLineOfSight(w, { x: door.cx - dd.x * 110, y: door.cy - dd.y * 110 },
-    { x: door.cx + dd.x * 110, y: door.cy + dd.y * 110 }, {}), 'puerta abierta deja ver');
-  ok(!L.hasLineOfSight(w, { x: door.cx - dd.x * 110, y: door.cy - dd.y * 110 },
-    { x: door.cx + dd.x * 110, y: door.cy + dd.y * 110 },
-    { [house.id]: { state: 'closed', hp: 100 } }), 'puerta atrancada corta la vista');
+  const beforeDoor = { x: door.cx - dd.x * 110, y: door.cy - dd.y * 110 };
+  const afterDoor = { x: door.cx + dd.x * 110, y: door.cy + dd.y * 110 };
+  ok(!L.hasLineOfSight(w, beforeDoor, afterDoor, {}), 'puerta abatible cerrada corta la vista');
+  const swung = { [door.id]: { angle: 1.9, vel: 0, barricaded: false, broken: false, hp: 100 } };
+  ok(L.hasLineOfSight(w, beforeDoor, afterDoor, swung), 'puerta abierta de par en par deja ver');
+  ok(!L.hasLineOfSight(w, beforeDoor, afterDoor, barricaded), 'puerta atrancada corta la vista');
+  const broken = { [door.id]: { angle: 0, vel: 0, barricaded: false, broken: true, hp: 0 } };
+  ok(L.hasLineOfSight(w, beforeDoor, afterDoor, broken), 'puerta rota ya no tapa nada');
   const waypoint = L.nextWaypoint(w, outsideWin, { x: house.x + house.w / 2, y: house.y + house.h / 2 }, {});
   ok(waypoint.opening && ['door', 'window'].includes(waypoint.opening.kind), 'la IA busca puerta o ventana para entrar');
 }
@@ -163,4 +207,97 @@ for (const seed of ['ciudad-1', 'otra', 'xyz-42', 'que-vienen']) {
     'interior oscuro protege tras la ventana');
 }
 
+// Puertas abatibles: se abren en el sentido del paso y se cierran tras ti
+{
+  const w = L.generateWorld('ciudad-1');
+  const house = w.buildings.find(b => ['casa', 'piso'].includes(b.type) && b.layout.openings.some(o => o.kind === 'internal'));
+  const door = L.doorOpening(house);
+  const geo = L.doorGeometry(door);
+  function leafMidAcross(state) {
+    const leaf = L.leafSegment(door, state);
+    return geo.horizontal ? (leaf.y1 + leaf.y2) / 2 - door.cy : (leaf.x1 + leaf.x2) / 2 - door.cx;
+  }
+  // Empujar atravesando hacia +normal: la hoja acaba a ese lado del muro.
+  for (const dirSign of [1, -1]) {
+    const st = L.makeDoorState();
+    const e = { x: door.cx - (geo.horizontal ? 0 : dirSign * 20), y: door.cy - (geo.horizontal ? dirSign * 20 : 0),
+      vx: geo.horizontal ? 0 : dirSign * 140, vy: geo.horizontal ? dirSign * 140 : 0, r: 17 };
+    const push = L.doorPush(door, e);
+    ok(push && push.strength > 0.5, 'atravesar la puerta la empuja (sentido ' + dirSign + ')');
+    for (let i = 0; i < 50; i++) L.stepDoor(st, push, 1 / 60);
+    ok(Math.abs(st.angle) > 1.1, 'la hoja se abre de verdad: ' + st.angle.toFixed(2) + ' rad');
+    ok(Math.sign(leafMidAcross(st)) === dirSign, 'y se abre hacia el lado al que vas, no contra ti');
+    // Sin nadie empujando, el muelle la cierra suave con vaivén amortiguado.
+    let crossedZero = false, prev = st.angle;
+    for (let i = 0; i < 360; i++) {
+      L.stepDoor(st, null, 1 / 60);
+      if (Math.sign(st.angle) !== Math.sign(prev) && Math.abs(prev) > 0.002) crossedZero = true;
+      prev = st.angle;
+    }
+    ok(Math.abs(st.angle) < 0.02, 'tras pasar, la puerta se cierra sola');
+    ok(crossedZero, 'con vaivén de puerta abatible antes de asentarse');
+  }
+  // Moverse paralelo al muro junto a la puerta no la abre.
+  const parallel = { x: door.cx, y: door.cy, vx: geo.horizontal ? 140 : 0, vy: geo.horizontal ? 0 : 140, r: 17 };
+  ok(!L.doorPush(door, parallel), 'pasar de lado junto a la puerta no la abre');
+  // Quieto en el hueco, la hoja se apoya y no se cierra encima.
+  const stHold = L.makeDoorState(); stHold.angle = 1.2;
+  const holdPush = L.doorPush(door, { x: door.cx, y: door.cy + (geo.horizontal ? 12 : 0), vx: 0, vy: 0, r: 17 });
+  for (let i = 0; i < 120; i++) L.stepDoor(stHold, holdPush, 1 / 60);
+  ok(Math.abs(stHold.angle) > 0.5, 'quedarte en el hueco mantiene la puerta abierta');
+  // Atrancada y rota ignoran empujes.
+  const stB = L.makeDoorState(); stB.barricaded = true;
+  for (let i = 0; i < 60; i++) L.stepDoor(stB, { side: 1, strength: 1.6 }, 1 / 60);
+  ok(stB.angle === 0, 'la atrancada no cede al empuje: hay que golpearla');
+  // Puerta interior: también cerrada, abatible y tapa la vista entre habitaciones.
+  const internal = house.layout.openings.find(o => o.kind === 'internal');
+  const ig = L.doorGeometry(internal);
+  const aSide = { x: internal.cx - ig.normal.x * 120, y: internal.cy - ig.normal.y * 120 };
+  const bSide = { x: internal.cx + ig.normal.x * 120, y: internal.cy + ig.normal.y * 120 };
+  ok(!L.hasLineOfSight(w, aSide, bSide, {}), 'puerta interior cerrada: no se ve la otra habitación');
+  const intOpen = { [internal.id]: { angle: 1.9, vel: 0, barricaded: false, broken: false, hp: 100 } };
+  ok(L.hasLineOfSight(w, aSide, bSide, intOpen), 'al empujarla y abrirla, se ve a través');
+  const wpSwing = L.nextWaypoint(w, { x: door.cx - geo.normal.x * 300, y: door.cy - geo.normal.y * 300 },
+    { x: house.x + house.w / 2, y: house.y + house.h / 2 }, {});
+  ok(wpSwing.opening && wpSwing.state !== 'barricaded', 'la IA trata la abatible como paso empujable, no como muro');
+}
+// Líneas de visión: polígono con oclusión real tras muros y puertas
+{
+  const w = L.generateWorld('ciudad-1');
+  const house = w.buildings.find(b => ['casa', 'piso'].includes(b.type) && b.layout.rooms.length >= 3);
+  const door = L.doorOpening(house);
+  const geo = L.doorGeometry(door);
+  const outside = { x: door.cx - geo.normal.x * 260, y: door.cy - geo.normal.y * 260 };
+  // Punto interior tras la puerta cerrada: fuera del polígono de visión.
+  const insidePoint = { x: house.x + house.w / 2, y: house.y + house.h / 2 };
+  const polyClosed = L.visibilityPolygon(w, outside, 880, {}, { rays: 144 });
+  ok(polyClosed.length > 100, 'polígono de visión con rayos y esquinas: ' + polyClosed.length + ' puntos');
+  ok(L.pointInPolygon(outside.x + 40, outside.y, polyClosed) || L.pointInPolygon(outside.x, outside.y + 40, polyClosed),
+    'lo que tienes al lado sí está en tu visión');
+  ok(!L.pointInPolygon(insidePoint.x, insidePoint.y, polyClosed),
+    'el interior tras muros y puerta cerrada queda en penumbra');
+  // Al abrir la puerta de par en par, el cono de visión entra en la casa.
+  const swung = { [door.id]: { angle: 1.9, vel: 0, barricaded: false, broken: false, hp: 100 } };
+  const nearDoor = { x: door.cx - geo.normal.x * 90, y: door.cy - geo.normal.y * 90 };
+  const justInside = { x: door.cx + geo.normal.x * 130, y: door.cy + geo.normal.y * 130 };
+  const polyOpen = L.visibilityPolygon(w, nearDoor, 880, swung, { rays: 144 });
+  const polyShut = L.visibilityPolygon(w, nearDoor, 880, {}, { rays: 144 });
+  ok(L.pointInPolygon(justInside.x, justInside.y, polyOpen), 'con la puerta abierta ves dentro');
+  ok(!L.pointInPolygon(justInside.x, justInside.y, polyShut), 'con la puerta cerrada, ese mismo punto está tapado');
+  // Radio nocturno: el polígono no pasa del círculo; la linterna alarga en cono.
+  const open = { x: 2000, y: 1000 };
+  const nightPoly = L.visibilityPolygon(w, open, 260, {}, { rays: 96 });
+  ok(nightPoly.every(pt => pt.dist <= 261), 'de noche la visión es un círculo de radio fijo');
+  const conePoly = L.visibilityPolygon(w, open, 260, {},
+    { rays: 144, coneAngle: 0, coneHalf: .44, coneRadius: 560 });
+  const ahead = conePoly.filter(pt => Math.abs(L.angDiff(pt.angle, 0)) < .1);
+  const behind = conePoly.filter(pt => Math.abs(L.angDiff(pt.angle, Math.PI)) < .1);
+  ok(ahead.some(pt => pt.dist > 400), 'la linterna alarga la visión en su cono');
+  ok(behind.every(pt => pt.dist <= 261), 'y a tu espalda sigue mandando el círculo nocturno');
+  // Oclusores: muros y hojas cerradas sí, ventanas no.
+  const segs = L.occluderSegments(w, { x: house.x + house.w / 2, y: house.y + house.h / 2 }, 700, {});
+  ok(segs.length > house.layout.walls.length, 'oclusores = muros + hojas de puerta cerradas');
+}
+
 console.log('OK — ' + n + ' comprobaciones');
+

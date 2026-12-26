@@ -16,10 +16,13 @@
   window.addEventListener('resize', resize); resize();
 
   let seed = 'ciudad-1', world, player, zombies = [], npcs = [], particles = [], floaters = [];
-  let looted = new Set(), deadZombies = new Set(), doors = {}, timeH = 9, day = 1, noise = null, noiseT = 0;
+  let looted = new Set(), deadZombies = new Set(), doorStates = {}, timeH = 9, day = 1, noise = null, noiseT = 0;
   let started = false, paused = false, cam = { x: 0, y: 0 }, keys = {}, joy = { x: 0, y: 0 }, touchRun = false;
   let companion = null, discovered = new Set(), partsFound = new Set(), kills = 0, survivorNo = 1;
-  let objectiveStage = 0, objectives = [], weather = null, weatherKey = '', lightning = 0, doorAnim = {}, objectiveToasted = false;
+  let objectiveStage = 0, objectives = [], weather = null, weatherKey = '', lightning = 0, doorNoiseCd = {}, objectiveToasted = false;
+  let explored = new Set(), exploredMarkT = 0;
+  const EXPLORE_CELL = 96;
+  const exploreKey = (x, y) => Math.floor(x / EXPLORE_CELL) + ',' + Math.floor(y / EXPLORE_CELL);
   const rnd = () => Math.random();
   const clamp = L.clamp;
 
@@ -30,10 +33,10 @@
       meleeCd: 0, meleeAnim: 0, hurtCd: 0, stepPhase: 0, climbT: 0, variant: 3 };
   }
   function openPointNear(x, y, r) {
-    if (L.isOpenPoint(world, x, y, r || 17, doors)) return { x, y };
+    if (L.isOpenPoint(world, x, y, r || 17, doorStates)) return { x, y };
     for (let d = 30; d < 520; d += 30) for (let i = 0; i < 12; i++) {
       const a = i / 12 * L.TAU, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
-      if (L.isOpenPoint(world, px, py, r || 17, doors)) return { x: px, y: py };
+      if (L.isOpenPoint(world, px, py, r || 17, doorStates)) return { x: px, y: py };
     }
     return { x, y };
   }
@@ -94,7 +97,8 @@
     world = L.generateWorld(seed);
     objectives = L.objectiveChain(world);
     if (!keepWorld) {
-      looted = new Set(); deadZombies = new Set(); doors = {}; discovered = new Set(); partsFound = new Set();
+      looted = new Set(); deadZombies = new Set(); doorStates = {}; doorNoiseCd = {};
+      explored = new Set(); discovered = new Set(); partsFound = new Set();
       day = 1; timeH = 9; kills = 0; survivorNo = 1; objectiveStage = 0;
     }
     player = newPlayer(world.start.x, world.start.y);
@@ -107,8 +111,18 @@
   function save() {
     if (!started || !player) return;
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 3, seed, looted: [...looted],
-        deadZombies: [...deadZombies], doors, day, timeH, kills, survivorNo, objectiveStage,
+      // Solo se persisten atrancadas/rotas; el vaivén de la hoja es transitorio.
+      const savedDoors = {};
+      for (const b of world.buildings) {
+        const o = L.doorOpening(b); if (!o) continue;
+        const st = doorStates[o.id];
+        if (st && (st.barricaded || st.broken)) {
+          savedDoors[b.id] = { state: st.broken ? 'broken' : 'closed', hp: st.hp };
+        }
+      }
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 4, seed, looted: [...looted],
+        deadZombies: [...deadZombies], doors: savedDoors, explored: [...explored],
+        day, timeH, kills, survivorNo, objectiveStage,
         discovered: [...discovered], partsFound: [...partsFound],
         player: { x: player.x, y: player.y, angle: player.angle, health: player.health, fatigue: player.fatigue,
           attrs: player.attrs, xp: player.xp, inv: player.inv.items, ammo: player.ammo } }));
@@ -118,7 +132,21 @@
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (!s) return false;
       seed = s.seed; world = L.generateWorld(seed); objectives = L.objectiveChain(world);
-      looted = new Set(s.looted); deadZombies = new Set(s.deadZombies); doors = s.doors || {};
+      looted = new Set(s.looted); deadZombies = new Set(s.deadZombies);
+      explored = new Set(s.explored || []);
+      // Migración: guardados antiguos traen { edificio: {state} }; las puertas
+      // normales pasan a abatibles cerradas, atrancadas/rotas se conservan.
+      doorStates = {}; doorNoiseCd = {};
+      const savedDoors = s.doors || s.doorStates || {};
+      for (const b of world.buildings) {
+        const raw = savedDoors[b.id]; if (!raw) continue;
+        const legacy = L.doorState(savedDoors, b.id);
+        if (legacy.barricaded || legacy.broken) {
+          const o = L.doorOpening(b);
+          if (o) doorStates[o.id] = { angle: 0, vel: 0, barricaded: legacy.barricaded,
+            broken: legacy.broken, hp: legacy.hp };
+        }
+      }
       day = s.day; timeH = s.timeH; kills = s.kills; survivorNo = s.survivorNo;
       objectiveStage = s.objectiveStage || 0;
       discovered = new Set(s.discovered); partsFound = new Set(s.partsFound);
@@ -156,14 +184,49 @@
   }
   function isNight() { return timeH < 6.5 || timeH > 20; }
   function insideBuilding(e) { return L.buildingAt(world, e.x, e.y); }
-  function doorState(b) { return L.doorState(doors, b.id); }
-  function setDoor(b, state, hp) { doors[b.id] = { state, hp: hp == null ? 100 : hp }; doorAnim[b.id] = 1; }
+  function getDoor(opening) {
+    if (!doorStates[opening.id]) doorStates[opening.id] = L.makeDoorState();
+    return doorStates[opening.id];
+  }
+  function exteriorDoor(b) { const o = L.doorOpening(b); return o ? getDoor(o) : L.makeDoorState(); }
+  function doorState(b) {
+    const st = exteriorDoor(b);
+    return { state: st.broken ? 'broken' : st.barricaded ? 'barricaded' : 'swing',
+      hp: st.hp, barricaded: st.barricaded, broken: st.broken, angle: st.angle };
+  }
+  // Empuje de hojas: quien atraviesa una puerta la abre en su sentido de paso;
+  // sin empuje, el muelle la cierra suave. Solo se simulan puertas en movimiento
+  // o cerca de alguien, para no gastar CPU en toda la ciudad.
+  function updateDoors(dt) {
+    const pushes = {};
+    const actors = [player, ...npcs];
+    for (const z of zombies) {
+      if (z.hp > 0 && Math.abs(z.x - player.x) < 1050 && Math.abs(z.y - player.y) < 1050) actors.push(z);
+    }
+    for (const e of actors) {
+      const o = L.openingAt(world, e.x, e.y, 30);
+      if (!o || !L.isDoorKind(o)) continue;
+      const st = getDoor(o);
+      if (st.barricaded || st.broken) continue;
+      const push = L.doorPush(o, e);
+      if (push && (!pushes[o.id] || push.strength > pushes[o.id].strength)) pushes[o.id] = push;
+    }
+    for (const id of Object.keys(doorStates)) {
+      const st = doorStates[id];
+      if (st.barricaded || st.broken) continue;
+      if (!pushes[id] && Math.abs(st.angle) < 0.012 && Math.abs(st.vel) < 0.05) continue;
+      L.stepDoor(st, pushes[id] || null, dt);
+    }
+    for (const id of Object.keys(doorNoiseCd)) {
+      doorNoiseCd[id] -= dt; if (doorNoiseCd[id] <= 0) delete doorNoiseCd[id];
+    }
+  }
   function moveWithCollision(e, input, dt, opts) {
     let hit = false;
     const steps = e.speed > 260 ? 3 : 2;
     for (let i = 0; i < steps; i++) {
       L.stepBody(e, input, dt / steps, opts);
-      if (L.resolveCollisions(world, e, { doors })) hit = true;
+      if (L.resolveCollisions(world, e, { doors: doorStates })) hit = true;
     }
     return hit;
   }
@@ -200,7 +263,7 @@
     for (const item of world.loot) {
       if (looted.has(item.id)) continue;
       if (Math.hypot(item.x - player.x, item.y - player.y) > 38) continue;
-      if (!L.hasLineOfSight(world, player, item, doors)) continue;
+      if (!L.hasLineOfSight(world, player, item, doorStates)) continue;
       const def = L.ITEMS[item.item];
       if (def.ammo) {
         player.ammo += def.ammo; looted.add(item.id);
@@ -223,7 +286,7 @@
     for (const z of zombies) {
       if (z.hp <= 0) continue;
       const d = Math.hypot(z.x - player.x, z.y - player.y);
-      if (d < bd && L.hasLineOfSight(world, player, z, doors)) { bd = d; best = z; }
+      if (d < bd && L.hasLineOfSight(world, player, z, doorStates)) { bd = d; best = z; }
     }
     if (!best || player.meleeCd > 0) return;
     player.meleeCd = 0.72; player.meleeAnim = 1; emitNoise('melee'); gainXP('fuerza', 1.2);
@@ -245,11 +308,11 @@
   function shoot(target) {
     if (!hasGun()) { toast('No tienes arma de fuego. Y mejor: disparar atrae a media ciudad.'); return; }
     if (player.ammo <= 0) { toast('Sin munición.'); return; }
-    let best = target && L.hasLineOfSight(world, player, target, doors) ? target : null, bd = 640;
+    let best = target && L.hasLineOfSight(world, player, target, doorStates) ? target : null, bd = 640;
     if (!best) for (const z of zombies) {
       if (z.hp <= 0) continue;
       const d = Math.hypot(z.x - player.x, z.y - player.y);
-      if (d < bd && L.hasLineOfSight(world, player, z, doors)) { bd = d; best = z; }
+      if (d < bd && L.hasLineOfSight(world, player, z, doorStates)) { bd = d; best = z; }
     }
     if (!best) { toast('Ningún zombi a tiro.'); return; }
     player.ammo--; player.angle = Math.atan2(best.y - player.y, best.x - player.x);
@@ -270,7 +333,7 @@
     const nearRefuge = b && world.refuges.includes(b.id);
     const safe = b && (b.beds > 0 || nearRefuge);
     if (!safe) { toast('Aquí no puedes descansar: busca cama, cabaña, cueva o refugio.'); return; }
-    const doorClosed = doorState(b).state === 'closed';
+    const doorClosed = doorState(b).barricaded;
     const danger = zombies.some(z => z.hp > 0 && Math.hypot(z.x - player.x, z.y - player.y) < 300);
     const hours = doorClosed && !danger ? 8 : 5;
     timeH += hours; if (timeH >= 24) { timeH -= 24; day++; }
@@ -316,13 +379,15 @@
     z.angle = Math.atan2(opening.cy - z.y, opening.cx - z.x);
     if (z.bangT > 0) return;
     z.bangT = z.kind === 'gordo' ? 0.75 : 1.15;
-    const st = doorState(b);
-    const hp = st.hp - (z.kind === 'gordo' ? 22 : 9);
+    const st = getDoor(opening);
+    st.hp -= z.kind === 'gordo' ? 22 : 9;
     emitNoise('break', opening.cx, opening.cy);
     burst(opening.cx, opening.cy, '#a8794a', 7);
-    addFloater(opening.cx, opening.cy - 34, hp > 0 ? '¡PAM! ¡PAM!' : '¡PUERTA ROTA!', '#f2c14e');
-    if (hp <= 0) { setDoor(b, 'broken', 0); toast('🚪 Han roto una puerta atrancada.'); }
-    else doors[b.id] = { state: 'closed', hp };
+    addFloater(opening.cx, opening.cy - 34, st.hp > 0 ? '¡PAM! ¡PAM!' : '¡PUERTA ROTA!', '#f2c14e');
+    if (st.hp <= 0) {
+      st.broken = true; st.barricaded = false; st.hp = 0; st.angle = 0; st.vel = 0;
+      toast('🚪 Han roto una puerta atrancada.');
+    }
     save();
   }
 
@@ -334,7 +399,6 @@
     noiseT -= dt; if (noiseT <= 0) noise = null;
     lightning = Math.max(0, lightning - dt * 5);
     if (weather && weather.kind === 'rain' && rnd() < dt * 0.035) lightning = 1;
-    for (const id of Object.keys(doorAnim)) doorAnim[id] = Math.max(0, doorAnim[id] - dt * 1.8);
 
     let ix = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + joy.x;
     let iy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0) + joy.y;
@@ -342,7 +406,7 @@
     player.crouched = !!(keys.c || keys.control);
     const mag = Math.hypot(ix, iy); if (mag > 1) { ix /= mag; iy /= mag; }
     const onBike = !!player.bike;
-    const traversal = L.traversalAt(world, player.x, player.y, doors);
+    const traversal = L.traversalAt(world, player.x, player.y, doorStates);
     const outside = !insideBuilding(player);
     const weatherSpeed = outside && weather ? weather.speedMul : 1;
     let maxSpeed = onBike ? (player.bike.kind === 'bicicleta' ? 350 : 282) : player.crouched ? 80 : run ? 248 : 152;
@@ -351,10 +415,17 @@
     if (traversal.kind === 'window' && mag > 0.12 && rnd() < dt * 1.5) {
       emitNoise('window'); addFloater(player.x, player.y - 42, 'colándote por la ventana…', '#fff8e7');
     }
-    if (traversal.kind === 'door' && mag > 0.12 && rnd() < dt * 0.8) emitNoise('door');
+    // Empujar una puerta abatible: ruido leve andando, claro si entras corriendo.
+    if ((traversal.kind === 'door' || traversal.kind === 'internal') && traversal.opening &&
+        mag > 0.12 && player.speed > 36 && !doorNoiseCd[traversal.opening.id]) {
+      doorNoiseCd[traversal.opening.id] = 1.3;
+      emitNoise(run || player.speed > 185 ? 'doorRun' : 'door', traversal.opening.cx, traversal.opening.cy);
+    }
+    // Desplazamiento libre e inmediato; lo que cuesta es girar el cuerpo.
     const hit = moveWithCollision(player, mag > .12 ? { x: ix, y: iy } : null, dt, {
-      maxSpeed, accel: onBike ? 125 : run ? 245 : 212, brake: onBike ? 155 : 345,
-      turnRate: (onBike ? 1.35 : 2.78) * (0.82 + player.attrs.agilidad * 0.055), drag: onBike ? 0.24 : 0.72 });
+      maxSpeed, accel: onBike ? 300 : 980, brake: onBike ? 460 : 1180,
+      turnRate: (onBike ? 1.2 : player.crouched ? 2.9 : 2.55) * (0.84 + player.attrs.agilidad * 0.055),
+      alignFloor: onBike ? 0.16 : 0.52 });
     if (onBike && hit && player.speed > 230) {
       player.health -= 8; player.vx *= .2; player.vy *= .2;
       toast('🚲 ¡Caída! La bici no perdona los muros.'); emitNoise('break');
@@ -378,12 +449,12 @@
       z.attackCd -= dt; z.markT = Math.max(0, z.markT - dt); z.bangT = Math.max(0, (z.bangT || 0) - dt);
       if (z.downed > 0) {
         z.downed -= dt; z.vx *= .9; z.vy *= .9; z.x += z.vx * dt; z.y += z.vy * dt;
-        L.resolveCollisions(world, z, { doors }); continue;
+        L.resolveCollisions(world, z, { doors: doorStates }); continue;
       }
       const dz = Math.hypot(z.x - player.x, z.y - player.y);
       let sees = false, hears = false;
       if (dz < 1700) {
-        const los = dz < 520 ? L.hasLineOfSight(world, z, player, doors) : false;
+        const los = dz < 520 ? L.hasLineOfSight(world, z, player, doorStates) : false;
         const crossed = los ? L.openingCrossed(world, z, player) : null;
         const p = L.zombiePerceives(z, player, noise, { night: isNight(), flashlight: player.flashlight,
           crouched: player.crouched, los, weatherVision: weather ? weather.visionMul : 1,
@@ -401,20 +472,20 @@
       }
       if (z.state === 'alert') {
         z.reactionT -= dt;
-        z.angle += clamp(L.angDiff(Math.atan2(player.y - z.y, player.x - z.x), z.angle), -dt * 3.4, dt * 3.4);
+        z.angle += clamp(L.angDiff(Math.atan2(player.y - z.y, player.x - z.x), z.angle), -dt * 2.1, dt * 2.1);
         z.tx = player.x; z.ty = player.y;
         if (z.reactionT <= 0) z.state = sees || dz < 360 ? 'hunt' : 'investigate';
         z.vx *= Math.exp(-dt * 5); z.vy *= Math.exp(-dt * 5);
-        z.x += z.vx * dt; z.y += z.vy * dt; L.resolveCollisions(world, z, { doors });
+        z.x += z.vx * dt; z.y += z.vy * dt; L.resolveCollisions(world, z, { doors: doorStates });
         continue;
       }
       if (sees) { z.state = 'hunt'; z.tx = player.x; z.ty = player.y; }
       let input = null, waypoint = null;
       if (z.state === 'hunt' || z.state === 'investigate') {
-        if (dz < 1150) waypoint = L.nextWaypoint(world, z, { x: z.tx, y: z.ty }, doors);
+        if (dz < 1150) waypoint = L.nextWaypoint(world, z, { x: z.tx, y: z.ty }, doorStates);
         const wx = waypoint ? waypoint.x : z.tx, wy = waypoint ? waypoint.y : z.ty;
         const d = Math.hypot(wx - z.x, wy - z.y);
-        if (waypoint && waypoint.opening && waypoint.opening.kind === 'door' && waypoint.state === 'closed' && d < 72) {
+        if (waypoint && waypoint.opening && waypoint.opening.kind === 'door' && waypoint.state === 'barricaded' && d < 72) {
           bangDoor(z, waypoint.opening, dt);
         } else if (d > 24) input = { x: (wx - z.x) / d, y: (wy - z.y) / d };
         else if (z.state === 'investigate' && (!waypoint || waypoint.final)) z.state = 'wander';
@@ -425,7 +496,12 @@
         const d = Math.hypot(z.tx - z.x, z.ty - z.y);
         if (d > 34) input = { x: (z.tx - z.x) / d, y: (z.ty - z.y) / d };
       }
-      const zTraversal = L.traversalAt(world, z.x, z.y, doors);
+      const zTraversal = L.traversalAt(world, z.x, z.y, doorStates, 'zombie');
+      if ((zTraversal.kind === 'door' || zTraversal.kind === 'internal') && input &&
+          zTraversal.opening && !doorNoiseCd[zTraversal.opening.id] && rnd() < dt * 2.2) {
+        doorNoiseCd[zTraversal.opening.id] = 1.6;
+        emitNoise('door', zTraversal.opening.cx, zTraversal.opening.cy);
+      }
       z.climbT = zTraversal.kind === 'window' && input ? Math.min(1, (z.climbT || 0) + dt * 2.4) : Math.max(0, (z.climbT || 0) - dt * 3);
       if (zTraversal.kind === 'window' && input && rnd() < dt * 1.1) emitNoise('window', z.x, z.y);
       const zSpeed = (z.kind === 'rapido' ? 218 : z.kind === 'gordo' ? 88 : z.state === 'hunt' ? 138 : 62) *
@@ -438,14 +514,16 @@
           moveInput = { x: input.x * .35 - input.y * side, y: input.y * .35 + input.x * side };
           const m = Math.hypot(moveInput.x, moveInput.y); moveInput.x /= m; moveInput.y /= m;
         }
-        const zHit = moveWithCollision(z, moveInput, dt, { maxSpeed: zSpeed, accel: 98, brake: 185,
-          turnRate: z.kind === 'rapido' ? 1.95 : 1.48, drag: .52 });
+        // El zombi también se desplaza sin barco, pero gira peor que tú:
+        // esquivarlo con una esquina o una puerta sigue siendo una habilidad.
+        const zHit = moveWithCollision(z, moveInput, dt, { maxSpeed: zSpeed, accel: 430, brake: 560,
+          turnRate: z.kind === 'rapido' ? 1.7 : z.kind === 'gordo' ? 0.95 : 1.28, alignFloor: 0.55 });
         if (input && zHit && z.speed < 28 && !(z.avoidT > 0)) {
           z.avoidT = .5; z.avoidDir = (z.variant % 2) ? 1 : -1;
         }
         z.stepPhase += z.speed * dt * .05;
       }
-      if (dz < 44 && z.attackCd <= 0 && player.hurtCd <= 0 && L.hasLineOfSight(world, z, player, doors)) {
+      if (dz < 44 && z.attackCd <= 0 && player.hurtCd <= 0 && L.hasLineOfSight(world, z, player, doorStates)) {
         z.attackCd = 1.05; player.hurtCd = .8;
         player.health -= z.kind === 'gordo' ? 17 : 10;
         burst(player.x, player.y, '#b3402e', 10);
@@ -471,7 +549,7 @@
         if (danger >= 4 || n.moral < 22) {
           n.state = 'flee'; toast('🏃 ' + n.name + ' huye: «¡Esto es demasiado!»'); companion = null;
         } else if (d > 92) { tx = player.x - Math.cos(player.angle) * 66; ty = player.y - Math.sin(player.angle) * 66; }
-        for (const z of zombies) if (z.hp > 0 && Math.hypot(z.x - n.x, z.y - n.y) < 56 && L.hasLineOfSight(world, n, z, doors) && rnd() < dt * 1.4) {
+        for (const z of zombies) if (z.hp > 0 && Math.hypot(z.x - n.x, z.y - n.y) < 56 && L.hasLineOfSight(world, n, z, doorStates) && rnd() < dt * 1.4) {
           z.vx += (z.x - n.x) * 4; z.vy += (z.y - n.y) * 4;
           if (rnd() < .22) z.downed = Math.max(z.downed, 2.4);
           emitNoise('melee', n.x, n.y);
@@ -480,12 +558,12 @@
         const b = world.buildings.find(x => x.id === n.home);
         if (b) { tx = b.x + b.w / 2; ty = b.y + b.h / 2; if (Math.hypot(tx - n.x, ty - n.y) < 60) n.state = 'refuge'; }
       }
-      const waypoint = L.nextWaypoint(world, n, { x: tx, y: ty }, doors);
+      const waypoint = L.nextWaypoint(world, n, { x: tx, y: ty }, doorStates);
       const wx = waypoint.x, wy = waypoint.y;
       const d = Math.hypot(wx - n.x, wy - n.y);
-      const nTraversal = L.traversalAt(world, n.x, n.y, doors);
+      const nTraversal = L.traversalAt(world, n.x, n.y, doorStates);
       n.climbT = nTraversal.kind === 'window' && d > 20 ? Math.min(1, (n.climbT || 0) + dt * 3) : Math.max(0, (n.climbT || 0) - dt * 3);
-      if (d > 20 && !(waypoint.opening && waypoint.state === 'closed' && d < 66)) {
+      if (d > 20 && !(waypoint.opening && waypoint.state === 'barricaded' && d < 66)) {
         let input = { x: (wx - n.x) / d, y: (wy - n.y) / d };
         if (n.avoidT > 0) {
           n.avoidT -= dt; const side = n.avoidDir || 1;
@@ -493,11 +571,12 @@
           const m = Math.hypot(input.x, input.y); input.x /= m; input.y /= m;
         }
         const nHit = moveWithCollision(n, input, dt,
-          { maxSpeed: (isComp ? 218 : 128) * nTraversal.factor, accel: 145, brake: 235, turnRate: 2.25, drag: .6 });
+          { maxSpeed: (isComp ? 218 : 128) * nTraversal.factor, accel: 760, brake: 920, turnRate: 2.2, alignFloor: 0.52 });
         if (nHit && n.speed < 30 && !(n.avoidT > 0)) { n.avoidT = .45; n.avoidDir = (n.variant % 2) ? 1 : -1; }
         n.stepPhase += n.speed * dt * .055;
       }
     }
+    updateDoors(dt);
     if (rnd() < dt * .025) moveHordes(1);
     for (const b of world.buildings) {
       if (b.important && Math.hypot(b.x + b.w / 2 - player.x, b.y + b.h / 2 - player.y) < 760 && !discovered.has(b.id)) {
@@ -530,9 +609,10 @@
   }
   window.__newSurvivor = () => {
     survivorNo++;
-    const keep = { looted, deadZombies, doors, discovered, partsFound, day, timeH, kills, objectiveStage };
+    const keep = { looted, deadZombies, doorStates, explored, discovered, partsFound, day, timeH, kills, objectiveStage };
     startWorld(seed, true);
-    looted = keep.looted; deadZombies = keep.deadZombies; doors = keep.doors; discovered = keep.discovered;
+    looted = keep.looted; deadZombies = keep.deadZombies; doorStates = keep.doorStates;
+    explored = keep.explored; discovered = keep.discovered;
     partsFound = keep.partsFound; day = keep.day; timeH = keep.timeH; kills = keep.kills; objectiveStage = keep.objectiveStage;
     spawnZombies(); paused = false; hidePanel(); save();
   };
@@ -542,25 +622,27 @@
     let bestDoor = null, bestBuilding = null, bd = 92;
     for (const b of world.buildings) {
       const d = L.doorPos(b), dist = Math.hypot(d.x - player.x, d.y - player.y);
-      if (dist < bd && (dist < 58 || L.hasLineOfSight(world, player, d, doors))) { bd = dist; bestDoor = d; bestBuilding = b; }
+      if (dist < bd && (dist < 58 || L.hasLineOfSight(world, player, d, doorStates))) { bd = dist; bestDoor = d; bestBuilding = b; }
     }
     if (bestBuilding) {
-      const st = doorState(bestBuilding).state;
-      if (st === 'broken') { toast('🚪 Esta puerta está rota. Ya no protege de nada.'); return; }
-      setDoor(bestBuilding, st === 'closed' ? 'open' : 'closed', 100);
+      // La puerta se empuja al pasar; E es para atrancarla o desatrancarla.
+      const st = exteriorDoor(bestBuilding);
+      if (st.broken) { toast('🚪 Esta puerta está rota. Ya no protege de nada.'); return; }
+      st.barricaded = !st.barricaded;
+      if (st.barricaded) { st.hp = 100; st.angle = 0; st.vel = 0; }
       emitNoise('door', bestDoor.x, bestDoor.y); gainXP('manitas', .6);
-      toast(st === 'closed' ? '🚪 Puerta abierta, despacio y con la mano en el pomo.' :
-        '🚪 Puerta atrancada. Dormir aquí será más seguro; también pueden golpearla.');
+      toast(st.barricaded ? '🚪 Puerta atrancada con muebles. Dormir aquí será más seguro; también pueden golpearla.' :
+        '🚪 Atranco retirado. La puerta vuelve a ser abatible: se empuja al pasar.');
       save(); return;
     }
     if (player.bike) { player.bike = null; toast('Te bajas. A pie se gira mejor y se hace menos ruido.'); return; }
-    for (const bike of world.bikes) if (Math.hypot(bike.x - player.x, bike.y - player.y) < 66 && L.hasLineOfSight(world, player, bike, doors)) {
+    for (const bike of world.bikes) if (Math.hypot(bike.x - player.x, bike.y - player.y) < 66 && L.hasLineOfSight(world, player, bike, doorStates)) {
       if (insideBuilding(player)) { toast('Dentro no.'); return; }
       player.bike = bike;
       toast(bike.kind === 'bicicleta' ? '🚲 Bicicleta: rápida, giro amplio, ruido de ruedas.' : '🛼 Patines: rápidos y traicioneros al girar.');
       return;
     }
-    for (const n of npcs) if (Math.hypot(n.x - player.x, n.y - player.y) < 88 && L.hasLineOfSight(world, player, n, doors)) {
+    for (const n of npcs) if (Math.hypot(n.x - player.x, n.y - player.y) < 88 && L.hasLineOfSight(world, player, n, doorStates)) {
       if (companion === n) { companion = null; toast(n.name + ': «Te espero en el refugio.»'); }
       else if (!companion) {
         companion = n; n.moral = Math.min(100, n.moral + player.attrs.carisma * 4); gainXP('carisma', 2);
@@ -570,7 +652,7 @@
       if (o && o.id === 'refuge') advanceObjective(n.name + ' te pone al día.');
       return;
     }
-    toast('Nada que usar aquí. Puertas, bicis y gente se usan con E; las ventanas se cruzan colándose.');
+    toast('Nada que usar aquí. Las puertas se empujan al pasar y se atrancan con E; las ventanas se cruzan colándose.');
   }
   function useItem(item) {
     const def = L.ITEMS[item];
@@ -653,7 +735,8 @@
   }
   function showHelp() {
     showPanel('<h2>Cómo sobrevivir</h2><p><b>Huir es el juego.</b> Empiezas siguiendo una luz encendida; la flecha marca la dirección en línea recta, pero las calles anchas se cruzan expuesto y los muros obligan a rodear.</p>' +
-      '<p>Los zombis ven mal pero oyen muy bien. Si te ven aparece <b>¡!</b> y tardan un instante en lanzarse; si oyen algo sin verte, <b>?</b>. Las puertas frenan y hacen ruido; colarse por una ventana es lento y ruidoso. Una puerta atrancada puede acabar rota a golpes.</p>' +
+      '<p>Te mueves libre y al instante, pero <b>girar el cuerpo cuesta</b>: andando encaras antes que corriendo, y los zombis giran peor que tú. Lo que no ves queda en penumbra; lo ya explorado se recuerda atenuado. De noche tu visión es un círculo y la linterna lo alarga en cono, delatándote.</p>' +
+      '<p>Los zombis ven mal pero oyen muy bien. Si te ven aparece <b>¡!</b> y tardan un instante en lanzarse; si oyen algo sin verte, <b>?</b>. Todas las puertas están cerradas y son <b>abatibles</b>: las empujas al pasar —ruido leve, más si entras corriendo— y se cierran tras ti. Con E atrancas la de la calle; una atrancada puede acabar rota a golpes. Colarse por una ventana es lento y ruidoso.</p>' +
       '<p>El loot se recoge solo y hay poco. Duerme donde puedas; de noche, la linterna y las ventanas encendidas delatan. Lluvia, nieve, niebla y viento cambian visión, ruido y pasos.</p>' +
       '<p><b>PC:</b> WASD · Shift correr · C agacharse · E puerta/bici/gente · F linterna · Q o clic disparar · R descansar · M mapa.<br><b>Móvil:</b> joystick y botones; toca un zombi para dispararle.</p>');
   }
@@ -891,7 +974,7 @@
     g.save(); g.translate(f.x, f.y);
     g.fillStyle = 'rgba(30,25,20,.28)'; g.fillRect(6, 8, f.w, f.h);
     g.fillStyle = colors[f.kind] || '#7a5230';
-    g.strokeStyle = 'rgba(46,38,34,.88)'; g.lineWidth = 2.4;
+    g.strokeStyle = '#241a12'; g.lineWidth = 3.2;
     g.beginPath(); g.roundRect(0, 0, f.w, f.h, f.kind === 'banera' ? 18 : 5); g.fill(); g.stroke();
     g.globalAlpha = .18; g.fillStyle = '#fff8e7'; g.fillRect(4, 4, f.w - 8, Math.max(5, f.h * .28)); g.globalAlpha = 1;
     if (f.kind === 'cama' || f.kind === 'camilla') {
@@ -941,57 +1024,95 @@
     return '#c9b18c';
   }
   function drawOpening(g, b, o, interior) {
-    const st = o.kind === 'door' ? doorState(b).state : 'open';
-    g.save(); g.translate(o.cx, o.cy);
     const horizontal = o.side === 0 || o.side === 2 || o.side === 'h';
-    if (!horizontal) g.rotate(Math.PI / 2);
     if (o.kind === 'window') {
+      // Ventana: cristal saturado y marco grueso, se lee como hueco usable.
+      g.save(); g.translate(o.cx, o.cy);
+      if (!horizontal) g.rotate(Math.PI / 2);
       const lit = b.lit || (isNight() && prand(L.hashSeed(b.id + o.id)) > .72);
-      g.fillStyle = lit ? '#ffd98a' : isNight() ? '#26324a' : '#a8c8d2';
-      g.strokeStyle = '#3a2c22'; g.lineWidth = 5;
-      g.fillRect(-o.width / 2, -11, o.width, 22); g.strokeRect(-o.width / 2, -11, o.width, 22);
-      g.lineWidth = 3; g.beginPath(); g.moveTo(0, -11); g.lineTo(0, 11);
+      g.fillStyle = lit ? '#ffcf6e' : isNight() ? '#2c4a72' : '#7fc4dd';
+      g.strokeStyle = '#241a12'; g.lineWidth = 6;
+      g.fillRect(-o.width / 2, -12, o.width, 24); g.strokeRect(-o.width / 2, -12, o.width, 24);
+      g.strokeStyle = 'rgba(255,248,231,.85)'; g.lineWidth = 2;
+      g.strokeRect(-o.width / 2 + 4, -8, o.width - 8, 16);
+      g.strokeStyle = '#241a12'; g.lineWidth = 3.4;
+      g.beginPath(); g.moveTo(0, -12); g.lineTo(0, 12);
       g.moveTo(-o.width / 2, 0); g.lineTo(o.width / 2, 0); g.stroke();
-      g.globalAlpha = .35; g.fillStyle = '#fff8e7';
-      g.beginPath(); g.moveTo(-o.width / 2 + 5, 9); g.lineTo(-o.width / 6, -9); g.lineTo(2, -9); g.lineTo(-o.width / 4, 9); g.fill();
+      g.globalAlpha = .4; g.fillStyle = '#ffffff';
+      g.beginPath(); g.moveTo(-o.width / 2 + 5, 10); g.lineTo(-o.width / 6, -10); g.lineTo(3, -10); g.lineTo(-o.width / 4, 10); g.fill();
       g.globalAlpha = 1;
-      if (interior) { g.fillStyle = 'rgba(122,74,99,.75)'; g.fillRect(-o.width / 2 - 4, -15, 9, 30); g.fillRect(o.width / 2 - 5, -15, 9, 30); }
-    } else {
-      // Marco y hoja: cerrada bloquea; abierta se ve girada; rota, astillada.
-      g.fillStyle = '#4a3426'; g.fillRect(-o.width / 2 - 4, -13, 8, 26); g.fillRect(o.width / 2 - 4, -13, 8, 26);
-      const swing = doorAnim[b.id] || 0;
-      if (st === 'closed') {
-        g.fillStyle = '#7c4a2e'; g.strokeStyle = '#2e2622'; g.lineWidth = 3;
-        g.fillRect(-o.width / 2, -10, o.width, 20); g.strokeRect(-o.width / 2, -10, o.width, 20);
-        g.strokeStyle = 'rgba(46,38,34,.6)'; g.beginPath(); g.moveTo(-o.width / 6, -10); g.lineTo(-o.width / 6, 10);
-        g.moveTo(o.width / 6, -10); g.lineTo(o.width / 6, 10); g.stroke();
-        g.fillStyle = '#f2c14e'; g.beginPath(); g.arc(o.width / 2 - 11, 0, 4, 0, L.TAU); g.fill();
-        const hp = doorState(b).hp;
-        if (hp < 100) {
-          g.strokeStyle = '#2e2622'; g.lineWidth = 2;
-          g.beginPath(); g.moveTo(-18, -9); g.lineTo(-4, 0); g.lineTo(-14, 9); g.moveTo(8, -9); g.lineTo(18, 2); g.stroke();
-        }
-      } else if (st === 'broken') {
-        g.fillStyle = '#6b422a'; g.strokeStyle = '#2e2622'; g.lineWidth = 3;
-        g.beginPath(); g.moveTo(-o.width / 2, -10); g.lineTo(-8, -4); g.lineTo(-18, 4); g.lineTo(-o.width / 2, 10); g.closePath(); g.fill(); g.stroke();
-        g.beginPath(); g.moveTo(o.width / 2, -10); g.lineTo(14, -2); g.lineTo(o.width / 2, 8); g.closePath(); g.fill(); g.stroke();
-      } else {
-        const angle = -0.95 - swing * 0.35;
-        g.save(); g.translate(-o.width / 2, 0); g.rotate(angle);
-        g.fillStyle = o.kind === 'internal' ? '#9a6a42' : '#7c4a2e'; g.strokeStyle = '#2e2622'; g.lineWidth = 3;
-        g.fillRect(0, -7, o.width, 14); g.strokeRect(0, -7, o.width, 14);
-        g.fillStyle = '#f2c14e'; g.beginPath(); g.arc(o.width - 10, 0, 4, 0, L.TAU); g.fill();
+      if (interior) { g.fillStyle = 'rgba(150,52,84,.85)'; g.fillRect(-o.width / 2 - 5, -16, 10, 32); g.fillRect(o.width / 2 - 5, -16, 10, 32); }
+      g.restore();
+      return;
+    }
+    // Puerta abatible: hoja saturada con borde fuerte, en su ángulo real de
+    // vaivén; atrancada con tablones en diagonal; rota, astillada.
+    const st = L.doorStateFor(o, doorStates);
+    const geo = L.doorGeometry(o);
+    g.save(); g.translate(o.cx, o.cy);
+    if (!horizontal) g.rotate(Math.PI / 2);
+    g.fillStyle = '#3a2415';
+    g.fillRect(-o.width / 2 - 6, -14, 10, 28); g.fillRect(o.width / 2 - 4, -14, 10, 28);
+    g.fillStyle = 'rgba(255,248,231,.5)';
+    g.fillRect(-o.width / 2 - 6, -14, 10, 4); g.fillRect(o.width / 2 - 4, -14, 10, 4);
+    g.restore();
+    if (st.broken) {
+      g.save(); g.translate(o.cx, o.cy);
+      if (!horizontal) g.rotate(Math.PI / 2);
+      g.fillStyle = '#8a4a26'; g.strokeStyle = '#241a12'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(-o.width / 2, -10); g.lineTo(-8, -4); g.lineTo(-18, 4); g.lineTo(-o.width / 2, 10); g.closePath(); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(o.width / 2, -10); g.lineTo(14, -2); g.lineTo(o.width / 2, 8); g.closePath(); g.fill(); g.stroke();
+      g.restore();
+      return;
+    }
+    // Sombra de la hoja sobre el suelo y hoja girando sobre su bisagra.
+    const leaf = L.leafSegment(o, st);
+    g.strokeStyle = 'rgba(24,18,12,.35)'; g.lineWidth = 15; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(leaf.x1 + 7, leaf.y1 + 9); g.lineTo(leaf.x2 + 7, leaf.y2 + 9); g.stroke();
+    g.save(); g.translate(geo.hinge.x, geo.hinge.y); g.rotate(geo.closedAngle + st.angle);
+    g.fillStyle = o.kind === 'internal' ? '#c07a3e' : '#a84e28';
+    g.strokeStyle = '#241a12'; g.lineWidth = 3.4;
+    g.beginPath(); g.roundRect(0, -9, o.width, 18, 3); g.fill(); g.stroke();
+    g.globalAlpha = .28; g.fillStyle = '#fff3d8'; g.fillRect(3, -9, o.width - 6, 6); g.globalAlpha = 1;
+    g.strokeStyle = 'rgba(36,26,18,.65)'; g.lineWidth = 2;
+    for (const fx of [0.3, 0.55, 0.8]) {
+      g.beginPath(); g.moveTo(o.width * fx, -9); g.lineTo(o.width * fx, 9); g.stroke();
+    }
+    g.fillStyle = '#ffd23f'; g.strokeStyle = '#241a12'; g.lineWidth = 2;
+    g.beginPath(); g.arc(o.width - 11, 0, 5, 0, L.TAU); g.fill(); g.stroke();
+    g.restore();
+    if (st.barricaded) {
+      g.save(); g.translate(o.cx, o.cy);
+      if (!horizontal) g.rotate(Math.PI / 2);
+      for (const [yy, tilt] of [[-13, 0.1], [2, -0.07], [15, 0.05]]) {
+        g.save(); g.translate(0, yy); g.rotate(tilt);
+        g.fillStyle = '#d29a55'; g.strokeStyle = '#241a12'; g.lineWidth = 3;
+        g.fillRect(-o.width / 2 - 12, -7, o.width + 24, 14);
+        g.strokeRect(-o.width / 2 - 12, -7, o.width + 24, 14);
+        g.fillStyle = '#3a3a3a';
+        g.beginPath(); g.arc(-o.width / 2 - 2, 0, 3, 0, L.TAU); g.arc(o.width / 2 + 2, 0, 3, 0, L.TAU); g.fill();
         g.restore();
       }
+      if (st.hp < 100) {
+        g.strokeStyle = '#241a12'; g.lineWidth = 2.4;
+        g.beginPath(); g.moveTo(-18, -16); g.lineTo(-4, 0); g.lineTo(-14, 16); g.moveTo(10, -14); g.lineTo(20, 4); g.stroke();
+      }
+      g.restore();
     }
-    g.restore();
   }
   function buildingRevealed(b) {
     const inside = insideBuilding(player);
     if (inside && inside.id === b.id) return true;
-    // Mirar por una ventana o puerta cercana revela el interior sin atravesar muros.
-    return b.layout.openings.some(o => o.kind !== 'internal' &&
-      Math.hypot(o.cx - player.x, o.cy - player.y) < 150);
+    // El interior solo se destapa si de verdad lo ves: por una ventana cercana
+    // con línea de visión, o por una puerta abierta de par en par. Con la
+    // puerta cerrada hay tejado, y lo que haya dentro queda en penumbra.
+    return b.layout.openings.some(o => {
+      if (o.kind === 'internal') return false;
+      const d = Math.hypot(o.cx - player.x, o.cy - player.y);
+      if (o.kind === 'window') return d < 210 && L.hasLineOfSight(world, player, { x: o.cx, y: o.cy }, doorStates);
+      const st = L.doorStateFor(o, doorStates);
+      return d < 190 && (st.broken || Math.abs(st.angle) > 0.85);
+    });
   }
   function drawBuilding(g, b) {
     const revealed = buildingRevealed(b);
@@ -1015,13 +1136,19 @@
         g.fillStyle = 'rgba(46,38,34,.48)'; g.fillText(room.name, room.x + 18, room.y + 28);
       }
       for (const f of b.layout.furniture) drawFurniture(g, f);
-      // Muros gruesos con cara superior iluminada: se leen como muros, no líneas.
+      // Muros interactuables: saturados, con borde oscuro grueso y cara
+      // superior clara para que resalten sobre suelos y entorno apagados.
       for (const wall of b.layout.walls) {
-        g.fillStyle = wall.kind === 'exterior' ? '#6e5540' : '#8a7358';
+        g.fillStyle = 'rgba(24,18,12,.4)';
+        g.fillRect(wall.x + 5, wall.y + 7, wall.w, wall.h);
+        g.fillStyle = wall.kind === 'exterior' ? '#9c5a34' : '#c08a52';
         g.fillRect(wall.x, wall.y, wall.w, wall.h);
-        g.fillStyle = 'rgba(255,248,231,.38)';
-        if (wall.w >= wall.h) g.fillRect(wall.x, wall.y, wall.w, 4); else g.fillRect(wall.x, wall.y, 4, wall.h);
-        g.strokeStyle = 'rgba(46,38,34,.85)'; g.lineWidth = 2; g.strokeRect(wall.x, wall.y, wall.w, wall.h);
+        g.fillStyle = 'rgba(255,243,216,.75)';
+        if (wall.w >= wall.h) g.fillRect(wall.x, wall.y, wall.w, 5); else g.fillRect(wall.x, wall.y, 5, wall.h);
+        g.fillStyle = 'rgba(60,32,18,.45)';
+        if (wall.w >= wall.h) g.fillRect(wall.x, wall.y + wall.h - 4, wall.w, 4);
+        else g.fillRect(wall.x + wall.w - 4, wall.y, 4, wall.h);
+        g.strokeStyle = '#241a12'; g.lineWidth = 3; g.strokeRect(wall.x, wall.y, wall.w, wall.h);
       }
       for (const o of b.layout.openings) drawOpening(g, b, o, true);
       if (b.beds) {
@@ -1029,7 +1156,7 @@
         if (bed) { g.font = '22px serif'; g.textAlign = 'center'; g.fillText('💤', bed.x + bed.w / 2, bed.y + bed.h / 2 + 7); }
       }
     } else {
-      const roof = b.type === 'cueva' ? '#6b6258' : 'hsl(' + b.hue + ',32%,' + (b.important ? 42 : 36) + '%)';
+      const roof = b.type === 'cueva' ? '#716a60' : 'hsl(' + b.hue + ',16%,' + (b.important ? 44 : 39) + '%)';
       paperTexture(g, b.x, b.y, b.w, b.h, roof, b.id + 'roof');
       g.strokeStyle = 'rgba(46,38,34,.5)'; g.lineWidth = 2;
       if (quality < 2) for (let x = b.x + 34; x < b.x + b.w; x += 42) {
@@ -1102,73 +1229,155 @@
     }
     if (lightning > 0) { ctx.fillStyle = 'rgba(235,242,255,' + lightning * .5 + ')'; ctx.fillRect(0, 0, W, H); }
 
-    // Iluminación dinámica en lienzo aparte: oscuridad con huecos de luz reales.
-    let darkness = isNight() ? .8 : timeH < 8 || timeH > 18.5 ? .38 : .045;
-    if (weather && weather.kind === 'fog') darkness += .17;
-    if (weather && weather.kind === 'rain') darkness += .11;
-    if (weather && weather.kind === 'snow' && isNight()) darkness -= .07;
+    // --- Líneas de visión: lo que el personaje no ve queda en penumbra ---
+    // Polígono de visión real con oclusión por muros y puertas cerradas.
+    // De noche el radio es un círculo hasta el límite de la pantalla (lado
+    // corto); la linterna lo alarga en cono hacia donde encarás. Lo explorado
+    // pero no visible se recuerda atenuado; lo nunca visto, casi negro.
+    const vision = frameVision;
+    const night = isNight();
+    const dusk = !night && (timeH < 8 || timeH > 18.5);
+    let darkness = night ? .93 : dusk ? .78 : .57;
+    if (weather && weather.kind === 'fog') darkness += .07;
+    if (weather && weather.kind === 'rain') darkness += .05;
+    if (weather && weather.kind === 'snow' && night) darkness -= .05;
     const inside = insideBuilding(player);
-    if (inside) darkness += inside.lit ? .02 : .13;
-    darkness = clamp(darkness, .03, .9);
-    const lights = [];
+    if (inside && !inside.lit) darkness += .04;
+    darkness = clamp(darkness, .4, .96);
     const px = (player.x - left) * scale, py = (player.y - top) * scale;
-    lights.push({ x: px, y: py, r: player.flashlight ? 470 : 215, warm: player.flashlight });
-    const lampOn = isNight() || timeH < 8 || timeH > 18.5 || (weather && weather.kind !== 'clear');
+    // Luces del mundo: solo abren hueco si de verdad las ves (sin muros entre).
+    const lights = [];
+    const lampOn = night || dusk || (weather && weather.kind !== 'clear');
     if (lampOn) for (const lamp of world.lamps) {
       if (lamp.x < left - 180 || lamp.x > left + vw + 180 || lamp.y < top - 180 || lamp.y > top + vh + 180) continue;
+      if (!L.hasLineOfSight(world, player, lamp, doorStates)) continue;
       lights.push({ x: (lamp.x - left) * scale, y: (lamp.y - top) * scale,
-        r: 165 + Math.sin(now * 7 + lamp.x) * 7, warm: true });
-      if (quality > 1 && lights.length > 14) break;
+        r: (165 + Math.sin(now * 7 + lamp.x) * 7) * scale, warm: true });
+      if (quality > 1 && lights.length > 12) break;
     }
     for (const b of world.buildings) {
       if (b.x + b.w < left - 220 || b.x > left + vw + 220 || b.y + b.h < top - 220 || b.y > top + vh + 220) continue;
       for (const o of b.layout.openings) {
         if (o.kind !== 'window') continue;
-        const lit = b.lit || (isNight() && prand(L.hashSeed(b.id + o.id)) > .72);
-        if (lit) lights.push({ x: (o.cx - left) * scale, y: (o.cy - top) * scale, r: b.lit ? 230 : 145, warm: true });
+        const lit = b.lit || (night && prand(L.hashSeed(b.id + o.id)) > .72);
+        if (lit && L.hasLineOfSight(world, player, { x: o.cx, y: o.cy }, doorStates)) {
+          lights.push({ x: (o.cx - left) * scale, y: (o.cy - top) * scale, r: (b.lit ? 225 : 140) * scale, warm: true });
+        }
       }
       for (const f of b.layout.furniture) if (f.kind === 'hoguera') {
-        lights.push({ x: (f.x + f.w / 2 - left) * scale, y: (f.y + f.h / 2 - top) * scale,
-          r: 190 + Math.sin(now * 9 + f.x) * 16, warm: true });
+        const fx = f.x + f.w / 2, fy = f.y + f.h / 2;
+        if (L.hasLineOfSight(world, player, { x: fx, y: fy }, doorStates)) {
+          lights.push({ x: (fx - left) * scale, y: (fy - top) * scale,
+            r: (185 + Math.sin(now * 9 + f.x) * 16) * scale, warm: true });
+        }
       }
-      if (quality > 1 && lights.length > 26) break;
+      if (quality > 1 && lights.length > 22) break;
     }
-    if (darkness > .06) {
-      lightCtx.clearRect(0, 0, W, H);
-      lightCtx.globalCompositeOperation = 'source-over';
-      lightCtx.fillStyle = 'rgba(16,20,42,' + darkness + ')';
-      lightCtx.fillRect(0, 0, W, H);
-      lightCtx.globalCompositeOperation = 'destination-out';
-      for (const light of lights) {
-        const grad = lightCtx.createRadialGradient(light.x, light.y, 18, light.x, light.y, light.r);
-        grad.addColorStop(0, 'rgba(0,0,0,.94)');
-        grad.addColorStop(.62, 'rgba(0,0,0,.58)');
-        grad.addColorStop(1, 'rgba(0,0,0,0)');
-        lightCtx.fillStyle = grad;
-        lightCtx.beginPath(); lightCtx.arc(light.x, light.y, light.r, 0, L.TAU); lightCtx.fill();
+    lightCtx.clearRect(0, 0, W, H);
+    lightCtx.globalCompositeOperation = 'source-over';
+    lightCtx.fillStyle = night ? 'rgba(7,11,30,' + darkness + ')' : 'rgba(22,27,40,' + darkness + ')';
+    lightCtx.fillRect(0, 0, W, H);
+    lightCtx.globalCompositeOperation = 'destination-out';
+    // Memoria: celdas exploradas visibles en pantalla, atenuadas.
+    lightCtx.fillStyle = 'rgba(0,0,0,' + (night ? .4 : .52) + ')';
+    const cellPx = EXPLORE_CELL * scale;
+    const cx0 = Math.floor(left / EXPLORE_CELL), cx1 = Math.floor((left + vw) / EXPLORE_CELL);
+    const cy0 = Math.floor(top / EXPLORE_CELL), cy1 = Math.floor((top + vh) / EXPLORE_CELL);
+    for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) {
+      if (!explored.has(cx + ',' + cy)) continue;
+      lightCtx.fillRect((cx * EXPLORE_CELL - left) * scale - 1, (cy * EXPLORE_CELL - top) * scale - 1, cellPx + 2, cellPx + 2);
+    }
+    // Huecos de luz cálida (farolas, ventanas encendidas, fuego) con línea de visión.
+    for (const light of lights) {
+      const grad = lightCtx.createRadialGradient(light.x, light.y, 14, light.x, light.y, light.r);
+      grad.addColorStop(0, 'rgba(0,0,0,.72)');
+      grad.addColorStop(.65, 'rgba(0,0,0,.4)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      lightCtx.fillStyle = grad;
+      lightCtx.beginPath(); lightCtx.arc(light.x, light.y, light.r, 0, L.TAU); lightCtx.fill();
+    }
+    // Polígono de visión: claro dentro, sombra tras muros y puertas cerradas,
+    // con el borde del radio difuminado por el gradiente radial.
+    if (vision && vision.poly.length > 2) {
+      const grad = lightCtx.createRadialGradient(px, py, 30, px, py, vision.coneRadius * scale);
+      grad.addColorStop(0, 'rgba(0,0,0,.99)');
+      grad.addColorStop(clamp(vision.radius / vision.coneRadius * .92, .1, .95), 'rgba(0,0,0,.97)');
+      grad.addColorStop(1, 'rgba(0,0,0,.55)');
+      lightCtx.fillStyle = grad;
+      lightCtx.beginPath();
+      vision.poly.forEach((pt, i) => {
+        const sx = (pt.x - left) * scale, sy = (pt.y - top) * scale;
+        if (i === 0) lightCtx.moveTo(sx, sy); else lightCtx.lineTo(sx, sy);
+      });
+      lightCtx.closePath(); lightCtx.fill();
+    }
+    lightCtx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(lightCanvas, 0, 0);
+    if (lightning > 0) { ctx.fillStyle = 'rgba(235,242,255,' + lightning * .42 + ')'; ctx.fillRect(0, 0, W, H); }
+    // Resplandor cálido aditivo, limitado por calidad.
+    if (darkness > .55 && quality < 2) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (const light of lights.slice(0, quality === 0 ? 20 : 10)) {
+        const grad = ctx.createRadialGradient(light.x, light.y, 8, light.x, light.y, light.r * .82);
+        grad.addColorStop(0, 'rgba(255,190,90,.16)'); grad.addColorStop(1, 'rgba(255,190,90,0)');
+        ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(light.x, light.y, light.r * .82, 0, L.TAU); ctx.fill();
       }
       if (player.flashlight) {
-        lightCtx.save(); lightCtx.translate(px, py); lightCtx.rotate(player.angle);
-        const cone = lightCtx.createLinearGradient(0, 0, 610, 0);
-        cone.addColorStop(0, 'rgba(0,0,0,.96)'); cone.addColorStop(1, 'rgba(0,0,0,0)');
-        lightCtx.fillStyle = cone;
-        lightCtx.beginPath(); lightCtx.moveTo(0, 0); lightCtx.lineTo(610, -165); lightCtx.lineTo(610, 165);
-        lightCtx.closePath(); lightCtx.fill(); lightCtx.restore();
-      }
-      lightCtx.globalCompositeOperation = 'source-over';
-      ctx.drawImage(lightCanvas, 0, 0);
-    }
-    // Resplandor cálido aditivo, limitado por calidad.
-    if (darkness > .12 && quality < 2) {
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      for (const light of lights.slice(0, quality === 0 ? 24 : 12)) {
-        if (!light.warm) continue;
-        const grad = ctx.createRadialGradient(light.x, light.y, 8, light.x, light.y, light.r * .82);
-        grad.addColorStop(0, 'rgba(255,190,90,.17)'); grad.addColorStop(1, 'rgba(255,190,90,0)');
-        ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(light.x, light.y, light.r * .82, 0, L.TAU); ctx.fill();
+        ctx.translate(px, py); ctx.rotate(player.angle);
+        const cone = ctx.createLinearGradient(0, 0, vision.coneRadius * scale, 0);
+        cone.addColorStop(0, 'rgba(255,224,150,.20)'); cone.addColorStop(1, 'rgba(255,224,150,0)');
+        ctx.fillStyle = cone;
+        ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.lineTo(vision.coneRadius * scale, -vision.coneRadius * scale * .42);
+        ctx.lineTo(vision.coneRadius * scale, vision.coneRadius * scale * .42);
+        ctx.closePath(); ctx.fill();
       }
       ctx.restore();
     }
+  }
+  // Radio y polígono de visión del frame; también marca lo explorado.
+  let frameVision = null;
+  function computeVision(vw, vh, dt) {
+    const night = isNight();
+    const dusk = !night && (timeH < 8 || timeH > 18.5);
+    // Noche: círculo hasta el límite de la pantalla. Día: lejos, pero los
+    // muros siguen tapando. Niebla/lluvia recortan el radio de todos.
+    let radius = night ? Math.min(vw, vh) / 2 * .99 : dusk ? 560 : 880;
+    if (weather) radius *= night ? Math.max(.62, weather.visionMul) : weather.visionMul;
+    const coneRadius = player.flashlight
+      ? radius + (night ? radius * 1.15 : 300)
+      : radius;
+    const rays = quality === 0 ? 168 : quality === 1 ? 120 : 80;
+    const poly = L.visibilityPolygon(world, player, radius, doorStates, {
+      rays, coneAngle: player.flashlight ? player.angle : null,
+      coneHalf: .44, coneRadius });
+    frameVision = { poly, radius, coneRadius };
+    exploredMarkT -= dt || 0;
+    if (exploredMarkT <= 0) {
+      exploredMarkT = .18;
+      const cell = EXPLORE_CELL;
+      const x0 = Math.floor((player.x - coneRadius) / cell), x1 = Math.floor((player.x + coneRadius) / cell);
+      const y0 = Math.floor((player.y - coneRadius) / cell), y1 = Math.floor((player.y + coneRadius) / cell);
+      for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) {
+        const wx = cx * cell + cell / 2, wy = cy * cell + cell / 2;
+        if (Math.hypot(wx - player.x, wy - player.y) > coneRadius) continue;
+        if (L.pointInPolygon(wx, wy, poly)) explored.add(cx + ',' + cy);
+      }
+    }
+    return frameVision;
+  }
+  function entityVisible(e) {
+    if (!frameVision) return true;
+    const d = Math.hypot(e.x - player.x, e.y - player.y);
+    if (d < 34) return true;
+    if (d > frameVision.coneRadius + 40) return false;
+    if (d > frameVision.radius + 40) {
+      // Fuera del círculo solo se ve dentro del cono de la linterna.
+      if (!player.flashlight) return false;
+      const off = Math.abs(L.angDiff(Math.atan2(e.y - player.y, e.x - player.x), player.angle));
+      if (off > .5) return false;
+    }
+    return L.hasLineOfSight(world, player, e, doorStates);
   }
   function drawObjectiveArrow(left, top, scale) {
     const o = currentObjective(); if (!o) return;
@@ -1198,11 +1407,12 @@
     }
   }
 
-  function render() {
+  function render(dt) {
     const scale = viewScale();
     const vw = W / scale, vh = H / scale;
     const left = cam.x - vw / 2, top = cam.y - vh / 2;
-    const hourTint = isNight() ? '#232a3d' : timeH < 8 || timeH > 18.5 ? '#c98a5a' : '#9db38a';
+    computeVision(vw, vh, dt || 0.016);
+    const hourTint = isNight() ? '#232a3d' : timeH < 8 || timeH > 18.5 ? '#b08a6e' : '#93a184';
     ctx.fillStyle = hourTint; ctx.fillRect(0, 0, W, H);
     ctx.save(); ctx.scale(scale, scale); ctx.translate(-left, -top);
     for (const d of world.districts) {
@@ -1239,7 +1449,7 @@
     // Calles anchas con aceras: cruzarlas lleva tiempo y te deja a la vista.
     for (const r of world.roads) {
       if (r.x + r.w < left || r.x > left + vw || r.y + r.h < top || r.y > top + vh) continue;
-      ctx.fillStyle = '#9a8f7a'; ctx.fillRect(r.x - 22, r.y - 22, r.w + 44, r.h + 44);
+      ctx.fillStyle = '#948b7c'; ctx.fillRect(r.x - 22, r.y - 22, r.w + 44, r.h + 44);
       ctx.strokeStyle = 'rgba(74,62,50,.5)'; ctx.lineWidth = 2;
       if (quality < 2) {
         if (r.vertical) for (let y = Math.floor(top / 92) * 92; y < top + vh; y += 92) {
@@ -1248,7 +1458,7 @@
           ctx.beginPath(); ctx.moveTo(x, r.y - 22); ctx.lineTo(x, r.y); ctx.moveTo(x, r.y + r.h); ctx.lineTo(x, r.y + r.h + 22); ctx.stroke();
         }
       }
-      ctx.fillStyle = r.rural ? '#6b6258' : '#57504a'; ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.fillStyle = r.rural ? '#6f675c' : '#5d5850'; ctx.fillRect(r.x, r.y, r.w, r.h);
       ctx.strokeStyle = 'rgba(244,234,213,.72)'; ctx.lineWidth = 4; ctx.setLineDash([34, 28]); ctx.beginPath();
       if (r.vertical) { ctx.moveTo(r.x + r.w / 2, r.y); ctx.lineTo(r.x + r.w / 2, r.y + r.h); }
       else { ctx.moveTo(r.x, r.y + r.h / 2); ctx.lineTo(r.x + r.w, r.y + r.h / 2); }
@@ -1304,7 +1514,7 @@
       if (t.x < left - 90 || t.x > left + vw + 90 || t.y < top - 90 || t.y > top + vh + 90) continue;
       ctx.fillStyle = 'rgba(30,25,20,.32)'; ctx.beginPath(); ctx.ellipse(t.x + 14, t.y + 17, t.r, t.r * .55, .4, 0, L.TAU); ctx.fill();
       ctx.fillStyle = '#5a4230'; ctx.beginPath(); ctx.arc(t.x, t.y, 9, 0, L.TAU); ctx.fill();
-      ctx.fillStyle = weather && weather.kind === 'snow' ? 'hsl(110,24%,58%)' : 'hsl(' + (95 + t.s * 45) + ',38%,' + (26 + t.s * 16) + '%)';
+      ctx.fillStyle = weather && weather.kind === 'snow' ? 'hsl(110,18%,58%)' : 'hsl(' + (95 + t.s * 45) + ',24%,' + (29 + t.s * 14) + '%)';
       ctx.strokeStyle = 'rgba(46,38,34,.65)'; ctx.lineWidth = 2.6;
       for (let i = 0; i < 6; i++) {
         const a = i / 6 * L.TAU + t.s * 4;
@@ -1320,10 +1530,10 @@
       ctx.save(); ctx.translate(car.x, car.y); ctx.rotate(car.angle);
       const len = car.kind === 'furgoneta' ? 132 : 112;
       ctx.fillStyle = 'rgba(30,25,20,.36)'; ctx.beginPath(); ctx.roundRect(-len / 2 + 8, -20, len, 58, 14); ctx.fill();
-      ctx.fillStyle = 'hsl(' + car.hue + ',34%,42%)'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 3.4;
+      ctx.fillStyle = 'hsl(' + car.hue + ',58%,46%)'; ctx.strokeStyle = '#1d140d'; ctx.lineWidth = 4.4;
       ctx.beginPath(); ctx.roundRect(-len / 2, -28, len, 56, 14); ctx.fill(); ctx.stroke();
       ctx.globalAlpha = .2; ctx.fillStyle = '#fff8e7'; ctx.fillRect(-len / 2 + 8, -24, len - 16, 15); ctx.globalAlpha = 1;
-      ctx.fillStyle = '#b8c9c9'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 2.6;
+      ctx.fillStyle = '#9fd4e8'; ctx.strokeStyle = '#1d140d'; ctx.lineWidth = 3;
       ctx.fillRect(-22, -21, 42, 42); ctx.strokeRect(-22, -21, 42, 42);
       ctx.beginPath(); ctx.moveTo(-1, -21); ctx.lineTo(-1, 21); ctx.stroke();
       ctx.fillStyle = '#222';
@@ -1335,15 +1545,25 @@
     }
     for (const bike of world.bikes) {
       if (player.bike === bike) continue;
-      ctx.save(); ctx.translate(bike.x, bike.y); ctx.rotate(bike.angle);
+      if (bike.x < left - 80 || bike.x > left + vw + 80 || bike.y < top - 80 || bike.y > top + vh + 80) continue;
+      // Anillo de resaltado: la bici/patines se leen como interactuable.
+      ctx.save(); ctx.translate(bike.x, bike.y);
+      ctx.fillStyle = 'rgba(255,210,63,.9)'; ctx.strokeStyle = '#1d140d'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 27, 0, L.TAU); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,248,231,.9)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 22, 0, L.TAU); ctx.stroke();
+      ctx.rotate(bike.angle);
       ctx.font = '38px serif'; ctx.textAlign = 'center'; ctx.fillText(bike.kind === 'bicicleta' ? '🚲' : '🛼', 0, 13); ctx.restore();
     }
     for (const item of world.loot) {
       if (looted.has(item.id) || item.x < left - 60 || item.x > left + vw + 60 || item.y < top - 60 || item.y > top + vh + 60) continue;
+      if (!entityVisible(item)) continue;
       const pulse = 1 + Math.sin(performance.now() / 280 + item.x) * .1;
       ctx.save(); ctx.translate(item.x, item.y); ctx.scale(pulse, pulse);
       ctx.fillStyle = 'rgba(30,25,20,.3)'; ctx.beginPath(); ctx.ellipse(5, 8, 19, 9, .4, 0, L.TAU); ctx.fill();
-      ctx.fillStyle = 'rgba(242,193,78,.94)'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 2.6;
+      ctx.strokeStyle = 'rgba(255,248,231,.95)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 25 + Math.sin(performance.now() / 240 + item.x) * 3, 0, L.TAU); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,196,40,.97)'; ctx.strokeStyle = '#1d140d'; ctx.lineWidth = 3.2;
       ctx.beginPath(); ctx.arc(0, 0, 19, 0, L.TAU); ctx.fill(); ctx.stroke();
       ctx.font = '21px serif'; ctx.textAlign = 'center'; ctx.fillText(L.ITEMS[item.item].icon, 0, 8); ctx.restore();
     }
@@ -1352,8 +1572,8 @@
       ctx.fillStyle = 'rgba(179,64,46,.18)'; ctx.beginPath(); ctx.arc(h.x, h.y, 85 + h.size * 2.2, 0, L.TAU); ctx.fill();
     }
     const entities = [];
-    for (const n of npcs) entities.push({ e: n, kind: 'npc' });
-    for (const z of zombies) if (z.hp > 0 && z.x > left - 100 && z.x < left + vw + 100 && z.y > top - 100 && z.y < top + vh + 100) entities.push({ e: z, kind: 'zombie' });
+    for (const n of npcs) if (entityVisible(n)) entities.push({ e: n, kind: 'npc' });
+    for (const z of zombies) if (z.hp > 0 && z.x > left - 100 && z.x < left + vw + 100 && z.y > top - 100 && z.y < top + vh + 100 && entityVisible(z)) entities.push({ e: z, kind: 'zombie' });
     entities.push({ e: player, kind: 'player' });
     entities.sort((a, b) => a.e.y - b.e.y);
     for (const item of entities) {
@@ -1398,7 +1618,7 @@
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     if (dt > 0) fpsAvg = fpsAvg * .96 + (1 / dt) * .04;
     if (now - lastQ > 2500) { lastQ = now; quality = fpsAvg < 34 ? 2 : fpsAvg < 50 ? 1 : 0; }
-    if (started) { update(dt); render(); }
+    if (started) { update(dt); render(dt); }
   }
   requestAnimationFrame(frame);
 
