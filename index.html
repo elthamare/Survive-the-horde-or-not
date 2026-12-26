@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>¡Que vienen! — supervivencia zombi por losetas</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header id="hud">
+  <div id="title">🧟 ¡Que vienen!</div>
+  <div id="stats"></div>
+  <div id="hudbtns">
+    <button id="btn-mode" title="Cambiar entre mapa y acción">🗺️ Mapa</button>
+    <button id="btn-inv" title="Inventario">🎒</button>
+    <button id="btn-new" title="Nueva partida">↻ Nueva</button>
+    <button id="btn-help" title="Ayuda">?</button>
+  </div>
+</header>
+<main id="stage">
+  <canvas id="game" width="480" height="270"></canvas>
+  <div id="toast"></div>
+  <div id="panel" class="hidden"></div>
+  <div id="touch" class="hidden">
+    <div id="joy"><div id="joy-knob"></div></div>
+    <div id="touchbtns">
+      <button data-act="attack">🏏<span>Atacar</span></button>
+      <button data-act="interact">✋<span>Usar</span></button>
+      <button data-act="push">🖐️<span>Empujar</span></button>
+      <button data-act="jump">⬆️<span>Saltar</span></button>
+    </div>
+  </div>
+</main>
+<footer id="hint"></footer>
+<script src="js/logic.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#191423;color:#f4ead5;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#hud{display:flex;align-items:center;gap:.6rem;padding:.45rem .7rem;background:#241b36;border-bottom:3px solid #0e0a18;flex-wrap:wrap}
+#title{font-weight:900;font-size:1.15rem;letter-spacing:.02em;color:#ffd23f;text-shadow:2px 2px 0 #7a2d12}
+#stats{flex:1;font-size:.92rem;display:flex;gap:.9rem;flex-wrap:wrap}
+#stats b{color:#57e6ff}
+button{background:#3a2b5c;color:#f4ead5;border:2px solid #0e0a18;border-radius:10px;padding:.45rem .7rem;font-weight:700;cursor:pointer;box-shadow:0 3px 0 #0e0a18}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #0e0a18}
+#stage{position:relative;height:calc(100% - 104px)}
+#game{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges;background:#87b7d9;touch-action:none}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(20,14,34,.88);border:2px solid #ffd23f;border-radius:12px;padding:.5rem .9rem;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;max-width:92%;text-align:center;z-index:5}
+#toast.show{opacity:1}
+#panel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,6,20,.55);z-index:6;padding:1rem}
+#panel.hidden,#touch.hidden{display:none}
+.card{background:#2a1f45;border:3px solid #0e0a18;border-radius:16px;padding:1.1rem 1.3rem;max-width:560px;width:100%;max-height:92%;overflow:auto;box-shadow:0 10px 0 rgba(0,0,0,.35)}
+.card h2{margin:.1rem 0 .6rem;color:#ffd23f}
+.card .row{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.9rem}
+.card .row button{flex:1;padding:.8rem}
+#hint{padding:.4rem .7rem;font-size:.85rem;background:#241b36;color:#cbbfe8;min-height:34px}
+#touch{position:absolute;inset:auto 0 0 0;display:flex;justify-content:space-between;align-items:flex-end;padding:14px;pointer-events:none;z-index:4}
+#joy{width:118px;height:118px;border-radius:50%;background:rgba(20,14,34,.35);border:2px solid rgba(255,255,255,.45);position:relative;pointer-events:auto;touch-action:none}
+#joy-knob{width:52px;height:52px;border-radius:50%;background:rgba(255,210,63,.85);position:absolute;left:33px;top:33px;border:2px solid #0e0a18}
+#touchbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;pointer-events:auto}
+#touchbtns button{width:76px;height:76px;border-radius:50%;font-size:1.35rem;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(58,43,92,.82)}
+#touchbtns span{font-size:.62rem}
+@media (max-width:700px){#title{font-size:1rem}#stats{font-size:.8rem;gap:.5rem}#stage{height:calc(100% - 118px)}}
