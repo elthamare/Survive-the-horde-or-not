@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   const L = window.QueVienenLogic;
+  const Sound = window.QueVienenAudio || { unlock() {}, event() {}, update() {}, setListener() {},
+    toggleMute() { return true; }, setVolume() {}, isMuted() { return true; }, getVolume() { return 0; } };
   const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
   const lightCanvas = document.createElement('canvas'), lightCtx = lightCanvas.getContext('2d');
   const $ = id => document.getElementById(id);
@@ -43,6 +45,7 @@
   let objectiveStage = 0, objectives = [], weather = null, weatherKey = '', lightning = 0, doorNoiseCd = {}, objectiveToasted = false;
   let explored = new Set(), exploredMarkT = 0;
   let rhythm = { active: false, t: 0, period: 0.9, target: null }, beatShown = false;
+  let audioFireSources = [], groanCd = 0;
   const EXPLORE_CELL = 96;
   const exploreKey = (x, y) => Math.floor(x / EXPLORE_CELL) + ',' + Math.floor(y / EXPLORE_CELL);
   const rnd = () => Math.random();
@@ -104,6 +107,24 @@
     });
   }
   function currentObjective() { return objectives[Math.min(objectiveStage, objectives.length - 1)] || null; }
+  function refreshAudioSources() {
+    audioFireSources = [];
+    if (!world) return;
+    for (const b of world.buildings) {
+      if (world.refuges.includes(b.id)) {
+        audioFireSources.push({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+      }
+      for (const f of b.layout.furniture || []) {
+        if (f.kind === 'hoguera') audioFireSources.push({ x: f.x + f.w / 2, y: f.y + f.h / 2 });
+      }
+    }
+  }
+  function syncSoundUI() {
+    const b = $('btn-sound'), v = $('vol');
+    if (b) { b.textContent = Sound.isMuted() ? '🔇' : '🔊';
+      b.title = Sound.isMuted() ? 'Sonido silenciado (N)' : 'Silenciar sonido (N)'; }
+    if (v && document.activeElement !== v) v.value = Math.round(Sound.getVolume() * 100);
+  }
   function refreshWeather(announce) {
     const w = L.weatherAt(seed, day, timeH, player.x, player.y);
     const key = w.kind + '-' + w.zone + '-' + w.period;
@@ -125,7 +146,7 @@
     }
     player = newPlayer(world.start.x, world.start.y);
     const p = openPointNear(player.x, player.y, player.r); player.x = p.x; player.y = p.y;
-    companion = null; spawnZombies(); spawnNPCs(); refreshWeather(false);
+    companion = null; spawnZombies(); spawnNPCs(); refreshWeather(false); refreshAudioSources();
     cam.x = player.x; cam.y = player.y;
     toast('💡 Has visto una luz encendida a lo lejos. Sigue la flecha, pero cruza cada calle como si te miraran.');
     updateHUD();
@@ -193,7 +214,7 @@
         attrs: s.player.attrs, xp: s.player.xp || {}, ammo: s.player.ammo });
       player.inv.items = s.player.inv || [];
       const p = openPointNear(player.x, player.y, player.r); player.x = p.x; player.y = p.y;
-      spawnZombies(); spawnNPCs(); refreshWeather(false); cam.x = player.x; cam.y = player.y;
+      spawnZombies(); spawnNPCs(); refreshWeather(false); refreshAudioSources(); cam.x = player.x; cam.y = player.y;
       return true;
     } catch (e) { return false; }
   }
@@ -207,7 +228,7 @@
     const need = 30 + player.attrs[attr] * 22;
     if (player.xp[attr] >= need && player.attrs[attr] < 10) {
       player.xp[attr] -= need; player.attrs[attr]++;
-      toast('⬆️ ' + attr + ' sube a ' + player.attrs[attr]);
+      toast('⬆️ ' + attr + ' sube a ' + player.attrs[attr]); Sound.event('levelUp', {});
     }
   }
   function emitNoise(kind, x, y) {
@@ -282,7 +303,7 @@
     if (objectiveStage >= objectives.length - 1) return;
     objectiveStage++; objectiveToasted = false;
     const o = currentObjective();
-    toast('🎯 ' + (reason ? reason + ' ' : '') + o.label, 4600);
+    toast('🎯 ' + (reason ? reason + ' ' : '') + o.label, 4600); Sound.event('objective', {});
     updateHUD(); save();
   }
   function updateObjective() {
@@ -292,7 +313,7 @@
       advanceObjective('Has llegado a la luz.');
     } else if (o.id === 'escape' && d < o.radius) advanceObjective('Ahí está. No basta con mirarlo.');
     else if (o.id === 'part' && (partsFound.has(o.item) || player.inv.items.includes(o.item))) advanceObjective('Pieza conseguida.');
-    else if (o.id === 'return' && d < o.radius && !objectiveToasted) { objectiveToasted = true; toast('🎯 Escape preparado en el mapa: reparar y convencer llega en la siguiente versión.'); }
+    else if (o.id === 'return' && d < o.radius && !objectiveToasted) { objectiveToasted = true; toast('🎯 Escape preparado en el mapa: reparar y convencer llega en la siguiente versión.'); Sound.event('objective', {}); }
   }
 
   function autoLoot() {
@@ -303,16 +324,16 @@
       const def = L.ITEMS[item.item];
       if (def.ammo) {
         player.ammo += def.ammo; looted.add(item.id);
-        toast('🧨 Munición +' + def.ammo + ' (total ' + player.ammo + ')'); emitNoise('loot'); continue;
+        toast('🧨 Munición +' + def.ammo + ' (total ' + player.ammo + ')'); emitNoise('loot'); Sound.event('lootAmmo', {}); continue;
       }
       if (L.invAdd(player.inv, item.item)) {
         looted.add(item.id); emitNoise('loot');
-        if (def.part) { partsFound.add(def.part); toast('⭐ Pieza de escape: ' + def.label + ' — busca a su especialista'); }
-        else toast(def.icon + ' ' + def.label + ' → mochila (' + player.inv.items.length + '/' + player.inv.capacity + ')');
+        if (def.part) { partsFound.add(def.part); toast('⭐ Pieza de escape: ' + def.label + ' — busca a su especialista'); Sound.event('lootPart', {}); }
+        else { toast(def.icon + ' ' + def.label + ' → mochila (' + player.inv.items.length + '/' + player.inv.capacity + ')'); Sound.event('loot', {}); }
         burst(item.x, item.y, '#f2c14e', 8);
       } else if (!item.warned) {
         item.warned = true;
-        toast('🎒 Mochila llena: craftea algo o descarta para siempre (Mochila)'); showInventory();
+        toast('🎒 Mochila llena: craftea algo o descarta para siempre (Mochila)'); Sound.event('full', {}); showInventory();
       }
     }
   }
@@ -337,10 +358,17 @@
     if (judge) addFloater(player.x, player.y - 52, judge.label, judge.grade === 'flojo' ? '#d8c9a8' : '#f2c14e');
     if (rnd() < headP) {
       best.hp = 0; kills++; deadZombies.add(best.id); burst(best.x, best.y, '#b3402e', 16);
+      Sound.event('headHit', { x: best.x, y: best.y, priority: 2 });
+      Sound.event('zombieDie', { x: best.x, y: best.y, seed: best.variant, kind: best.kind });
       addFloater(best.x, best.y - 34, downed ? '¡REMATE!' : '¡A LA CABEZA!', '#f2c14e'); gainXP('fuerza', 3);
     } else {
       best.hp -= (0.55 + wp * 0.45 + player.attrs.fuerza * 0.08) * mult;
-      if (best.hp <= 1.15 && !downed) { best.downed = 3.2; addFloater(best.x, best.y - 34, '¡TUMBADO!', '#fff8e7'); }
+      if (judge && judge.grade === 'perfecto') Sound.event('rhythmPerfect', { x: best.x, y: best.y });
+      else if (judge && judge.grade === 'bueno') Sound.event('rhythmGood', { x: best.x, y: best.y });
+      else if (judge) Sound.event('rhythmBad', { x: best.x, y: best.y });
+      else Sound.event('meleeHit', { x: best.x, y: best.y });
+      if (best.hp <= 1.15 && !downed) { best.downed = 3.2; addFloater(best.x, best.y - 34, '¡TUMBADO!', '#fff8e7');
+        Sound.event('zombieDown', { x: best.x, y: best.y, seed: best.variant, kind: best.kind }); }
       else addFloater(best.x, best.y - 34, '¡POF!', '#fff8e7');
       burst(best.x, best.y, '#8a4a3a', 7);
     }
@@ -371,32 +399,35 @@
   function meleePress() {
     if (!started || paused) return;
     const best = meleeTarget();
-    if (!best) { player.meleeAnim = 1; return; } // golpe al aire: gesto, sin ruido extra
+    if (!best) { player.meleeAnim = 1; Sound.event('meleeSwing', {}); return; } // golpe al aire: gesto, sin ruido extra
     if (player.meleeCd > 0.25) return;
     const phase = rhythm.active && rhythm.target === best ? rhythm.t / rhythm.period : 0.45;
     meleeStrike(best, L.rhythmJudge(phase));
     setBeat(false);
   }
   function shoot(target) {
-    if (!hasGun()) { toast('No tienes arma de fuego. Y mejor: disparar atrae a media ciudad.'); return; }
-    if (player.ammo <= 0) { toast('Sin munición.'); return; }
+    if (!hasGun()) { toast('No tienes arma de fuego. Y mejor: disparar atrae a media ciudad.'); Sound.event('dryFire', {}); return; }
+    if (player.ammo <= 0) { toast('Sin munición.'); Sound.event('dryFire', {}); return; }
     let best = target && L.hasLineOfSight(world, player, target, doorStates) ? target : null, bd = 640;
     if (!best) for (const z of zombies) {
       if (z.hp <= 0) continue;
       const d = Math.hypot(z.x - player.x, z.y - player.y);
       if (d < bd && L.hasLineOfSight(world, player, z, doorStates)) { bd = d; best = z; }
     }
-    if (!best) { toast('Ningún zombi a tiro.'); return; }
+    if (!best) { toast('Ningún zombi a tiro.'); Sound.event('dryFire', {}); return; }
     player.ammo--; player.angle = Math.atan2(best.y - player.y, best.x - player.x);
-    emitNoise('shot'); gainXP('punteria', 2);
+    emitNoise('shot'); gainXP('punteria', 2); Sound.event('shot', { priority: 3 });
     particles.push({ x: player.x, y: player.y, vx: Math.cos(player.angle) * 980, vy: Math.sin(player.angle) * 980,
       t: 0, life: Math.hypot(best.x - player.x, best.y - player.y) / 980, color: '#ffd23f', r: 3, tracer: true });
     if (rnd() < L.headChance(player.attrs, 0, best.downed > 0, true)) {
       best.hp = 0; kills++; deadZombies.add(best.id);
       addFloater(best.x, best.y - 36, '¡DISPARO A LA CABEZA!', '#f2c14e'); burst(best.x, best.y, '#b3402e', 18);
+      Sound.event('headHit', { x: best.x, y: best.y, priority: 2 });
+      Sound.event('zombieDie', { x: best.x, y: best.y, seed: best.variant, kind: best.kind });
     } else {
       best.hp -= 1.6; best.downed = Math.max(best.downed, 2);
       addFloater(best.x, best.y - 36, 'Herido… y toda la calle lo ha oído', '#fff8e7');
+      Sound.event('zombieDown', { x: best.x, y: best.y, seed: best.variant, kind: best.kind });
     }
     updateHUD(); save();
   }
@@ -404,7 +435,7 @@
     const b = insideBuilding(player);
     const nearRefuge = b && world.refuges.includes(b.id);
     const safe = b && (b.beds > 0 || nearRefuge);
-    if (!safe) { toast('Aquí no puedes descansar: busca cama, cabaña, cueva o refugio.'); return; }
+    if (!safe) { toast('Aquí no puedes descansar: busca cama, cabaña, cueva o refugio.'); Sound.event('full', {}); return; }
     const doorClosed = doorState(b).barricaded;
     const danger = zombies.some(z => z.hp > 0 && Math.hypot(z.x - player.x, z.y - player.y) < 300);
     const hours = doorClosed && !danger ? 8 : 5;
@@ -412,7 +443,7 @@
     player.fatigue = Math.max(0, player.fatigue - (doorClosed && !danger ? 92 : 55));
     player.health = Math.min(100, player.health + (nearRefuge ? 26 : 14));
     for (const a of Object.keys(player.attrs)) gainXP(a, 1.5);
-    refreshWeather(true);
+    refreshWeather(true); Sound.event('rest', {}); setTimeout(() => Sound.event('wake', {}), 1400);
     toast((doorClosed && !danger ? '💤 Duermes bien, puerta atrancada. ' : '💤 Duermes mal, con un ojo abierto. ') +
       'Día ' + day + ', ' + fmtTime() + ' · ' + weather.label);
     moveHordes(hours * 2); updateHUD(); save();
@@ -441,7 +472,7 @@
             attackCd: 0, wanderT: 0, hue: Math.floor(rnd() * 360), stepPhase: rnd() * 6,
             variant: Math.floor(rnd() * 12), mark: '?', markT: 1.4, reactionT: 0, climbT: 0, bangT: 0 });
         }
-        toast('⚠️ ¡Que vienen! Una horda se acerca…');
+        toast('⚠️ ¡Que vienen! Una horda se acerca…'); Sound.event('horde', { x: h.x, y: h.y, priority: 2 });
       }
     }
   }
@@ -453,12 +484,12 @@
     z.bangT = z.kind === 'gordo' ? 0.75 : 1.15;
     const st = getDoor(opening);
     st.hp -= z.kind === 'gordo' ? 22 : 9;
-    emitNoise('break', opening.cx, opening.cy);
+    emitNoise('break', opening.cx, opening.cy); Sound.event('doorBang', { x: opening.cx, y: opening.cy });
     burst(opening.cx, opening.cy, '#a8794a', 7);
     addFloater(opening.cx, opening.cy - 34, st.hp > 0 ? '¡PAM! ¡PAM!' : '¡PUERTA ROTA!', '#f2c14e');
     if (st.hp <= 0) {
       st.broken = true; st.barricaded = false; st.hp = 0; st.angle = 0; st.vel = 0;
-      toast('🚪 Han roto una puerta atrancada.');
+      toast('🚪 Han roto una puerta atrancada.'); Sound.event('doorBreak', { x: opening.cx, y: opening.cy, priority: 2 });
     }
     save();
   }
@@ -470,7 +501,7 @@
     if (rnd() < dt * 0.2) refreshWeather(true);
     noiseT -= dt; if (noiseT <= 0) noise = null;
     lightning = Math.max(0, lightning - dt * 5);
-    if (weather && weather.kind === 'rain' && rnd() < dt * 0.014) lightning = 1;
+    if (weather && weather.kind === 'rain' && rnd() < dt * 0.014) { lightning = 1; setTimeout(() => Sound.event('thunder', { pan: rnd() * 1.2 - 0.6, priority: 2 }), 350 + rnd() * 900); }
 
     let ix = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + joy.x;
     let iy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0) + joy.y;
@@ -485,13 +516,16 @@
     maxSpeed *= traversal.factor * weatherSpeed;
     player.climbT = traversal.kind === 'window' && mag > 0.12 ? Math.min(1, player.climbT + dt * 3) : Math.max(0, player.climbT - dt * 3);
     if (traversal.kind === 'window' && mag > 0.12 && rnd() < dt * 1.5) {
-      emitNoise('window'); addFloater(player.x, player.y - 42, 'colándote por la ventana…', '#fff8e7');
+      emitNoise('window'); Sound.event('window', {});
+      addFloater(player.x, player.y - 42, 'colándote por la ventana…', '#fff8e7');
     }
     // Empujar una puerta abatible: ruido leve andando, claro si entras corriendo.
     if ((traversal.kind === 'door' || traversal.kind === 'internal') && traversal.opening &&
         mag > 0.12 && player.speed > 36 && !doorNoiseCd[traversal.opening.id]) {
       doorNoiseCd[traversal.opening.id] = 1.3;
-      emitNoise(run || player.speed > 185 ? 'doorRun' : 'door', traversal.opening.cx, traversal.opening.cy);
+      const doorKind = run || player.speed > 185 ? 'doorRun' : 'door';
+      emitNoise(doorKind, traversal.opening.cx, traversal.opening.cy);
+      Sound.event(doorKind, { x: traversal.opening.cx, y: traversal.opening.cy });
     }
     // Desplazamiento libre e inmediato; lo que cuesta es girar el cuerpo.
     const hit = moveWithCollision(player, mag > .12 ? { x: ix, y: iy } : null, dt, {
@@ -500,7 +534,7 @@
       alignFloor: onBike ? 0.16 : 0.52 });
     if (onBike && hit && player.speed > 230) {
       player.health -= 8; player.vx *= .2; player.vy *= .2;
-      toast('🚲 ¡Caída! La bici no perdona los muros.'); emitNoise('break');
+      toast('🚲 ¡Caída! La bici no perdona los muros.'); emitNoise('break'); Sound.event('bikeFall', {});
     }
     if (player.bike) { player.bike.x = player.x; player.bike.y = player.y; player.bike.angle = player.angle; }
     player.stepPhase += player.speed * dt * .052;
@@ -536,9 +570,13 @@
       if (sees && z.state !== 'hunt' && z.state !== 'alert') {
         z.state = 'alert'; z.reactionT = z.kind === 'rapido' ? 0.34 : 0.58;
         z.mark = '¡!'; z.markT = 1.05; z.tx = player.x; z.ty = player.y;
+        Sound.event('zombieSee', { x: z.x, y: z.y, seed: z.variant, kind: z.kind, priority: 2,
+          occluded: !L.hasLineOfSight(world, z, player, doorStates) });
       } else if (hears && z.state !== 'hunt' && z.state !== 'alert') {
         if (z.state !== 'investigate' || Math.hypot(z.tx - noise.x, z.ty - noise.y) > 90) {
           z.mark = '?'; z.markT = 1.25; z.reactionT = Math.max(z.reactionT || 0, 0.26);
+          Sound.event('zombieHear', { x: z.x, y: z.y, seed: z.variant, kind: z.kind,
+            occluded: dz > 300 && !L.hasLineOfSight(world, z, player, doorStates) });
         }
         z.state = 'investigate'; z.tx = noise.x; z.ty = noise.y;
       }
@@ -546,7 +584,8 @@
         z.reactionT -= dt;
         z.angle += clamp(L.angDiff(Math.atan2(player.y - z.y, player.x - z.x), z.angle), -dt * 2.1, dt * 2.1);
         z.tx = player.x; z.ty = player.y;
-        if (z.reactionT <= 0) z.state = sees || dz < 360 ? 'hunt' : 'investigate';
+        if (z.reactionT <= 0) { z.state = sees || dz < 360 ? 'hunt' : 'investigate';
+          if (z.state === 'hunt') Sound.event('zombieChase', { x: z.x, y: z.y, seed: z.variant, kind: z.kind }); }
         z.vx *= Math.exp(-dt * 5); z.vy *= Math.exp(-dt * 5);
         z.x += z.vx * dt; z.y += z.vy * dt; L.resolveCollisions(world, z, { doors: doorStates });
         continue;
@@ -573,9 +612,14 @@
           zTraversal.opening && !doorNoiseCd[zTraversal.opening.id] && rnd() < dt * 2.2) {
         doorNoiseCd[zTraversal.opening.id] = 1.6;
         emitNoise('door', zTraversal.opening.cx, zTraversal.opening.cy);
+        Sound.event('door', { x: zTraversal.opening.cx, y: zTraversal.opening.cy,
+          occluded: Math.hypot(z.x - player.x, z.y - player.y) > 280 &&
+            !L.hasLineOfSight(world, player, z, doorStates) });
       }
       z.climbT = zTraversal.kind === 'window' && input ? Math.min(1, (z.climbT || 0) + dt * 2.4) : Math.max(0, (z.climbT || 0) - dt * 3);
-      if (zTraversal.kind === 'window' && input && rnd() < dt * 1.1) emitNoise('window', z.x, z.y);
+      if (zTraversal.kind === 'window' && input && rnd() < dt * 1.1) {
+        emitNoise('window', z.x, z.y); Sound.event('window', { x: z.x, y: z.y });
+      }
       const zSpeed = (z.kind === 'rapido' ? 218 : z.kind === 'gordo' ? 88 : z.state === 'hunt' ? 138 : 62) *
         zTraversal.factor * (insideBuilding(z) ? 1 : (weather ? weather.speedMul : 1));
       if (dz < 1750) {
@@ -599,7 +643,9 @@
         z.attackCd = 1.05; player.hurtCd = .8;
         player.health -= z.kind === 'gordo' ? 17 : 10;
         burst(player.x, player.y, '#b3402e', 10);
-        if (rnd() < .16 && !player.infected) { player.infected = true; toast('🤒 Mordisco. Necesitas un antibiótico… pronto.'); }
+        Sound.event('bite', { x: z.x, y: z.y, seed: z.variant, kind: z.kind, priority: 3 });
+        if (rnd() < .16 && !player.infected) { player.infected = true; toast('🤒 Mordisco. Necesitas un antibiótico… pronto.');
+          Sound.event('infected', {}); }
         else toast('🧟 ¡Te ha alcanzado! Empuja, corre, cierra una puerta.');
         if (companion && rnd() < .5) companion.moral -= 14;
         updateHUD();
@@ -619,12 +665,12 @@
         const d = Math.hypot(player.x - n.x, player.y - n.y);
         const danger = zombies.filter(z => z.hp > 0 && Math.hypot(z.x - n.x, z.y - n.y) < 220).length;
         if (danger >= 4 || n.moral < 22) {
-          n.state = 'flee'; toast('🏃 ' + n.name + ' huye: «¡Esto es demasiado!»'); companion = null;
+          n.state = 'flee'; toast('🏃 ' + n.name + ' huye: «¡Esto es demasiado!»'); Sound.event('companionFlee', { x: n.x, y: n.y }); companion = null;
         } else if (d > 92) { tx = player.x - Math.cos(player.angle) * 66; ty = player.y - Math.sin(player.angle) * 66; }
         for (const z of zombies) if (z.hp > 0 && Math.hypot(z.x - n.x, z.y - n.y) < 56 && L.hasLineOfSight(world, n, z, doorStates) && rnd() < dt * 1.4) {
           z.vx += (z.x - n.x) * 4; z.vy += (z.y - n.y) * 4;
           if (rnd() < .22) z.downed = Math.max(z.downed, 2.4);
-          emitNoise('melee', n.x, n.y);
+          emitNoise('melee', n.x, n.y); Sound.event('meleeHit', { x: n.x, y: n.y });
         }
       } else if (n.state === 'flee') {
         const b = world.buildings.find(x => x.id === n.home);
@@ -652,26 +698,104 @@
     if (rnd() < dt * .025) moveHordes(1);
     for (const b of world.buildings) {
       if (b.important && Math.hypot(b.x + b.w / 2 - player.x, b.y + b.h / 2 - player.y) < 1250 && !discovered.has(b.id)) {
-        discovered.add(b.id); toast('📍 ' + b.label + ' descubierto');
+        discovered.add(b.id); toast('📍 ' + b.label + ' descubierto'); Sound.event('discovered', {});
       }
     }
     for (const e of world.escapes) {
       if (Math.hypot(e.x - player.x, e.y - player.y) < 270 && !e.seen) {
         e.seen = true;
-        toast(e.label + ': necesita ' + L.ITEMS[e.part].label + ' y a ' + e.specialist + '.');
+        toast(e.label + ': necesita ' + L.ITEMS[e.part].label + ' y a ' + e.specialist + '.'); Sound.event('discovered', {});
       }
     }
     for (const p of particles) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .94; p.vy *= .94; }
     particles = particles.filter(p => p.t < p.life);
     for (const f of floaters) { f.t += dt; f.y -= dt * 30; }
     floaters = floaters.filter(f => f.t < 1.5);
+    updateAudio(dt);
     cam.x = L.lerp(cam.x, player.x + player.vx * .32, 1 - Math.exp(-dt * 4.2));
     cam.y = L.lerp(cam.y, player.y + player.vy * .32, 1 - Math.exp(-dt * 4.2));
     if (rnd() < dt * .5) updateHUD();
     if (rnd() < dt * .12) save();
   }
+
+  // Pisadas por superficie, gemidos cercanos, fuego/agua posicionales y
+  // tensión para la música/latido. Solo se oye lo cercano; el límite de
+  // voces del motor evita que una horda sature el móvil.
+  function actorSteps(e, dt, actor, maxDist) {
+    if (e.speed < 24 || e.downed > 0) return;
+    const d = Math.hypot(e.x - player.x, e.y - player.y);
+    if (actor !== 'player' && d > maxDist) return;
+    e._stepAcc = (e._stepAcc || 0) + e.speed * dt;
+    const stride = actor === 'zombie' ? 54 : actor === 'npc' ? 64 :
+      player.crouched ? 62 : e.speed > 190 ? 88 : 72;
+    if (e._stepAcc < stride) return;
+    e._stepAcc = 0;
+    Sound.event('step', { x: e.x, y: e.y, actor, speed: e.speed,
+      crouched: actor === 'player' && player.crouched,
+      surface: L.surfaceAt(world, e.x, e.y),
+      occluded: actor !== 'player' && d > 260 && !L.hasLineOfSight(world, player, e, doorStates) });
+  }
+  function updateAudio(dt) {
+    Sound.setListener(player.x, player.y, player.angle);
+    if (!player.bike) actorSteps(player, dt, 'player', 0);
+    groanCd -= dt;
+    let nearestZombie = 1e9, nearestHunt = null, hunting = 0, groanPick = null, groanD = 1e9;
+    for (const z of zombies) {
+      if (z.hp <= 0) continue;
+      const d = Math.hypot(z.x - player.x, z.y - player.y);
+      if (d < nearestZombie) nearestZombie = d;
+      if (z.state === 'hunt' || z.state === 'alert') {
+        hunting++;
+        if (nearestHunt == null || d < nearestHunt) nearestHunt = d;
+      }
+      if (d < 980) {
+        actorSteps(z, dt, 'zombie', 980);
+        z._groanCd = (z._groanCd || rnd() * 6) - dt;
+        const want = z.state === 'hunt' ? 0.55 : z.state === 'alert' ? 0.3 :
+          z.state === 'investigate' ? 0.16 : 0.07;
+        if (z._groanCd <= 0 && d < groanD && rnd() < dt * want * 4) {
+          groanPick = z; groanD = d;
+        }
+      }
+    }
+    if (groanPick && groanCd <= 0) {
+      groanCd = groanPick.state === 'hunt' ? 1.1 : 2.3; // un gemido cada vez: el silencio manda
+      groanPick._groanCd = groanPick.state === 'hunt' ? R_GROAN(2.2, 4.5) : R_GROAN(4, 10);
+      Sound.event(groanPick.state === 'hunt' ? 'zombieChase' : 'zombieGroan',
+        { x: groanPick.x, y: groanPick.y, seed: groanPick.variant, kind: groanPick.kind,
+          occluded: groanD > 280 && !L.hasLineOfSight(world, player, groanPick, doorStates) });
+    }
+    for (const n of npcs) actorSteps(n, dt, 'npc', 760);
+    let fire = null, fireD = 1e9;
+    for (const f of audioFireSources) {
+      const d = Math.hypot(f.x - player.x, f.y - player.y);
+      if (d < fireD) { fireD = d; fire = f; }
+    }
+    const riverD = player.x < world.river.x ? world.river.x - player.x
+      : player.x > world.river.x + world.river.w ? player.x - (world.river.x + world.river.w) : 0;
+    const coastD = Math.max(0, 9500 - player.y);
+    let horde = 0;
+    for (const h of world.hordes) {
+      const d = Math.hypot(h.x - player.x, h.y - player.y);
+      if (d < 2200) horde = Math.max(horde, h.interest * (1 - d / 2200));
+    }
+    Sound.update({
+      weather: weather ? weather.kind : 'clear',
+      inside: !!insideBuilding(player), night: isNight(), paused,
+      health: player.health, fatigue: player.fatigue,
+      tension: L.tensionLevel({ nearestZombie, nearestHunt, hunting, horde,
+        health: player.health, fatigue: player.fatigue, night: isNight() }),
+      fire: fireD < 900 ? fire : null,
+      water: Math.min(riverD, coastD),
+      bikeSpeed: player.bike ? player.speed : 0,
+      bikeKind: player.bike ? player.bike.kind : null,
+      surface: L.surfaceAt(world, player.x, player.y),
+    }, dt);
+  }
+  function R_GROAN(a, b) { return a + rnd() * (b - a); }
   function die() {
-    paused = true;
+    paused = true; Sound.event('death', { priority: 3 });
+    Sound.update({ paused: true, tension: 0, bikeSpeed: 0 }, 0.1);
     showPanel('<h2>💀 Has muerto</h2><p>Superviviente nº ' + survivorNo + ' · Día ' + day + ' · ' + kills +
       ' zombis rematados.</p><p>El mundo sigue: tus saqueos, tus muertos y tu cadáver con la mochila quedan donde cayeron. Otro superviviente despierta en la ciudad.</p>' +
       '<div class="row"><button onclick="window.__newSurvivor()">Despertar como otro superviviente</button>' +
@@ -699,46 +823,48 @@
     if (bestBuilding) {
       // La puerta se empuja al pasar; E es para atrancarla o desatrancarla.
       const st = exteriorDoor(bestBuilding);
-      if (st.broken) { toast('🚪 Esta puerta está rota. Ya no protege de nada.'); return; }
+      if (st.broken) { toast('🚪 Esta puerta está rota. Ya no protege de nada.'); Sound.event('doorBang', { x: bestDoor.x, y: bestDoor.y }); return; }
       st.barricaded = !st.barricaded;
       if (st.barricaded) { st.hp = 100; st.angle = 0; st.vel = 0; }
       emitNoise('door', bestDoor.x, bestDoor.y); gainXP('manitas', .6);
+      Sound.event(st.barricaded ? 'barricade' : 'unbarricade', { x: bestDoor.x, y: bestDoor.y });
       toast(st.barricaded ? '🚪 Puerta atrancada con muebles. Dormir aquí será más seguro; también pueden golpearla.' :
         '🚪 Atranco retirado. La puerta vuelve a ser abatible: se empuja al pasar.');
       save(); return;
     }
-    if (player.bike) { player.bike = null; toast('Te bajas. A pie se gira mejor y se hace menos ruido.'); return; }
+    if (player.bike) { player.bike = null; Sound.event('bikeMount', {}); toast('Te bajas. A pie se gira mejor y se hace menos ruido.'); return; }
     for (const bike of world.bikes) if (Math.hypot(bike.x - player.x, bike.y - player.y) < 66 && L.hasLineOfSight(world, player, bike, doorStates)) {
-      if (insideBuilding(player)) { toast('Dentro no.'); return; }
-      player.bike = bike;
+      if (insideBuilding(player)) { toast('Dentro no.'); Sound.event('full', {}); return; }
+      player.bike = bike; Sound.event('bikeMount', {});
       toast(bike.kind === 'bicicleta' ? '🚲 Bicicleta: rápida, giro amplio, ruido de ruedas.' : '🛼 Patines: rápidos y traicioneros al girar.');
       return;
     }
     for (const n of npcs) if (Math.hypot(n.x - player.x, n.y - player.y) < 88 && L.hasLineOfSight(world, player, n, doorStates)) {
-      if (companion === n) { companion = null; toast(n.name + ': «Te espero en el refugio.»'); }
+      if (companion === n) { companion = null; Sound.event('talk', { x: n.x, y: n.y }); toast(n.name + ': «Te espero en el refugio.»'); }
       else if (!companion) {
         companion = n; n.moral = Math.min(100, n.moral + player.attrs.carisma * 4); gainXP('carisma', 2);
-        toast('🤝 ' + n.name + ' (' + n.role + ') te acompaña. «' + n.story + '»');
-      } else toast(n.name + ' (' + n.role + '): «' + n.story + '»');
+        Sound.event('companionJoin', { x: n.x, y: n.y }); toast('🤝 ' + n.name + ' (' + n.role + ') te acompaña. «' + n.story + '»');
+      } else { Sound.event('talk', { x: n.x, y: n.y }); toast(n.name + ' (' + n.role + '): «' + n.story + '»'); }
       const o = currentObjective();
       if (o && o.id === 'refuge') advanceObjective(n.name + ' te pone al día.');
       return;
     }
-    toast('Nada que usar aquí. Las puertas se empujan al pasar y se atrancan con E; las ventanas se cruzan colándose.');
+    Sound.event('ui', {}); toast('Nada que usar aquí. Las puertas se empujan al pasar y se atrancan con E; las ventanas se cruzan colándose.');
   }
   function useItem(item) {
     const def = L.ITEMS[item];
     if (def.fatigue) {
       player.fatigue = clamp(player.fatigue + def.fatigue, 0, 100); L.invRemove(player.inv, item);
+      Sound.event(item === 'bebida' ? 'drink' : 'eat', {});
       toast(def.icon + ' ' + def.label + ': cansancio ' + def.fatigue);
     } else if (item === 'venda') {
-      player.health = Math.min(100, player.health + 18); L.invRemove(player.inv, item); toast('🩹 Venda puesta.');
+      player.health = Math.min(100, player.health + 18); L.invRemove(player.inv, item); Sound.event('medicine', {}); toast('🩹 Venda puesta.');
     } else if (item === 'antibiotico') {
       player.infected = false; player.health = Math.min(100, player.health + 8); L.invRemove(player.inv, item);
-      toast('💊 Antibiótico tomado. La infección remite.');
+      Sound.event('medicine', {}); toast('💊 Antibiótico tomado. La infección remite.');
     } else if (item === 'morfina') {
       player.health = Math.min(100, player.health + 30); L.invRemove(player.inv, item);
-      toast('💉 Morfina. Todo duele menos un rato.');
+      Sound.event('medicine', {}); toast('💉 Morfina. Todo duele menos un rato.');
     } else {
       toast(def.icon + ' ' + def.label + (def.weapon ? ' (arma automática al acercarte)' : def.gun ? ' (Q o clic para disparar)' : ''));
       return;
@@ -748,9 +874,9 @@
   function showPanel(html) {
     const p = $('panel');
     p.innerHTML = html + '<div class="row"><button onclick="window.__closePanel()">Cerrar</button></div>';
-    p.classList.remove('hidden'); paused = true;
+    p.classList.remove('hidden'); paused = true; Sound.event('paper', {}); Sound.update({ paused: true }, 0.1);
   }
-  function hidePanel() { $('panel').classList.add('hidden'); paused = false; }
+  function hidePanel() { $('panel').classList.add('hidden'); paused = false; Sound.update({ paused: false }, 0.1); }
   window.__closePanel = hidePanel;
   function showInventory() {
     const items = player.inv.items.map((item, i) => '<span class="item">' + L.ITEMS[item].icon + ' ' + L.ITEMS[item].label +
@@ -766,11 +892,11 @@
   window.__useItem = useItem;
   window.__dropItem = i => {
     const item = player.inv.items.splice(i, 1)[0];
-    toast('Descartado para siempre: ' + L.ITEMS[item].label); showInventory(); save();
+    Sound.event('drop', {}); toast('Descartado para siempre: ' + L.ITEMS[item].label); showInventory(); save();
   };
   window.__craft = id => {
     const r = L.RECIPES.find(x => x.id === id);
-    if (L.craft(player.inv, r)) { gainXP('manitas', 2.5); emitNoise('loot'); toast('🔨 Hecho: ' + r.label); }
+    if (L.craft(player.inv, r)) { gainXP('manitas', 2.5); emitNoise('loot'); Sound.event('craft', {}); toast('🔨 Hecho: ' + r.label); }
     showInventory(); save();
   };
   function showMap() {
@@ -811,7 +937,8 @@
       '<p>Los zombis ven mal pero oyen muy bien. Si te ven aparece <b>¡!</b> y tardan un instante en lanzarse; si oyen algo sin verte, <b>?</b>. Todas las puertas están cerradas y son <b>abatibles</b>: las empujas al pasar —ruido leve, más si entras corriendo— y se cierran tras ti. Con E atrancas la de la calle; una atrancada puede acabar rota a golpes. Colarse por una ventana es lento y ruidoso.</p>' +
       '<p><b>Golpe al ritmo:</b> cuando un zombi esté cerca, un anillo se cierra sobre ti. Pulsa el botón 👊 (o J) justo cuando llegue al círculo: pegas más fuerte, apuntas mejor a la cabeza y entrenas Fuerza y Agilidad. Si no pulsas, golpeas solo, normal.</p>' +
       '<p>El loot se recoge solo y hay poco. Duerme donde puedas; de noche, la linterna y las ventanas encendidas delatan. Lluvia, nieve, niebla y viento cambian visión, ruido y pasos.</p>' +
-      '<p><b>PC:</b> WASD · Shift correr · C agacharse · J golpe al ritmo · E puerta/bici/gente · F linterna · Q o clic disparar · R descansar · M mapa.<br><b>Móvil en horizontal:</b> joystick y botones; el 👊 grande es el golpe al ritmo; toca un zombi para dispararle.</p>');
+      '<p><b>Escucha:</b> el clima se oye amortiguado dentro de casa, las pisadas cambian según la superficie, las puertas crujen al empujarlas y los gemidos llegan con dirección y distancia —tras un muro, apagados—. 🔊 en el HUD silencia; el deslizador ajusta el volumen (tecla N).</p>' +
+      '<p><b>PC:</b> WASD · Shift correr · C agacharse · J golpe al ritmo · E puerta/bici/gente · F linterna · Q o clic disparar · R descansar · M mapa · N sonido.<br><b>Móvil en horizontal:</b> joystick y botones; el 👊 grande es el golpe al ritmo; toca un zombi para dispararle.</p>');
   }
   function updateHUD() {
     if (!player) return;
@@ -1714,6 +1841,11 @@
       ctx.fillRect(0, 0, W, H);
     }
   }
+  function toggleFlashlight() {
+    player.flashlight = !player.flashlight;
+    Sound.event('flashlight', { on: player.flashlight });
+    toast(player.flashlight ? '🔦 Linterna encendida. Ves… y te ven.' : 'Linterna apagada.');
+  }
   let last = performance.now();
   function frame(now) {
     requestAnimationFrame(frame);
@@ -1721,6 +1853,7 @@
     if (dt > 0) fpsAvg = fpsAvg * .96 + (1 / dt) * .04;
     if (now - lastQ > 2500) { lastQ = now; quality = fpsAvg < 34 ? 2 : fpsAvg < 50 ? 1 : 0; }
     if (started && !portraitBlocked()) { update(dt); render(dt); }
+    else if (started) Sound.update({ paused: true, bikeSpeed: 0 }, dt);
   }
   requestAnimationFrame(frame);
 
@@ -1729,12 +1862,15 @@
     if (!started) return;
     if (k === 'e') interact();
     if (k === 'j') meleePress();
-    if (k === 'f') { player.flashlight = !player.flashlight; toast(player.flashlight ? '🔦 Linterna encendida. Ves… y te ven.' : 'Linterna apagada.'); }
+    if (k === 'f') toggleFlashlight();
     if (k === 'q' || k === ' ') { e.preventDefault(); shoot(null); }
     if (k === 'r') rest();
     if (k === 'm') showMap();
     if (k === 'tab' || k === 'i') { e.preventDefault(); showInventory(); }
     if (k === 'escape') hidePanel();
+    if (k === 'n') { Sound.toggleMute(); syncSoundUI(); toast(Sound.isMuted() ? '🔇 Sonido silenciado' : '🔊 Sonido activado'); }
+    if (k === '+' || k === '=') { Sound.setVolume(Sound.getVolume() + 0.1); syncSoundUI(); }
+    if (k === '-') { Sound.setVolume(Sound.getVolume() - 0.1); syncSoundUI(); }
   });
   window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
   canvas.addEventListener('pointerdown', e => {
@@ -1772,13 +1908,14 @@
       if (act === 'shoot') shoot(null);
       if (act === 'interact') interact();
       if (act === 'run') touchRun = true;
-      if (act === 'light') { player.flashlight = !player.flashlight; toast(player.flashlight ? '🔦 Linterna encendida: te delata.' : 'Linterna apagada.'); }
+      if (act === 'light') toggleFlashlight();
       if (act === 'rest') rest();
     });
     btn.addEventListener('pointerup', () => { if (act === 'run') touchRun = false; });
   });
   if (isTouch) $('touch').classList.remove('hidden');
   function beginGame() {
+    Sound.unlock(); syncSoundUI();
     enterFullscreen();
     $('cover').classList.add('hidden');
     $('hud').classList.remove('hidden'); $('hint').classList.remove('hidden');
@@ -1793,15 +1930,20 @@
     if (o) toast('🎯 ' + o.label, 4600);
   };
   try { if (localStorage.getItem(SAVE_KEY)) $('btn-play').textContent = '▶ Continuar siguiendo la luz'; } catch (e) {}
-  $('btn-cover-help').onclick = showHelp;
-  $('btn-fs').onclick = enterFullscreen;
-  $('btn-map').onclick = () => started && showMap();
-  $('btn-inv').onclick = () => started && showInventory();
-  $('btn-help').onclick = showHelp;
+  $('btn-cover-help').onclick = () => { Sound.unlock(); showHelp(); };
+  $('btn-fs').onclick = () => { Sound.unlock(); Sound.event('ui', {}); enterFullscreen(); };
+  $('btn-sound').onclick = () => { Sound.toggleMute(); syncSoundUI();
+    toast(Sound.isMuted() ? '🔇 Sonido silenciado' : '🔊 Sonido activado'); };
+  $('vol').addEventListener('input', e => { Sound.unlock(); Sound.setVolume(e.target.value / 100); syncSoundUI(); });
+  $('vol').addEventListener('pointerdown', e => e.stopPropagation());
+  $('btn-map').onclick = () => { if (started) { Sound.event('ui', {}); showMap(); } };
+  $('btn-inv').onclick = () => { if (started) { Sound.event('ui', {}); showInventory(); } };
+  $('btn-help').onclick = () => { Sound.event('ui', {}); showHelp(); };
   $('btn-new').onclick = () => {
     const s = prompt('Semilla de la ciudad (vacío = aleatoria):', '');
     startWorld(s || 'ciudad-' + Math.floor(rnd() * 99999), false);
     beginGame(); hidePanel(); save();
   };
+  syncSoundUI();
   startWorld(seed, false);
 })();

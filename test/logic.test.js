@@ -352,5 +352,55 @@ for (const seed of ['ciudad-1', 'otra', 'xyz-42', 'que-vienen']) {
     ' habitaciones, ' + checkedDoors + ' puertas');
 }
 
-console.log('OK — ' + n + ' comprobaciones');
 
+// Sonido: espacialización, mezcla de clima, superficies y tensión
+{
+  const me = { x: 0, y: 0, angle: 0 };
+  const right = L.spatialAudio(me, { x: 420, y: 0 }, { maxDistance: 900 });
+  const left = L.spatialAudio(me, { x: -420, y: 0 }, { maxDistance: 900 });
+  const near = L.spatialAudio(me, { x: 60, y: 0 }, { maxDistance: 900 });
+  const far = L.spatialAudio(me, { x: 860, y: 0 }, { maxDistance: 900 });
+  ok(right.pan > 0.4 && left.pan < -0.4, 'sonido: paneo sigue la dirección en pantalla');
+  ok(near.gain > 0.8 && far.gain < 0.05, 'sonido: la ganancia cae con la distancia');
+  const behind = L.spatialAudio(me, { x: -300, y: 0 }, { maxDistance: 900 });
+  const front = L.spatialAudio(me, { x: 300, y: 0 }, { maxDistance: 900 });
+  ok(behind.gain < front.gain && behind.muffle > front.muffle, 'sonido: a tu espalda se oye más bajo y apagado');
+  const walled = L.spatialAudio(me, { x: 300, y: 0 }, { maxDistance: 900, occluded: true });
+  ok(walled.gain < front.gain * 0.6 && walled.muffle > 0.7, 'sonido: tras un muro llega amortiguado');
+
+  const rainOut = L.weatherAudioMix('rain', { inside: false, night: false });
+  const rainIn = L.weatherAudioMix('rain', { inside: true, night: false });
+  ok(rainOut.rain > 0.7 && rainIn.rain < rainOut.rain * 0.45 && rainIn.room > 0.5,
+    'clima sonoro: dentro la lluvia se amortigua y manda el tono de habitación');
+  const dayClear = L.weatherAudioMix('clear', { inside: false, night: false });
+  const nightClear = L.weatherAudioMix('clear', { inside: false, night: true });
+  ok(dayClear.birds > 0.5 && dayClear.crickets === 0, 'clima sonoro: pájaros de día');
+  ok(nightClear.crickets > 0.5 && nightClear.birds === 0, 'clima sonoro: grillos de noche');
+  ok(L.weatherAudioMix('snow', {}).muffle > 0.3, 'clima sonoro: la nieve amortigua');
+  ok(L.weatherAudioMix('wind', {}).wind > L.weatherAudioMix('fog', {}).wind,
+    'clima sonoro: el viento se oye más que la niebla');
+
+  const w = L.generateWorld('ciudad-1');
+  const road = w.roads.find(r => !r.rural);
+  ok(L.surfaceAt(w, road.x + road.w / 2, road.y + 30) === 'asphalt', 'superficie: asfalto en la calle');
+  const bridge = w.bridges[0];
+  ok(L.surfaceAt(w, bridge.x + bridge.w / 2, bridge.y + bridge.h / 2) === 'wood', 'superficie: madera en el puente');
+  ok(L.surfaceAt(w, w.river.x + w.river.w / 2, 600) === 'water', 'superficie: agua en el río');
+  const house = w.buildings.find(b => ['casa', 'piso'].includes(b.type));
+  const room = house.layout.rooms[0];
+  ok(['wood', 'tile'].includes(L.surfaceAt(w, room.x + room.w / 2, room.y + room.h / 2)),
+    'superficie: interior de vivienda');
+  const cave = w.buildings.find(b => b.type === 'cueva');
+  ok(L.surfaceAt(w, cave.x + cave.w / 2, cave.y + cave.h / 2) === 'stone', 'superficie: piedra en la cueva');
+  ok(L.surfaceAt(w, 7600, 10000) === 'sand', 'superficie: arena en la costa');
+
+  ok(L.tensionLevel({ health: 100, fatigue: 0 }) < 0.05, 'tensión: en calma, silencio');
+  ok(L.tensionLevel({ nearestHunt: 120, hunting: 3, health: 60, fatigue: 20, night: true }) > 0.65,
+    'tensión: persecución cercana aprieta la música');
+  ok(L.tensionLevel({ health: 15, fatigue: 95 }) > L.tensionLevel({ health: 90, fatigue: 10 }),
+    'tensión: salud y cansancio empujan el latido');
+  ok(L.tensionLevel({ nearestHunt: 0, hunting: 9, horde: 1, health: 0, fatigue: 100, night: true }) <= 1,
+    'tensión: acotada a 1');
+}
+
+console.log('OK — ' + n + ' comprobaciones');

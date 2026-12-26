@@ -1229,6 +1229,93 @@
     }
     return best;
   }
+
+  // ---------- Sonido: lógica pura (el motor WebAudio vive en js/audio.js) ----------
+  // Espacialización cenital: el paneo sigue la pantalla (dx del mundo) y la
+  // ganancia cae con la distancia; lo que queda a tu espalda o tras un muro
+  // (occluded) se oye más bajo y apagado (muffle 0..1 para el filtro).
+  function spatialAudio(listener, source, opts) {
+    const o = Object.assign({ maxDistance: 900, occluded: false }, opts || {});
+    const dx = source.x - listener.x, dy = source.y - listener.y;
+    const distance = Math.hypot(dx, dy);
+    const maxD = Math.max(60, o.maxDistance);
+    const t = clamp(distance / maxD, 0, 1);
+    let gain = Math.pow(1 - t, 1.65);
+    if (distance < 46) gain = 1;
+    let muffle = t * 0.45;
+    if (listener.angle != null && distance > 70) {
+      const facing = Math.cos(angDiff(Math.atan2(dy, dx), listener.angle));
+      if (facing < 0) { gain *= 0.82 + facing * 0.18; muffle += -facing * 0.3; }
+    }
+    if (o.occluded) { gain *= 0.42; muffle = Math.max(muffle, 0.78); }
+    return { distance, pan: clamp(dx / (maxD * 0.72), -0.92, 0.92),
+      gain: clamp(gain, 0, 1), muffle: clamp(muffle, 0, 1) };
+  }
+  // Mezcla de ambientación según clima, interior/exterior y hora. Dentro, el
+  // clima se oye amortiguado tras muros y tejado; de noche mandan los grillos
+  // y de día, si no llueve, algún pájaro lejano. Niveles 0..1 relativos.
+  function weatherAudioMix(kind, opts) {
+    const o = Object.assign({ inside: false, night: false }, opts || {});
+    const mix = { rain: 0, wind: 0.14, snow: 0, fog: 0, room: 0, birds: 0, crickets: 0, muffle: 0 };
+    if (kind === 'rain') { mix.rain = 0.85; mix.wind = 0.3; }
+    else if (kind === 'snow') { mix.snow = 0.5; mix.wind = 0.2; mix.muffle = 0.45; }
+    else if (kind === 'fog') { mix.fog = 0.55; mix.wind = 0.08; mix.muffle = 0.3; }
+    else if (kind === 'wind') { mix.wind = 0.8; }
+    if (!o.inside && kind !== 'rain' && kind !== 'snow') {
+      if (o.night) mix.crickets = kind === 'fog' ? 0.35 : 0.7;
+      else mix.birds = kind === 'wind' ? 0.35 : 0.75;
+    }
+    if (o.inside) {
+      mix.rain *= 0.34; mix.wind *= 0.3; mix.snow *= 0.25; mix.fog *= 0.4;
+      mix.birds = 0; mix.crickets *= 0.18; mix.room = 0.65;
+      mix.muffle = Math.max(mix.muffle, 0.72);
+    }
+    return mix;
+  }
+  // Superficie bajo los pies para pisadas y ruedas: interior por habitación,
+  // calle, puente, charco, río, arena, bosque o tierra de granja.
+  function surfaceAt(world, x, y) {
+    const b = buildingAt(world, x, y);
+    if (b) {
+      if (b.type === 'cueva') return 'stone';
+      const room = b.layout.rooms.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+      if (room && /baño|cocina/.test(room.name)) return 'tile';
+      if (['hospital', 'farmacia', 'supermercado', 'oficina', 'comisaria'].includes(b.type)) return 'tile';
+      if (['taller', 'almacen', 'ferreteria', 'armeria'].includes(b.type)) return 'concrete';
+      return 'wood';
+    }
+    for (const p of world.puddles || []) {
+      const dx = (x - p.x) / Math.max(1, p.rx), dy = (y - p.y) / Math.max(1, p.ry);
+      if (dx * dx + dy * dy <= 1) return 'water';
+    }
+    for (const br of world.bridges || []) {
+      if (x >= br.x && x <= br.x + br.w && y >= br.y && y <= br.y + br.h) return 'wood';
+    }
+    if (world.river && x >= world.river.x && x <= world.river.x + world.river.w) return 'water';
+    for (const r of world.roads || []) {
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r.rural ? 'gravel' : 'asphalt';
+    }
+    const d = districtAt(world, x, y);
+    if (d && d.id === 'costa') return 'sand';
+    if (d && d.id === 'bosque') return 'leaves';
+    if (d && d.id === 'granjas') return 'dirt';
+    if (d && ['centro', 'sanitario', 'industrial', 'puerto', 'estacion'].includes(d.id)) return 'concrete';
+    return 'grass';
+  }
+  // Tensión 0..1 para música/latido: peligro cercano manda; salud y
+  // cansancio empujan; la noche suma un fondo constante.
+  function tensionLevel(s) {
+    const o = s || {};
+    let t = 0;
+    if (o.nearestHunt != null) t += clamp(1 - o.nearestHunt / 620, 0, 1) * 0.62;
+    if (o.nearestZombie != null) t += clamp(1 - o.nearestZombie / 520, 0, 1) * 0.22;
+    t += clamp((o.hunting || 0) / 5, 0, 1) * 0.28;
+    t += clamp(o.horde || 0, 0, 1) * 0.3;
+    if (o.health != null && o.health < 45) t += (45 - o.health) / 45 * 0.3;
+    if (o.fatigue != null && o.fatigue > 72) t += (o.fatigue - 72) / 28 * 0.18;
+    if (o.night) t += 0.1;
+    return clamp(t, 0, 1);
+  }
   const api = { TAU, clamp, lerp, dist, angDiff, hashSeed, mulberry, WORLD, WALL, DISTRICTS, BUILDING_TYPES,
     ITEMS, RECIPES, generateWorld, stepBody, zombiePerceives, noiseRadius, weatherAt, objectiveChain,
     headChance, rhythmJudge, makeInventory, invAdd, invCount, invRemove, canCraft, craft, districtAt, buildingAt,
@@ -1236,7 +1323,7 @@
     segmentIntersectsRect, hasLineOfSight, openingCrossed, nextWaypoint, carRect, rectsOverlap,
     DOOR_MAX_ANGLE, makeDoorState, doorStateFor, isDoorKind, doorGeometry, leafSegment,
     doorPush, stepDoor, occluderSegments, visibilityPolygon, pointInPolygon, segmentsCross,
-    OPENING_CLEAR, validateBuilding };
+    OPENING_CLEAR, validateBuilding, spatialAudio, weatherAudioMix, surfaceAt, tensionLevel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.QueVienenLogic = api;
 })(typeof window !== 'undefined' ? window : globalThis);
