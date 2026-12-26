@@ -7,13 +7,34 @@
   const $ = id => document.getElementById(id);
   const SAVE_KEY = 'que-vienen-2-save';
   let W = 960, H = 540, quality = 0, fpsAvg = 60, lastQ = 0;
+  const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  function portraitBlocked() { return isTouch && window.innerHeight > window.innerWidth; }
   function resize() {
-    const r = canvas.parentElement.getBoundingClientRect();
-    W = canvas.width = Math.max(640, Math.floor(r.width));
-    H = canvas.height = Math.max(400, Math.floor(r.height));
+    // Pantalla completa de verdad: el lienzo ocupa todo el viewport, sin marco.
+    W = canvas.width = Math.max(320, Math.floor(window.innerWidth));
+    H = canvas.height = Math.max(240, Math.floor(window.innerHeight));
     lightCanvas.width = W; lightCanvas.height = H;
+    const rot = $('rotate'); if (rot) rot.classList.toggle('hidden', !portraitBlocked());
   }
-  window.addEventListener('resize', resize); resize();
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 60));
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+  // Al empezar (gesto del usuario): pantalla completa + horizontal bloqueado
+  // donde el navegador lo permite; si no, el aviso de girar manda.
+  function enterFullscreen() {
+    try {
+      const el = document.documentElement;
+      const req = el.requestFullscreen && el.requestFullscreen({ navigationUI: 'hide' });
+      if (req && req.catch) req.catch(() => {});
+      const lock = () => { try {
+        const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape');
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) {} };
+      if (req && req.then) req.then(lock).catch(lock); else lock();
+    } catch (e) {}
+    setTimeout(resize, 120);
+  }
+  resize();
 
   let seed = 'ciudad-1', world, player, zombies = [], npcs = [], particles = [], floaters = [];
   let looted = new Set(), deadZombies = new Set(), doorStates = {}, timeH = 9, day = 1, noise = null, noiseT = 0;
@@ -21,6 +42,7 @@
   let companion = null, discovered = new Set(), partsFound = new Set(), kills = 0, survivorNo = 1;
   let objectiveStage = 0, objectives = [], weather = null, weatherKey = '', lightning = 0, doorNoiseCd = {}, objectiveToasted = false;
   let explored = new Set(), exploredMarkT = 0;
+  let rhythm = { active: false, t: 0, period: 0.9, target: null }, beatShown = false;
   const EXPLORE_CELL = 96;
   const exploreKey = (x, y) => Math.floor(x / EXPLORE_CELL) + ',' + Math.floor(y / EXPLORE_CELL);
   const rnd = () => Math.random();
@@ -280,30 +302,66 @@
       }
     }
   }
-  function meleeAuto(dt) {
-    player.meleeCd -= dt; player.meleeAnim = Math.max(0, player.meleeAnim - dt * 2.6);
-    let best = null, bd = 68;
+  function meleeTarget() {
+    let best = null, bd = 72;
     for (const z of zombies) {
       if (z.hp <= 0) continue;
       const d = Math.hypot(z.x - player.x, z.y - player.y);
       if (d < bd && L.hasLineOfSight(world, player, z, doorStates)) { bd = d; best = z; }
     }
-    if (!best || player.meleeCd > 0) return;
-    player.meleeCd = 0.72; player.meleeAnim = 1; emitNoise('melee'); gainXP('fuerza', 1.2);
-    const wp = weaponPower();
-    const push = 165 + player.attrs.fuerza * 24 + wp * 48;
+    return best;
+  }
+  function meleeStrike(best, judge) {
+    player.meleeCd = 0.72; player.meleeAnim = 1; emitNoise('melee');
+    gainXP('fuerza', judge ? judge.xp : 1.2);
+    if (judge && judge.grade === 'perfecto') gainXP('agilidad', 1.5);
+    const wp = weaponPower(), mult = judge ? judge.mult : 1;
+    const push = (165 + player.attrs.fuerza * 24 + wp * 48) * mult;
     best.vx += Math.cos(player.angle) * push; best.vy += Math.sin(player.angle) * push;
     const downed = best.downed > 0;
-    if (rnd() < L.headChance(player.attrs, wp, downed, false)) {
+    const headP = clamp(L.headChance(player.attrs, wp, downed, false) + (judge ? judge.headBonus : 0), 0.03, 0.95);
+    if (judge) addFloater(player.x, player.y - 52, judge.label, judge.grade === 'flojo' ? '#d8c9a8' : '#f2c14e');
+    if (rnd() < headP) {
       best.hp = 0; kills++; deadZombies.add(best.id); burst(best.x, best.y, '#b3402e', 16);
       addFloater(best.x, best.y - 34, downed ? '¡REMATE!' : '¡A LA CABEZA!', '#f2c14e'); gainXP('fuerza', 3);
     } else {
-      best.hp -= 0.55 + wp * 0.45 + player.attrs.fuerza * 0.08;
+      best.hp -= (0.55 + wp * 0.45 + player.attrs.fuerza * 0.08) * mult;
       if (best.hp <= 1.15 && !downed) { best.downed = 3.2; addFloater(best.x, best.y - 34, '¡TUMBADO!', '#fff8e7'); }
       else addFloater(best.x, best.y - 34, '¡POF!', '#fff8e7');
       burst(best.x, best.y, '#8a4a3a', 7);
     }
+    rhythm.active = false; rhythm.t = 0; rhythm.target = null;
     save();
+  }
+  // Cuerpo a cuerpo: automático si no haces nada, pero con un anillo de ritmo
+  // que se cierra sobre ti. Pulsar el botón de golpe (o J) justo cuando el
+  // anillo llega pega más fuerte, apunta mejor a la cabeza y entrena más.
+  function meleeAuto(dt) {
+    player.meleeCd -= dt; player.meleeAnim = Math.max(0, player.meleeAnim - dt * 2.6);
+    const best = meleeTarget();
+    if (!best) { rhythm.active = false; rhythm.t = 0; rhythm.target = null; setBeat(false); return; }
+    if (!rhythm.active || rhythm.target !== best) {
+      rhythm.active = true; rhythm.t = 0; rhythm.target = best;
+      rhythm.period = clamp(1.02 - player.attrs.agilidad * 0.03, 0.78, 1.0);
+    }
+    rhythm.t += dt;
+    const phase = rhythm.t / rhythm.period;
+    setBeat(phase > 0.82 && phase < 1.2);
+    // Si dejas pasar el compás, el personaje golpea solo, normal y sin premio.
+    if (phase >= 1.32 && player.meleeCd <= 0) meleeStrike(best, null);
+  }
+  function setBeat(on) {
+    if (on === beatShown) return; beatShown = on;
+    const b = $('btn-melee'); if (b) b.classList.toggle('beat', on);
+  }
+  function meleePress() {
+    if (!started || paused) return;
+    const best = meleeTarget();
+    if (!best) { player.meleeAnim = 1; return; } // golpe al aire: gesto, sin ruido extra
+    if (player.meleeCd > 0.25) return;
+    const phase = rhythm.active && rhythm.target === best ? rhythm.t / rhythm.period : 0.45;
+    meleeStrike(best, L.rhythmJudge(phase));
+    setBeat(false);
   }
   function shoot(target) {
     if (!hasGun()) { toast('No tienes arma de fuego. Y mejor: disparar atrae a media ciudad.'); return; }
@@ -398,7 +456,7 @@
     if (rnd() < dt * 0.2) refreshWeather(true);
     noiseT -= dt; if (noiseT <= 0) noise = null;
     lightning = Math.max(0, lightning - dt * 5);
-    if (weather && weather.kind === 'rain' && rnd() < dt * 0.035) lightning = 1;
+    if (weather && weather.kind === 'rain' && rnd() < dt * 0.014) lightning = 1;
 
     let ix = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + joy.x;
     let iy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0) + joy.y;
@@ -737,8 +795,9 @@
     showPanel('<h2>Cómo sobrevivir</h2><p><b>Huir es el juego.</b> Empiezas siguiendo una luz encendida; la flecha marca la dirección en línea recta, pero las calles anchas se cruzan expuesto y los muros obligan a rodear.</p>' +
       '<p>Te mueves libre y al instante, pero <b>girar el cuerpo cuesta</b>: andando encaras antes que corriendo, y los zombis giran peor que tú. Lo que no ves queda en penumbra; lo ya explorado se recuerda atenuado. De noche tu visión es un círculo y la linterna lo alarga en cono, delatándote.</p>' +
       '<p>Los zombis ven mal pero oyen muy bien. Si te ven aparece <b>¡!</b> y tardan un instante en lanzarse; si oyen algo sin verte, <b>?</b>. Todas las puertas están cerradas y son <b>abatibles</b>: las empujas al pasar —ruido leve, más si entras corriendo— y se cierran tras ti. Con E atrancas la de la calle; una atrancada puede acabar rota a golpes. Colarse por una ventana es lento y ruidoso.</p>' +
+      '<p><b>Golpe al ritmo:</b> cuando un zombi esté cerca, un anillo se cierra sobre ti. Pulsa el botón 👊 (o J) justo cuando llegue al círculo: pegas más fuerte, apuntas mejor a la cabeza y entrenas Fuerza y Agilidad. Si no pulsas, golpeas solo, normal.</p>' +
       '<p>El loot se recoge solo y hay poco. Duerme donde puedas; de noche, la linterna y las ventanas encendidas delatan. Lluvia, nieve, niebla y viento cambian visión, ruido y pasos.</p>' +
-      '<p><b>PC:</b> WASD · Shift correr · C agacharse · E puerta/bici/gente · F linterna · Q o clic disparar · R descansar · M mapa.<br><b>Móvil:</b> joystick y botones; toca un zombi para dispararle.</p>');
+      '<p><b>PC:</b> WASD · Shift correr · C agacharse · J golpe al ritmo · E puerta/bici/gente · F linterna · Q o clic disparar · R descansar · M mapa.<br><b>Móvil en horizontal:</b> joystick y botones; el 👊 grande es el golpe al ritmo; toca un zombi para dispararle.</p>');
   }
   function updateHUD() {
     if (!player) return;
@@ -747,17 +806,23 @@
     const room = b ? b.layout.rooms.find(r => player.x >= r.x && player.x <= r.x + r.w && player.y >= r.y && player.y <= r.y + r.h) : null;
     const o = currentObjective();
     const od = o ? Math.round(Math.hypot(o.x - player.x, o.y - player.y) / 10) : 0;
-    $('stats').innerHTML = '<span>❤️ ' + Math.max(0, Math.round(player.health)) + '</span><span>🥱 ' + Math.round(player.fatigue) +
-      '</span><span>' + (isNight() ? '🌙' : '☀️') + ' Día ' + day + ' ' + fmtTime() + '</span><span>' +
-      (weather ? weather.label : '') + '</span><span>🎒 ' + player.inv.items.length + '/' + player.inv.capacity +
-      '</span><span>🧨 ' + player.ammo + '</span>' + (player.infected ? '<span>🤒 Infectado</span>' : '') +
+    // Solo lo esencial en pantalla; mochila, mapa y ayuda van a un toque.
+    $('stats').innerHTML =
+      '<span' + (player.health < 35 ? ' class="warn"' : '') + '>❤️ ' + Math.max(0, Math.round(player.health)) + '</span>' +
+      '<span' + (player.fatigue > 78 ? ' class="warn"' : '') + '>🥱 ' + Math.round(player.fatigue) + '</span>' +
+      '<span>' + (isNight() ? '🌙' : '☀️') + ' ' + fmtTime() + '</span>' +
+      (player.infected ? '<span class="warn">🤒</span>' : '') +
       (companion ? '<span>🤝 ' + companion.name + '</span>' : '');
-    $('hint').textContent = (b ? '📍 ' + b.label + (room ? ' · ' + room.name : '') + ' · ' : '📍 ' + (d ? d.name : 'Afueras') + ' · ') +
-      (o ? '🎯 ' + o.short + ' · ' + od + ' m · ' : '') + 'cruzar una calle expone · E usar · Q disparar · R descansar';
+    $('hint').textContent = (b ? '📍 ' + b.label + (room ? ' · ' + room.name : '') : '📍 ' + (d ? d.name : 'Afueras')) +
+      (o ? '  ·  🎯 ' + o.short + ' · ' + od + ' m' : '');
   }
 
   // ---------- Arte cenital: novela gráfica pintada, cuerpos de verdad ----------
-  function viewScale() { return Math.min(W / 900, H / 560) * 1.08; }
+  function viewScale() {
+    // Cámara cercana: se ven ~640x360 unidades del mundo; edificios, calles
+    // e interiores se sienten grandes y cruzar una calle expone de verdad.
+    return Math.min(2.3, Math.max(W / 700, H / 360));
+  }
   function prand(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
   function paperTexture(g, x, y, w, h, base, seed) {
     g.fillStyle = base; g.fillRect(x, y, w, h);
@@ -776,10 +841,12 @@
     g.strokeStyle = 'rgba(46,38,34,.55)'; g.lineWidth = 1.6;
     g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.lineTo(x3, y3); g.stroke();
   }
+  // Cenital de verdad: desde arriba se ve la cabecita (pelo), los hombros
+  // con la chaqueta/mochila, brazos discretos a los lados y los pies que
+  // asoman alternativamente al andar. Nada de figura tumbada.
   function drawPerson(g, e, kind) {
     const speedF = clamp(e.speed / 150, 0, 1.35);
     const stride = Math.sin(e.stepPhase) * speedF;
-    const bob = Math.abs(Math.cos(e.stepPhase)) * speedF * 2.2;
     const variant = e.variant || 0;
     const palettes = [
       ['#b85c48', '#33404f', '#4a3226'], ['#2e5f5d', '#4a3a2c', '#201812'], ['#c9a86a', '#3d4a3a', '#6b4a2f'],
@@ -791,151 +858,144 @@
     const legColor = kind === 'zombie' ? '#454033' : pal[1];
     const skin = kind === 'zombie' ? '#93a07a' : ['#d9a06b', '#b8794e', '#e8b98a', '#8a5a3a'][variant % 4];
     const hair = kind === 'zombie' ? '#3d4433' : pal[2];
+    const big = kind === 'zombie' && e.kind === 'gordo' ? 1.22 : 1;
 
-    // Sombra de contacto larga: nada flota.
+    // Sombra de contacto pegada al suelo, bajo los hombros.
     g.save(); g.translate(e.x, e.y);
-    g.fillStyle = 'rgba(24,20,16,.38)';
-    g.beginPath(); g.ellipse(13, 17, 27, 13, .55, 0, L.TAU); g.fill();
-    g.fillStyle = 'rgba(24,20,16,.22)';
-    g.beginPath(); g.ellipse(24, 24, 34, 12, .55, 0, L.TAU); g.fill();
+    g.fillStyle = 'rgba(24,20,16,.34)';
+    g.beginPath(); g.ellipse(7, 10, 25 * big, 16 * big, .5, 0, L.TAU); g.fill();
+    g.fillStyle = 'rgba(24,20,16,.16)';
+    g.beginPath(); g.ellipse(15, 15, 30 * big, 13 * big, .5, 0, L.TAU); g.fill();
     g.restore();
 
-    g.save(); g.translate(e.x, e.y - bob);
-    g.rotate(e.angle + Math.PI / 2);
+    g.save(); g.translate(e.x, e.y);
+    g.rotate(e.angle + Math.PI / 2); // frente = -y local
     const climb = e.climbT || 0;
-    const crouch = kind === 'player' && e.crouched ? 0.82 : 1;
-    g.scale(1 - climb * 0.12, crouch * (1 + climb * 0.1));
-    g.rotate(climb * 0.22 + (kind === 'zombie' ? Math.sin(e.stepPhase * .5) * .05 : 0));
-    const lean = clamp((e.speed || 0) / 1100, 0, .18);
-    g.transform(1, lean, 0, 1, 0, 0);
+    const crouch = kind === 'player' && e.crouched ? 0.88 : 1;
+    g.scale(big * crouch * (1 - climb * 0.1), big * crouch * (1 + climb * 0.14));
+    g.rotate(climb * 0.18 + (kind === 'zombie' ? Math.sin(e.stepPhase * .5) * .06 : 0) +
+      stride * 0.045); // balanceo leve de hombros al andar
 
-    // Piernas con rodillas y pies que se plantan alternativamente.
-    const legSwing = stride * 17, legLift = Math.max(0, Math.cos(e.stepPhase)) * speedF * 5;
-    limb(g, -9, 10, -13, 24 + legSwing * .45, -11, 38 + legSwing, legColor, 11);
-    limb(g, 9, 10, 13, 24 - legSwing * .45, 11, 38 - legSwing, legColor, 11);
-    g.fillStyle = kind === 'zombie' ? '#2e2a24' : '#3a2c22';
-    g.beginPath(); g.ellipse(-11, 41 + legSwing, 7, 10, .15, 0, L.TAU); g.fill();
-    g.beginPath(); g.ellipse(11, 41 - legSwing, 7, 10, -.15, 0, L.TAU); g.fill();
-    if (legLift > 2) { g.globalAlpha = .25; g.fillStyle = '#fff8e7'; g.beginPath(); g.ellipse(-11, 42 + legSwing, 9, 4, 0, 0, L.TAU); g.fill(); g.globalAlpha = 1; }
-
-    // Torso con hombros, cintura, pliegues y textura de pincel.
-    g.beginPath();
-    g.moveTo(-20, -13); g.quadraticCurveTo(0, -21, 20, -13);
-    g.quadraticCurveTo(18, 6, 14, 19); g.quadraticCurveTo(0, 24, -14, 19);
-    g.quadraticCurveTo(-18, 6, -20, -13); g.closePath();
-    g.fillStyle = torsoColor; g.fill();
-    g.strokeStyle = 'rgba(46,38,34,.9)'; g.lineWidth = 2.6; g.stroke();
-    g.save(); g.clip();
-    g.globalAlpha = .2; g.fillStyle = '#fff8e7';
-    g.beginPath(); g.ellipse(-8, -7, 10, 17, -.45, 0, L.TAU); g.fill();
-    g.globalAlpha = .24; g.fillStyle = '#1d1a24';
-    g.beginPath(); g.ellipse(11, 7, 10, 18, -.35, 0, L.TAU); g.fill();
-    g.globalAlpha = .35; g.strokeStyle = '#2e2622'; g.lineWidth = 1.4;
-    for (let i = 0; i < 7; i++) {
-      const yy = -14 + i * 5 + prand(variant * 9 + i) * 3;
-      g.beginPath(); g.moveTo(-17 + prand(i + variant) * 8, yy);
-      g.quadraticCurveTo(0, yy + 3, 16 - prand(i * 3 + variant) * 7, yy - 1); g.stroke();
-    }
-    if (kind === 'zombie') {
-      g.globalAlpha = .55; g.fillStyle = '#5a2e26';
-      g.beginPath(); g.ellipse(6, 2, 8, 12, .5, 0, L.TAU); g.fill();
-      g.globalAlpha = .8; g.strokeStyle = '#d8c9a8'; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(-14, 12); g.lineTo(-5, 17); g.moveTo(10, -10); g.lineTo(17, -3); g.stroke();
-    }
-    g.restore(); g.globalAlpha = 1;
-    // Cremallera / botones y bolsillos.
-    g.strokeStyle = 'rgba(46,38,34,.65)'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(0, -15); g.lineTo(0, 18); g.stroke();
-    g.strokeRect(-15, 8, 9, 8); g.strokeRect(6, 8, 9, 8);
-    if (kind === 'player') {
-      // Mochila a la espalda (lado contrario a la mirada).
-      g.fillStyle = '#6b4a2f'; g.strokeStyle = '#2e2622'; g.lineWidth = 2.4;
-      g.beginPath(); g.roundRect(-15, 3, 30, 24, 7); g.fill(); g.stroke();
-      g.fillStyle = '#8a6a42'; g.fillRect(-15, 3, 30, 9);
-      g.strokeStyle = 'rgba(46,38,34,.7)'; g.beginPath(); g.moveTo(-10, 3); g.lineTo(-10, 27); g.moveTo(10, 3); g.lineTo(10, 27); g.stroke();
-      g.fillStyle = '#f2c14e'; g.beginPath(); g.arc(0, 17, 4, 0, L.TAU); g.fill();
+    // Pies: solo asoman por detrás de los hombros, alternando al andar.
+    const footSwing = stride * 9;
+    for (const side of [-1, 1]) {
+      const fy = 17 + (side < 0 ? footSwing : -footSwing);
+      g.fillStyle = legColor;
+      g.beginPath(); g.ellipse(side * 10, fy - 4, 6.5, 8, side * .12, 0, L.TAU); g.fill();
+      g.fillStyle = kind === 'zombie' ? '#2e2a24' : '#3a2c22';
+      g.strokeStyle = 'rgba(46,38,34,.8)'; g.lineWidth = 1.6;
+      g.beginPath(); g.ellipse(side * 10.5, fy + 3, 6, 8.5, side * .12, 0, L.TAU); g.fill(); g.stroke();
     }
 
-    // Brazos con codo y mano; zombi caídos/alzados hacia delante.
-    const armSwing = Math.cos(e.stepPhase) * speedF * 11;
+    // Brazos discretos a los lados; el zombi los alza hacia delante.
+    const armSwing = Math.cos(e.stepPhase) * speedF * 7;
     const attack = kind === 'player' ? (e.meleeAnim || 0) : 0;
     if (kind === 'zombie') {
-      const reach = e.state === 'hunt' || e.state === 'alert' ? 1 : 0.55;
-      limb(g, -18, -9, -27, -24 * reach + armSwing * .25, -23, -43 * reach + armSwing * .35, torsoColor, 10);
-      limb(g, 18, -9, 27, -22 * reach - armSwing * .25, 24, -40 * reach - armSwing * .35, torsoColor, 10);
-      g.strokeStyle = skin; g.lineWidth = 4; g.lineCap = 'round';
-      for (const sx of [-23, 24]) for (let f = -1; f <= 1; f++) {
-        g.beginPath(); g.moveTo(sx, -43 * reach); g.lineTo(sx + f * 5, -52 * reach); g.stroke();
+      const reach = e.state === 'hunt' || e.state === 'alert' ? 1 : 0.5;
+      limb(g, -19, -2, -26, -16 * reach + armSwing * .3, -22, -31 * reach + armSwing * .4, torsoColor, 9);
+      limb(g, 19, -2, 26, -15 * reach - armSwing * .3, 23, -29 * reach - armSwing * .4, torsoColor, 9);
+      g.strokeStyle = skin; g.lineWidth = 3.6; g.lineCap = 'round';
+      for (const sx of [-22, 23]) for (let f = -1; f <= 1; f++) {
+        g.beginPath(); g.moveTo(sx, -31 * reach); g.lineTo(sx + f * 4.5, -38 * reach); g.stroke();
       }
     } else {
-      limb(g, -19, -9, -27, 5 + armSwing * .5, -24, 19 + armSwing, torsoColor, 10);
+      limb(g, -20, -2, -26, 7 + armSwing * .6, -23, 16 + armSwing, torsoColor, 9);
       if (attack > 0) {
-        const a = -2.25 + (1 - attack) * 2.5;
-        limb(g, 19, -9, 19 + Math.cos(a) * 17, -9 + Math.sin(a) * 17, 19 + Math.cos(a) * 31, -9 + Math.sin(a) * 31, torsoColor, 10);
-        g.strokeStyle = '#7a5230'; g.lineWidth = 6; g.lineCap = 'round';
-        g.beginPath(); g.moveTo(19 + Math.cos(a) * 28, -9 + Math.sin(a) * 28);
-        g.lineTo(19 + Math.cos(a) * 58, -9 + Math.sin(a) * 58); g.stroke();
+        const a = -2.3 + (1 - attack) * 2.6;
+        limb(g, 20, -2, 20 + Math.cos(a) * 15, -2 + Math.sin(a) * 15, 20 + Math.cos(a) * 27, -2 + Math.sin(a) * 27, torsoColor, 9);
+        g.strokeStyle = '#7a5230'; g.lineWidth = 5.5; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(20 + Math.cos(a) * 24, -2 + Math.sin(a) * 24);
+        g.lineTo(20 + Math.cos(a) * 50, -2 + Math.sin(a) * 50); g.stroke();
       } else {
-        limb(g, 19, -9, 27, 5 - armSwing * .5, 24, 19 - armSwing, torsoColor, 10);
+        limb(g, 20, -2, 26, 7 - armSwing * .6, 23, 16 - armSwing, torsoColor, 9);
         if (kind === 'player' && weaponPower() > 0) {
-          g.strokeStyle = '#7a5230'; g.lineWidth = 5; g.lineCap = 'round';
-          g.beginPath(); g.moveTo(24, 19 - armSwing); g.lineTo(38, -8 - armSwing * .4); g.stroke();
+          g.strokeStyle = '#7a5230'; g.lineWidth = 4.5; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(23, 16 - armSwing); g.lineTo(33, -6 - armSwing * .4); g.stroke();
         }
       }
       g.fillStyle = skin;
-      g.beginPath(); g.arc(-24, 20 + armSwing, 6, 0, L.TAU); g.fill();
-      if (!attack) { g.beginPath(); g.arc(24, 20 - armSwing, 6, 0, L.TAU); g.fill(); }
+      g.beginPath(); g.arc(-23, 17 + armSwing, 5, 0, L.TAU); g.fill();
+      if (!attack) { g.beginPath(); g.arc(23, 17 - armSwing, 5, 0, L.TAU); g.fill(); }
     }
 
-    // Cuello, cabeza, orejas, pelo y rostro orientado.
-    g.fillStyle = skin; g.fillRect(-5, -22, 10, 9);
-    g.save(); g.translate(0, -27); g.rotate(kind === 'zombie' ? .28 + Math.sin(e.stepPhase * .7) * .08 : 0);
-    g.fillStyle = skin; g.strokeStyle = 'rgba(46,38,34,.9)'; g.lineWidth = 2.4;
-    g.beginPath(); g.arc(-13, 1, 4.5, 0, L.TAU); g.arc(13, 1, 4.5, 0, L.TAU); g.fill();
-    g.beginPath(); g.arc(0, 0, 14, 0, L.TAU); g.fill(); g.stroke();
-    g.globalAlpha = .18; g.fillStyle = '#fff8e7'; g.beginPath(); g.ellipse(-5, -5, 7, 9, -.5, 0, L.TAU); g.fill(); g.globalAlpha = 1;
-    // Pelo: casquete trasero, mechones y variantes.
-    g.fillStyle = hair;
-    g.beginPath(); g.arc(0, 2, 14, Math.PI * .08, Math.PI * .92); g.quadraticCurveTo(0, 8, -14, 2); g.closePath(); g.fill();
+    // Hombros y espalda: óvalo ancho de chaqueta visto desde arriba.
+    g.beginPath(); g.ellipse(0, 3, 23, 17, 0, 0, L.TAU);
+    g.fillStyle = torsoColor; g.fill();
+    g.strokeStyle = 'rgba(46,38,34,.92)'; g.lineWidth = 2.6; g.stroke();
+    g.save(); g.clip();
+    g.globalAlpha = .2; g.fillStyle = '#fff8e7';
+    g.beginPath(); g.ellipse(-9, -3, 11, 9, -.5, 0, L.TAU); g.fill();
+    g.globalAlpha = .24; g.fillStyle = '#1d1a24';
+    g.beginPath(); g.ellipse(11, 9, 11, 9, -.4, 0, L.TAU); g.fill();
+    g.globalAlpha = .32; g.strokeStyle = '#2e2622'; g.lineWidth = 1.3;
     for (let i = 0; i < 5; i++) {
-      const x = -10 + i * 5;
-      g.beginPath(); g.ellipse(x, 8 + prand(variant + i) * 4, 3.4, 6, (i - 2) * .22, 0, L.TAU); g.fill();
+      const yy = -8 + i * 6 + prand(variant * 9 + i) * 3;
+      g.beginPath(); g.moveTo(-19 + prand(i + variant) * 7, yy);
+      g.quadraticCurveTo(0, yy + 3, 18 - prand(i * 3 + variant) * 6, yy - 1); g.stroke();
     }
-    if (variant % 4 === 1 && kind !== 'zombie') { g.beginPath(); g.ellipse(0, 17, 5, 11, 0, 0, L.TAU); g.fill(); }
-    if (kind === 'zombie' && e.kind === 'casco') {
-      g.fillStyle = '#5b6b52'; g.strokeStyle = '#2e2622';
-      g.beginPath(); g.arc(0, -1, 16, Math.PI, L.TAU); g.fill(); g.stroke();
-      g.fillRect(-16, -2, 32, 5);
-    }
-    // Ojos/nariz/boca en el frente (-y).
-    g.fillStyle = kind === 'zombie' ? '#e8e2c8' : '#241d18';
-    g.beginPath(); g.arc(-5, -7, kind === 'zombie' ? 3 : 2, 0, L.TAU); g.arc(5, -7, kind === 'zombie' ? 3 : 2, 0, L.TAU); g.fill();
     if (kind === 'zombie') {
-      g.fillStyle = '#8a2e26'; g.beginPath(); g.arc(-5, -7, 1.3, 0, L.TAU); g.arc(5, -7, 1.3, 0, L.TAU); g.fill();
-      g.strokeStyle = '#4a3226'; g.lineWidth = 2.4;
-      g.beginPath(); g.moveTo(-5, 3); g.quadraticCurveTo(2, 8, 8, 2); g.stroke();
-      g.strokeStyle = '#d8c9a8'; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(-2 + i * 4, 5); g.lineTo(-2 + i * 4, 9); g.stroke(); }
-    } else {
-      g.strokeStyle = 'rgba(74,50,38,.8)'; g.lineWidth = 1.8;
-      g.beginPath(); g.moveTo(0, -6); g.lineTo(-1.5, -1); g.lineTo(1.5, -1); g.stroke();
-      g.beginPath(); g.moveTo(-4, 4); g.quadraticCurveTo(0, 6, 4, 4); g.stroke();
+      g.globalAlpha = .5; g.fillStyle = '#5a2e26';
+      g.beginPath(); g.ellipse(7, 4, 8, 7, .5, 0, L.TAU); g.fill();
+      g.globalAlpha = .75; g.strokeStyle = '#d8c9a8'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(-15, 9); g.lineTo(-6, 14); g.moveTo(9, -8); g.lineTo(16, -2); g.stroke();
     }
+    g.restore(); g.globalAlpha = 1;
+    if (kind === 'player') {
+      // Mochila sobre la espalda, tras la cabeza.
+      g.fillStyle = '#6b4a2f'; g.strokeStyle = '#2e2622'; g.lineWidth = 2.2;
+      g.beginPath(); g.roundRect(-13, 4, 26, 17, 7); g.fill(); g.stroke();
+      g.fillStyle = '#8a6a42'; g.fillRect(-13, 4, 26, 7);
+      g.strokeStyle = 'rgba(46,38,34,.7)'; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(-8, 4); g.lineTo(-8, 21); g.moveTo(8, 4); g.lineTo(8, 21); g.stroke();
+      g.fillStyle = '#f2c14e'; g.beginPath(); g.arc(0, 15, 3.4, 0, L.TAU); g.fill();
+    }
+
+    // Cabecita: desde arriba manda el pelo; orejas a los lados y una
+    // insinuación de frente/nariz hacia donde mira. Sin cara tumbada.
+    g.save(); g.translate(0, -6);
+    g.rotate(kind === 'zombie' ? .3 + Math.sin(e.stepPhase * .7) * .09 : 0);
+    g.fillStyle = skin; g.strokeStyle = 'rgba(46,38,34,.9)'; g.lineWidth = 2.2;
+    g.beginPath(); g.arc(-12.5, 1, 4, 0, L.TAU); g.arc(12.5, 1, 4, 0, L.TAU); g.fill();
+    g.beginPath(); g.arc(0, 0, 13, 0, L.TAU); g.fill(); g.stroke();
+    // Pelo cubriendo la coronilla, con mechones hacia atrás.
+    g.fillStyle = hair;
+    g.beginPath(); g.arc(0, 1.5, 12.6, Math.PI * .02, Math.PI * .98);
+    g.quadraticCurveTo(0, -7, -12.6, 1.5); g.closePath(); g.fill();
+    for (let i = 0; i < 5; i++) {
+      const x = -9 + i * 4.5;
+      if (kind === 'zombie' && i === 2) continue; // calva del zombi
+      g.beginPath(); g.ellipse(x, 8 + prand(variant + i) * 3.5, 3.2, 5.5, (i - 2) * .2, 0, L.TAU); g.fill();
+    }
+    g.globalAlpha = .22; g.fillStyle = '#fff8e7';
+    g.beginPath(); g.ellipse(-4.5, 3, 6, 4.5, -.5, 0, L.TAU); g.fill(); g.globalAlpha = 1;
+    if (variant % 4 === 1 && kind !== 'zombie') { // coleta
+      g.fillStyle = hair; g.beginPath(); g.ellipse(0, 15, 4.5, 9, 0, 0, L.TAU); g.fill();
+    }
+    if (kind === 'zombie' && e.kind === 'casco') {
+      g.fillStyle = '#5b6b52'; g.strokeStyle = '#2e2622'; g.lineWidth = 2;
+      g.beginPath(); g.arc(0, 0, 14.5, 0, L.TAU); g.fill(); g.stroke();
+      g.strokeStyle = 'rgba(46,38,34,.7)';
+      g.beginPath(); g.moveTo(-14.5, 0); g.lineTo(14.5, 0); g.stroke();
+    }
+    // Frente y nariz apenas insinuadas en el borde delantero.
+    g.fillStyle = skin;
+    g.beginPath(); g.ellipse(0, -11.5, 3.4, 2.6, 0, 0, L.TAU); g.fill();
     g.restore();
     g.restore();
 
     if (kind === 'zombie' && e.markT > 0 && e.mark) {
       const pop = 1 + Math.sin(Math.min(1, e.markT) * Math.PI) * .18;
-      g.save(); g.translate(e.x + 24, e.y - 58); g.scale(pop, pop);
+      g.save(); g.translate(e.x + 22, e.y - 44); g.scale(pop, pop);
       g.fillStyle = e.mark === '?' ? '#f2c14e' : '#fff8e7';
       g.strokeStyle = '#2e2622'; g.lineWidth = 3;
-      g.beginPath(); g.roundRect(-17, -22, 34, 34, 10); g.fill(); g.stroke();
-      g.beginPath(); g.moveTo(-5, 11); g.lineTo(-13, 24); g.lineTo(5, 11); g.closePath(); g.fill(); g.stroke();
+      g.beginPath(); g.roundRect(-16, -21, 32, 32, 10); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(-5, 10); g.lineTo(-12, 22); g.lineTo(5, 10); g.closePath(); g.fill(); g.stroke();
       g.fillStyle = e.mark === '?' ? '#2e2622' : '#b3402e';
-      g.font = '900 27px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '900 26px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(e.mark, 0, -4); g.restore();
     }
     if (kind === 'zombie' && e.downed > 0) {
-      g.save(); g.translate(e.x, e.y - 48); g.font = 'bold italic 17px Georgia'; g.textAlign = 'center';
+      g.save(); g.translate(e.x, e.y - 42); g.font = 'bold italic 17px Georgia'; g.textAlign = 'center';
       g.fillStyle = '#fff8e7'; g.strokeStyle = '#2e2622'; g.lineWidth = 4;
       g.strokeText('¡remata!', 0, 0); g.fillText('¡remata!', 0, 0); g.restore();
     }
@@ -1189,45 +1249,45 @@
     const now = performance.now() / 1000;
     // Clima en pantalla.
     if (weather && weather.kind === 'rain') {
-      const n = quality === 0 ? 170 : quality === 1 ? 105 : 55;
-      ctx.strokeStyle = 'rgba(190,215,230,.55)'; ctx.lineWidth = 1.6; ctx.beginPath();
+      const n = quality === 0 ? 64 : quality === 1 ? 42 : 24;
+      ctx.strokeStyle = 'rgba(190,215,230,.26)'; ctx.lineWidth = 1.2; ctx.beginPath();
       for (let i = 0; i < n; i++) {
         const x = (prand(i * 3.1) * (W + 240) + now * 260) % (W + 240) - 120;
         const y = (prand(i * 7.7) * (H + 160) + now * 760) % (H + 160) - 80;
-        ctx.moveTo(x, y); ctx.lineTo(x - 9, y + 30);
+        ctx.moveTo(x, y); ctx.lineTo(x - 6, y + 19);
       }
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(220,238,245,.5)';
-      for (let i = 0; i < (quality === 0 ? 34 : 18); i++) {
+      ctx.strokeStyle = 'rgba(220,238,245,.22)';
+      for (let i = 0; i < (quality === 0 ? 14 : 8); i++) {
         const x = prand(i * 11.3) * W, y = prand(i * 5.9) * H;
         const phase = (now * 1.7 + prand(i)) % 1;
         ctx.beginPath(); ctx.ellipse(x, y, 4 + phase * 15, 2 + phase * 5, 0, 0, L.TAU); ctx.stroke();
       }
     } else if (weather && weather.kind === 'snow') {
-      const n = quality === 0 ? 150 : quality === 1 ? 90 : 48;
-      ctx.fillStyle = 'rgba(250,252,255,.88)';
+      const n = quality === 0 ? 56 : quality === 1 ? 36 : 20;
+      ctx.fillStyle = 'rgba(250,252,255,.5)';
       for (let i = 0; i < n; i++) {
         const x = (prand(i * 4.3) * (W + 120) + Math.sin(now + i) * 34 + now * 42) % (W + 120) - 60;
         const y = (prand(i * 8.1) * (H + 100) + now * (58 + prand(i) * 55)) % (H + 100) - 50;
-        ctx.beginPath(); ctx.arc(x, y, 1.6 + prand(i * 2) * 3.2, 0, L.TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, 1.1 + prand(i * 2) * 2, 0, L.TAU); ctx.fill();
       }
     } else if (weather && (weather.kind === 'fog' || weather.kind === 'wind')) {
-      const n = weather.kind === 'fog' ? 22 : 42;
+      const n = weather.kind === 'fog' ? 11 : 17;
       for (let i = 0; i < n; i++) {
         const speed = weather.kind === 'fog' ? 18 : 150;
         const x = (prand(i * 6.7) * (W + 420) + now * speed) % (W + 420) - 210;
         const y = prand(i * 9.2) * H + Math.sin(now * .7 + i) * 24;
         if (weather.kind === 'fog') {
-          ctx.fillStyle = 'rgba(226,230,226,.13)';
+          ctx.fillStyle = 'rgba(226,230,226,.06)';
           ctx.beginPath(); ctx.ellipse(x, y, 150 + prand(i) * 170, 34 + prand(i * 2) * 42, 0, 0, L.TAU); ctx.fill();
         } else {
           ctx.save(); ctx.translate(x, y); ctx.rotate(now * 2 + i);
-          ctx.fillStyle = ['rgba(154,116,62,.8)', 'rgba(122,140,72,.8)', 'rgba(176,92,58,.8)'][i % 3];
-          ctx.beginPath(); ctx.ellipse(0, 0, 8, 4, 0, 0, L.TAU); ctx.fill(); ctx.restore();
+          ctx.fillStyle = ['rgba(154,116,62,.45)', 'rgba(122,140,72,.45)', 'rgba(176,92,58,.45)'][i % 3];
+          ctx.beginPath(); ctx.ellipse(0, 0, 6, 3, 0, 0, L.TAU); ctx.fill(); ctx.restore();
         }
       }
     }
-    if (lightning > 0) { ctx.fillStyle = 'rgba(235,242,255,' + lightning * .5 + ')'; ctx.fillRect(0, 0, W, H); }
+    if (lightning > 0) { ctx.fillStyle = 'rgba(235,242,255,' + lightning * .2 + ')'; ctx.fillRect(0, 0, W, H); }
 
     // --- Líneas de visión: lo que el personaje no ve queda en penumbra ---
     // Polígono de visión real con oclusión por muros y puertas cerradas.
@@ -1238,8 +1298,8 @@
     const night = isNight();
     const dusk = !night && (timeH < 8 || timeH > 18.5);
     let darkness = night ? .93 : dusk ? .78 : .57;
-    if (weather && weather.kind === 'fog') darkness += .07;
-    if (weather && weather.kind === 'rain') darkness += .05;
+    if (weather && weather.kind === 'fog') darkness += .04;
+    if (weather && weather.kind === 'rain') darkness += .025;
     if (weather && weather.kind === 'snow' && night) darkness -= .05;
     const inside = insideBuilding(player);
     if (inside && !inside.lit) darkness += .04;
@@ -1313,7 +1373,7 @@
     }
     lightCtx.globalCompositeOperation = 'source-over';
     ctx.drawImage(lightCanvas, 0, 0);
-    if (lightning > 0) { ctx.fillStyle = 'rgba(235,242,255,' + lightning * .42 + ')'; ctx.fillRect(0, 0, W, H); }
+    if (lightning > 0) { ctx.fillStyle = 'rgba(235,242,255,' + lightning * .16 + ')'; ctx.fillRect(0, 0, W, H); }
     // Resplandor cálido aditivo, limitado por calidad.
     if (darkness > .55 && quality < 2) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -1481,7 +1541,7 @@
     }
     for (const p of world.puddles) {
       if (p.x < left - 90 || p.x > left + vw + 90 || p.y < top - 60 || p.y > top + vh + 60) continue;
-      const alpha = weather && weather.kind === 'rain' ? .62 : .34;
+      const alpha = weather && weather.kind === 'rain' ? .42 : .26;
       ctx.fillStyle = 'rgba(126,164,178,' + alpha + ')';
       ctx.beginPath(); ctx.ellipse(p.x, p.y, p.rx, p.ry, .08, 0, L.TAU); ctx.fill();
       ctx.strokeStyle = 'rgba(230,242,245,.5)'; ctx.lineWidth = 2; ctx.stroke();
@@ -1582,7 +1642,7 @@
       if (item.kind === 'npc') {
         ctx.font = 'bold 16px Georgia'; ctx.textAlign = 'center';
         ctx.fillStyle = '#fff8e7'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 3.4;
-        ctx.strokeText(item.e.name, item.e.x, item.e.y - 52); ctx.fillText(item.e.name, item.e.x, item.e.y - 52);
+        ctx.strokeText(item.e.name, item.e.x, item.e.y - 38); ctx.fillText(item.e.name, item.e.x, item.e.y - 38);
       }
       if (item.kind === 'player' && player.bike) {
         ctx.save(); ctx.translate(player.x, player.y + 18); ctx.rotate(player.angle);
@@ -1604,6 +1664,25 @@
 
     drawWeatherAndLight(left, top, scale, vw, vh);
     drawObjectiveArrow(left, top, scale);
+    if (rhythm.active && started && !paused) {
+      // Anillo que se cierra: pulsa el golpe cuando toque el círculo.
+      const px = (player.x - left) * scale, py = (player.y - top) * scale;
+      const phase = rhythm.t / rhythm.period;
+      const target = 44, ring = target + Math.max(0, 1 - phase) * 58;
+      const inBeat = phase > 0.82 && phase < 1.2;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,248,231,.85)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(px, py, target, 0, L.TAU); ctx.stroke();
+      ctx.strokeStyle = inBeat ? '#b3402e' : 'rgba(242,193,78,.95)';
+      ctx.lineWidth = inBeat ? 6 : 4;
+      ctx.beginPath(); ctx.arc(px, py, ring, 0, L.TAU); ctx.stroke();
+      if (inBeat) {
+        ctx.font = '900 italic 19px Georgia'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#f2c14e'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 4;
+        ctx.strokeText('¡AHORA!', px, py - target - 14); ctx.fillText('¡AHORA!', px, py - target - 14);
+      }
+      ctx.restore();
+    }
     const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .36, W / 2, H / 2, Math.max(W, H) * .74);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(20,14,10,.42)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
@@ -1618,7 +1697,7 @@
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     if (dt > 0) fpsAvg = fpsAvg * .96 + (1 / dt) * .04;
     if (now - lastQ > 2500) { lastQ = now; quality = fpsAvg < 34 ? 2 : fpsAvg < 50 ? 1 : 0; }
-    if (started) { update(dt); render(dt); }
+    if (started && !portraitBlocked()) { update(dt); render(dt); }
   }
   requestAnimationFrame(frame);
 
@@ -1626,6 +1705,7 @@
     const k = e.key.toLowerCase(); keys[k] = true;
     if (!started) return;
     if (k === 'e') interact();
+    if (k === 'j') meleePress();
     if (k === 'f') { player.flashlight = !player.flashlight; toast(player.flashlight ? '🔦 Linterna encendida. Ves… y te ven.' : 'Linterna apagada.'); }
     if (k === 'q' || k === ' ') { e.preventDefault(); shoot(null); }
     if (k === 'r') rest();
@@ -1652,19 +1732,20 @@
   function joyMove(e) {
     const r = joyEl.getBoundingClientRect();
     let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-    const m = Math.hypot(dx, dy), max = 48;
+    const m = Math.hypot(dx, dy), max = 38;
     if (m > max) { dx *= max / m; dy *= max / m; }
     joy.x = dx / max; joy.y = dy / max;
-    knob.style.left = (36 + dx) + 'px'; knob.style.top = (36 + dy) + 'px';
+    knob.style.left = (28 + dx) + 'px'; knob.style.top = (28 + dy) + 'px';
   }
   joyEl.addEventListener('pointerdown', e => { joyId = e.pointerId; joyEl.setPointerCapture(joyId); joyMove(e); });
   joyEl.addEventListener('pointermove', e => { if (e.pointerId === joyId) joyMove(e); });
-  const joyEnd = () => { joyId = null; joy.x = joy.y = 0; knob.style.left = '36px'; knob.style.top = '36px'; };
+  const joyEnd = () => { joyId = null; joy.x = joy.y = 0; knob.style.left = '28px'; knob.style.top = '28px'; };
   joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
   document.querySelectorAll('#touchbtns button').forEach(btn => {
     const act = btn.dataset.act;
     btn.addEventListener('pointerdown', e => {
       e.preventDefault();
+      if (act === 'melee') meleePress();
       if (act === 'shoot') shoot(null);
       if (act === 'interact') interact();
       if (act === 'run') touchRun = true;
@@ -1673,21 +1754,31 @@
     });
     btn.addEventListener('pointerup', () => { if (act === 'run') touchRun = false; });
   });
-  if ('ontouchstart' in window) $('touch').classList.remove('hidden');
+  if (isTouch) $('touch').classList.remove('hidden');
+  function beginGame() {
+    enterFullscreen();
+    $('cover').classList.add('hidden');
+    $('hud').classList.remove('hidden'); $('hint').classList.remove('hidden');
+    if (isTouch) $('touch').classList.remove('hidden');
+    started = true; resize();
+  }
   $('btn-play').onclick = () => {
-    $('cover').classList.add('hidden'); started = true;
+    beginGame();
     if (!load()) startWorld(seed, false);
     updateHUD();
     const o = currentObjective();
     if (o) toast('🎯 ' + o.label, 4600);
   };
+  try { if (localStorage.getItem(SAVE_KEY)) $('btn-play').textContent = '▶ Continuar siguiendo la luz'; } catch (e) {}
+  $('btn-cover-help').onclick = showHelp;
+  $('btn-fs').onclick = enterFullscreen;
   $('btn-map').onclick = () => started && showMap();
   $('btn-inv').onclick = () => started && showInventory();
   $('btn-help').onclick = showHelp;
   $('btn-new').onclick = () => {
     const s = prompt('Semilla de la ciudad (vacío = aleatoria):', '');
     startWorld(s || 'ciudad-' + Math.floor(rnd() * 99999), false);
-    started = true; $('cover').classList.add('hidden'); hidePanel(); save();
+    beginGame(); hidePanel(); save();
   };
   startWorld(seed, false);
 })();

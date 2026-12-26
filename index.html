@@ -1,20 +1,73 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#171310">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>¡Que vienen! — huir es el juego</title>
-<meta name="description" content="Supervivencia zombi cenital en tiempo real: movimiento pesado, ruido que delata, loot escaso y una ciudad de la que escapar.">
+<meta name="description" content="Supervivencia zombi cenital en tiempo real: sigue la luz, escucha, huye y escapa de la ciudad.">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="styles.css"></head>
 <body>
-<header id="hud"><div id="title">¡Que vienen!</div><div id="stats"></div>
-<div id="hudbtns"><button id="btn-map">Mapa</button><button id="btn-inv">Mochila</button><button id="btn-new">Nueva</button><button id="btn-help">?</button></div></header>
-<main id="stage"><canvas id="game" width="960" height="540"></canvas>
-<div id="toast"></div><div id="panel" class="hidden"></div>
-<div id="cover"><div class="cover-inner"><div class="cover-kicker">Novela gráfica de supervivencia · Tiempo real</div>
-<h1>¡QUE<br>VIENEN!</h1><p class="cover-sub">No pelees. Escucha. Huye.<br>Has visto una luz encendida a lo lejos.<br><b>Síguela. Cruza cada calle como si te miraran.</b></p>
-<button id="btn-play">▶ Empezar a huir</button>
-<div class="cover-foot">WASD moverse · Shift correr · E puerta/bici/gente · F linterna · Q disparar · R descansar</div></div></div>
-<div id="touch" class="hidden"><div id="joy"><div id="joy-knob"></div></div>
-<div id="touchbtns"><button data-act="shoot">🔫<span>Disparar</span></button><button data-act="interact">✋<span>Usar</span></button><button data-act="run">🏃<span>Correr</span></button><button data-act="light">🔦<span>Luz</span></button><button data-act="rest">💤<span>Dormir</span></button></div></div>
-</main><footer id="hint"></footer>
+<main id="stage">
+<canvas id="game" width="960" height="540"></canvas>
+
+<!-- HUD mínimo: lo esencial siempre, el resto a un toque -->
+<div id="hud" class="hidden">
+  <div id="stats"></div>
+  <div id="hudbtns">
+    <button id="btn-map" title="Mapa (M)" aria-label="Mapa">🗺️</button>
+    <button id="btn-inv" title="Mochila (Tab)" aria-label="Mochila">🎒</button>
+    <button id="btn-help" title="Ayuda" aria-label="Ayuda">?</button>
+    <button id="btn-fs" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
+  </div>
+</div>
+<div id="hint" class="hidden"></div>
+<div id="toast"></div>
+<div id="panel" class="hidden"></div>
+
+<div id="touch" class="hidden">
+  <div id="joy"><div id="joy-knob"></div></div>
+  <div id="touchbtns">
+    <button data-act="melee" id="btn-melee" class="big" title="Golpear al ritmo (J)">👊<span>Golpe</span></button>
+    <button data-act="shoot" title="Disparar (Q)">🔫<span>Disparo</span></button>
+    <button data-act="interact" title="Usar (E)">✋<span>Usar</span></button>
+    <button data-act="run" title="Correr (Shift)">🏃<span>Correr</span></button>
+    <button data-act="light" title="Linterna (F)">🔦<span>Luz</span></button>
+    <button data-act="rest" title="Dormir (R)">💤<span>Dormir</span></button>
+  </div>
+</div>
+
+<!-- Entrada: historia breve que dice qué hacer, sin HUD encima -->
+<div id="cover">
+  <div class="cover-card">
+    <div class="cover-kicker">Novela gráfica de supervivencia · Tiempo real</div>
+    <h1>¡QUE VIENEN!</h1>
+    <div class="story">
+      <p>Despertaste en un piso abandonado. Fuera, la ciudad ya no es de nadie:
+      los muertos oyen mejor de lo que ven, y <b>pelear es la última opción</b>.</p>
+      <p>Anoche viste <b>una luz encendida a lo lejos</b>. Alguien sigue vivo.
+      Sigue la flecha hasta ella, cruza cada calle ancha como si te miraran,
+      empuja las puertas, coge solo lo que quepa en tu mochila y, antes de que
+      caiga la noche, atráncate en algún sitio y duerme.</p>
+      <p>Después: encuentra quién puede sacarte de aquí —piloto, capitán,
+      maquinista o globosista—, junta las piezas de su transporte y
+      <b>escapa</b>. Si mueres, otro heredará tu mundo… y tu cadáver.</p>
+    </div>
+    <button id="btn-play">▶ Seguir la luz</button>
+    <div class="cover-row">
+      <button id="btn-new" class="ghost">Nueva partida</button>
+      <button id="btn-cover-help" class="ghost">Cómo sobrevivir</button>
+    </div>
+    <div class="cover-foot">PC: WASD · Shift correr · J golpe al ritmo · E usar · F linterna · Q disparar · R dormir &nbsp;·&nbsp; Móvil: joystick y botones, en horizontal</div>
+  </div>
+</div>
+
+<div id="rotate" class="hidden">
+  <div class="rotate-card"><div class="rotate-icon">📱↻</div>
+  <p><b>Gira el móvil</b><br>«¡Que vienen!» se juega en horizontal, a pantalla completa.</p></div>
+</div>
+</main>
 <script src="js/logic.js"></script><script src="js/game.js"></script>
 </body></html>

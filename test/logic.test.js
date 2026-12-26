@@ -299,5 +299,14 @@ for (const seed of ['ciudad-1', 'otra', 'xyz-42', 'que-vienen']) {
   ok(segs.length > house.layout.walls.length, 'oclusores = muros + hojas de puerta cerradas');
 }
 
+// Golpe al ritmo: pulsar cuando el anillo se cierra (fase 1) pega y entrena más
+{
+  const perfect = L.rhythmJudge(1), good = L.rhythmJudge(0.85), early = L.rhythmJudge(0.4), late = L.rhythmJudge(1.5);
+  ok(perfect.grade === 'perfecto' && perfect.mult > good.mult && good.mult > 1, 'ritmo: perfecto > bueno > normal');
+  ok(early.grade === 'flojo' && early.mult < 1 && late.grade === 'flojo', 'ritmo: pulsar pronto o tarde deja golpe débil');
+  ok(perfect.xp > good.xp && good.xp > early.xp, 'ritmo: acertar entrena más los atributos');
+  ok(perfect.headBonus > 0 && early.headBonus < 0, 'ritmo: acertar ayuda a la cabeza, fallar lo dificulta');
+}
+
 console.log('OK — ' + n + ' comprobaciones');
 

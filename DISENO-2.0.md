@@ -50,7 +50,7 @@ Jugador, zombis y NPC comparten física: **el desplazamiento responde al instant
 
 ## 7. Combate: empujar fácil, matar difícil
 
-- **Cuerpo a cuerpo automático** al acercarse un enemigo: el personaje golpea solo con cadencia y acierto según atributos y arma. Empujar y derribar es fácil y crea espacio; **matar exige acertar en la cabeza**, probabilidad según Fuerza/Puntería, arma y si el zombi está derribado (remate mucho más fiable).
+- **Cuerpo a cuerpo automático con golpe al ritmo:** al acercarse un enemigo el personaje golpea solo si no haces nada, pero un anillo se cierra sobre ti y pulsar el botón de golpe (👊 en móvil, J en PC) justo cuando llega al círculo pega más fuerte, apunta mejor a la cabeza y entrena más Fuerza y Agilidad; pulsar fuera de ritmo deja un empujón débil. Empujar y derribar es fácil y crea espacio; **matar exige acertar en la cabeza**, probabilidad según Fuerza/Puntería, arma y si el zombi está derribado (remate mucho más fiable).
 - **Disparo manual:** tocar/pulsar sobre un enemigo o botón de disparo al más cercano/último objetivo. Armas raras, munición contada, ruido enorme que atrae hordas.
 - Heridas: arañazos, hemorragia e infección con antibiótico como única salida. Pelear es el último recurso; huir, esconderse y cerrar puertas es el juego.
 
@@ -73,7 +73,7 @@ La noche es muy peligrosa: ves poco, los zombis oyen igual y las hordas se mueve
 
 **Líneas de visión:** lo que el personaje no ve queda en penumbra, con oclusión real por muros, edificios y puertas cerradas —también de día: tras una esquina no hay visión—. Lo ya explorado se recuerda atenuado; lo nunca visto, casi negro, y quien no se ve no se dibuja. De noche tu visión es un **círculo alrededor hasta el límite de la pantalla** y la linterna lo alarga en cono hacia donde encarás. Las luces del mundo —farolas, ventanas encendidas, fuego— solo abren hueco si de verdad las ves.
 
-**Clima por zonas y días:** lluvia que tapa pasos pero oscurece y deja charcos con salpicaduras, nieve que ralentiza y amortigua, niebla que recorta la visión de todos, viento con hojas que altera el ruido y rayos ocasionales en tormenta. **Iluminación dinámica** contenida en rendimiento: farolas, ventanas encendidas, fuego y linterna abren huecos cálidos en la oscuridad; el interior es más oscuro que el exterior y la calidad se adapta si el móvil sufre.
+**Clima por zonas y días, sutil:** lluvia fina que tapa pasos y deja charcos, nieve discreta que ralentiza y amortigua, niebla ligera que recorta la visión de todos, viento con pocas hojas que altera el ruido y rayos ocasionales y tenues en tormenta. Ambienta sin tapar la acción. **Iluminación dinámica** contenida en rendimiento: farolas, ventanas encendidas, fuego y linterna abren huecos cálidos en la oscuridad; el interior es más oscuro que el exterior y la calidad se adapta si el móvil sufre.
 
 ## 11. NPC, refugios y acompañantes
 
@@ -107,12 +107,13 @@ Permadeath del personaje; el mundo persiste —saqueos, muertos, refugios, horda
 
 ## 16. Controles
 
-- **PC:** WASD/flechas moverse, Shift correr, Ctrl/C agacharse, E atrancar puerta/bici/gente (las puertas se empujan al pasar), F linterna, clic en enemigo o Q/Espacio disparar al más cercano, R descansar, Tab/C inventario y crafteo, M mapa.
-- **Móvil:** joystick virtual con respuesta inmediata y giro costoso, botones grandes de disparar, interactuar, correr, linterna y descansar; tocar un enemigo para dispararle; paneles táctiles de inventario/crafteo/mapa.
+- **PC:** WASD/flechas moverse, Shift correr, Ctrl/C agacharse, J golpe al ritmo, E atrancar puerta/bici/gente (las puertas se empujan al pasar), F linterna, clic en enemigo o Q/Espacio disparar al más cercano, R descansar, Tab inventario y crafteo, M mapa.
+- **Móvil en horizontal forzado y a pantalla completa** (con aviso de girar si está en vertical): joystick virtual con respuesta inmediata y giro costoso, botón grande de golpe al ritmo y botones compactos de disparar, usar, correr, linterna y dormir; tocar un enemigo para dispararle; paneles táctiles de inventario/crafteo/mapa.
+- **Entrada e interfaz:** al abrir hay una historia breve que dice qué hacer —seguir la luz, huir, refugiarse de noche y escapar— antes de jugar. En partida el HUD es mínimo: salud, cansancio y hora en pastillas pequeñas, objetivo y lugar en una cartela baja, y mapa/mochila/ayuda/pantalla completa a un toque. El juego ocupa toda la pantalla, sin cabecera ni pie.
 
 ## 17. Arte y sonido
 
-Novela gráfica pintada cenital: texturas procedurales con pincelada y grano de papel, luz cálida/fría por hora, sombras largas, lluvia/nieve/niebla/hojas y charcos. **Contraste de interactuables:** el entorno —suelo, calles, tejados, árboles— va apagado y desaturado, mientras muros, puertas, ventanas, objetos saqueables, coches y bici se dibujan saturados, con borde oscuro grueso y resaltado, para leerse de un vistazo como lo que se puede usar, cruzar o saquear. Personajes con **cuerpo de verdad** —cabeza con rostro y pelo, hombros, torso con ropa y mochila, brazos con codo y mano, piernas y pies que se plantan, sombra de contacto—, nada de pelotitas flotando; zombis demacrados con brazos caídos o alzados y marcas «¡!» / «?» integradas. Sonido generado: pasos según superficie, gruñidos con dirección, disparos que se oyen lejos, silencio que también juega.
+Novela gráfica pintada cenital: texturas procedurales con pincelada y grano de papel, luz cálida/fría por hora, sombras largas, lluvia/nieve/niebla/hojas y charcos. **Contraste de interactuables:** el entorno —suelo, calles, tejados, árboles— va apagado y desaturado, mientras muros, puertas, ventanas, objetos saqueables, coches y bici se dibujan saturados, con borde oscuro grueso y resaltado, para leerse de un vistazo como lo que se puede usar, cruzar o saquear. Cámara cercana (se ven unas 640×360 unidades del mundo) para que edificios, calles e interiores se sientan grandes. Personajes **cenitales de verdad**: cabecita con pelo vista desde arriba, hombros con chaqueta y mochila, brazos discretos a los lados y pies que asoman alternativamente al andar, con sombra de contacto; nada de figura tumbada ni pelotitas flotando; zombis demacrados con brazos caídos o alzados y marcas «¡!» / «?» integradas. Sonido generado: pasos según superficie, gruñidos con dirección, disparos que se oyen lejos, silencio que también juega.
 
 ## 18. Alcance de la primera versión jugable
 

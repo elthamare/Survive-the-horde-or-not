@@ -897,6 +897,15 @@
     if (downed) p = 0.85;
     return clamp(p, 0.03, 0.92);
   }
+  // Golpe al ritmo: el anillo se cierra sobre el jugador y hay que pulsar
+  // justo cuando llega (fase 1). Acertar pega más fuerte, apunta mejor a la
+  // cabeza y entrena más los atributos; fallar deja un empujón débil.
+  function rhythmJudge(phase) {
+    const off = Math.abs((phase == null ? 0 : phase) - 1);
+    if (off <= 0.09) return { grade: 'perfecto', mult: 1.85, headBonus: 0.18, xp: 4, label: '¡AL RITMO!' };
+    if (off <= 0.2) return { grade: 'bueno', mult: 1.35, headBonus: 0.08, xp: 2.5, label: '¡Bien!' };
+    return { grade: 'flojo', mult: 0.65, headBonus: -0.05, xp: 0.6, label: 'Fuera de ritmo' };
+  }
   function makeInventory(capacity) { return { capacity: capacity || 10, items: [] }; }
   function invAdd(inv, item) { if (inv.items.length >= inv.capacity) return false; inv.items.push(item); return true; }
   function invCount(inv, item) { return inv.items.filter(i => i === item).length; }
@@ -912,7 +921,7 @@
   }
   const api = { TAU, clamp, lerp, dist, angDiff, hashSeed, mulberry, WORLD, WALL, DISTRICTS, BUILDING_TYPES,
     ITEMS, RECIPES, generateWorld, stepBody, zombiePerceives, noiseRadius, weatherAt, objectiveChain,
-    headChance, makeInventory, invAdd, invCount, invRemove, canCraft, craft, districtAt, buildingAt,
+    headChance, rhythmJudge, makeInventory, invAdd, invCount, invRemove, canCraft, craft, districtAt, buildingAt,
     doorPos, doorOpening, doorState, openingAt, traversalAt, resolveCollisions, isOpenPoint,
     segmentIntersectsRect, hasLineOfSight, openingCrossed, nextWaypoint, carRect, rectsOverlap,
     DOOR_MAX_ANGLE, makeDoorState, doorStateFor, isDoorKind, doorGeometry, leafSegment,
