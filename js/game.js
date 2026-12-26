@@ -2,6 +2,9 @@
 (function () {
   'use strict';
   const L = window.QueVienenLogic;
+  const A = window.QueVienenArt;
+  const fx = A.createFx();
+  let shake = 0, hurtFlash = 0, quality = 0, fpsEma = 60, ambientAcc = 0;
   const cv = document.getElementById('game'), ctx = cv.getContext('2d');
   const VW = 480, VH = 270; // resolución interna baja = pixelado deliberado
   const $ = id => document.getElementById(id);
@@ -79,10 +82,10 @@
     nz = Math.max(0, nz - (st.dead || 0));
     if (t.type === 'inicio') nz = Math.max(0, 1 - (st.dead || 0)); // salida no trivial, pero justa
     for (let i = 0; i < nz; i++) zombies.push({ x: 140 + rng() * (SCENE_W - 280), floor: Math.floor(rng() * floors),
-      hp: 3, state: 'wander', dir: rng() < .5 ? -1 : 1, t: rng() * 3, down: 0, atkCd: 0, hue: Math.floor(rng() * 360) });
+      hp: 3, state: 'wander', dir: rng() < .5 ? -1 : 1, t: rng() * 3, down: 0, atkCd: 0, atkAnim: 0, hue: Math.floor(rng() * 360), variant: Math.floor(rng() * 24) });
     scene = { tile: t, floors, floorY, containers, furniture, zombies, camX: 0,
       player: { x: from === 'right' ? SCENE_W - 60 : from === 'left' ? 60 : 120, floor: 0, y: floorY(0), vy: 0,
-        dir: 1, atkCd: 0, hurtCd: 0, crouch: false, walk: 0 },
+        dir: 1, atkCd: 0, hurtCd: 0, crouch: false, walk: 0, moving: false, running: false, atkAnim: 0, pushAnim: 0, lootAnim: 0, hurtAnim: 0 },
       stairsX: [SCENE_W * 0.28, SCENE_W * 0.72], msg: '' };
     S.mode = 'action';
     updateHud();
@@ -172,6 +175,8 @@
     const c = nearest(scene.containers.filter(c => !c.looted), 34);
     if (c) {
       c.looted = true; st.looted[c.id] = true; S.noise = Math.max(S.noise, 0.3);
+      scene.player.lootAnim = 0.55;
+      fx.burst(c.x - scene.camX, scene.floorY(c.floor) - 24, 'sparkle', 16, quality);
       const loot = L.lootFor(Math.random, L.TILE_INFO[scene.tile.type].loot);
       loot.forEach(([id, label]) => { S.inv[id] = (S.inv[id] || 0) + 1; });
       toast('Saqueas: ' + loot.map(l => l[1]).join(', '));
@@ -180,6 +185,10 @@
     const f = nearest(scene.furniture.filter(f => !f.broken), 34);
     if (f) {
       f.broken = true; st.broken[f.id] = true; S.noise = Math.max(S.noise, 0.7);
+      scene.player.atkAnim = 0.4; shake = Math.max(shake, 2.2);
+      fx.burst(f.x - scene.camX, scene.floorY(f.floor) - 12, 'dust', 18, quality);
+      fx.burst(f.x - scene.camX, scene.floorY(f.floor) - 16, 'splinter', 14, quality);
+      fx.pop(f.x - scene.camX, scene.floorY(f.floor) - 52, '¡CRAC!', '#e4572e');
       if (!S.weapon) { S.weapon = 'palo'; toast('¡Rompiendo el mueble te haces un palo! 🏏 Ahora a por la cabeza.'); }
       else { S.inv.madera = (S.inv.madera || 0) + 1; toast('+🪵 Madera (y ruido: los zombis lo han oído)'); }
       save(); updateHud(); return;
@@ -192,7 +201,10 @@
     const p = scene.player;
     const z = nearest(scene.zombies.filter(z => z.hp > 0), 44);
     if (!z) { toast('Empujas el aire.'); return; }
+    p.pushAnim = 0.32;
     z.x += p.dir * 46; S.noise = Math.max(S.noise, 0.4);
+    fx.burst(z.x - scene.camX, scene.floorY(z.floor) - 22, 'dust', 8, quality);
+    fx.pop(z.x - scene.camX, scene.floorY(z.floor) - 58, '¡ZAS!', '#57e6ff');
     if (Math.random() < 0.45 && z.down <= 0) { z.down = 3.5; toast('¡Derribado! Remátalo ahora (85 % a la cabeza).'); }
     else toast('Lo apartas. ¡Corre o remata!');
   }
@@ -200,12 +212,16 @@
     if (S.mode !== 'action' || !scene) return;
     const p = scene.player;
     if (p.atkCd > 0) return;
-    p.atkCd = 0.45; S.noise = Math.max(S.noise, 0.7);
+    p.atkCd = 0.45; p.atkAnim = 0.38; S.noise = Math.max(S.noise, 0.7);
     const z = nearest(scene.zombies.filter(z => z.hp > 0), 52);
     if (!z) return;
+    const zx = z.x - scene.camX, zy = scene.floorY(z.floor);
     const down = z.down > 0;
     const hit = L.resolveHit(Math.random, { down, fuerza: S.attrs.fuerza, punteria: S.attrs.punteria,
       damage: S.weapon ? 2 : 1, knockChance: S.weapon ? 0.45 : 0.3 });
+    fx.burst(zx, zy - (down ? 12 : 38), 'blood', hit.head ? 30 : 18, quality);
+    fx.pop(zx, zy - 66, hit.head ? '¡PAM!' : (hit.knock ? '¡TUMBADO!' : '¡POF!'), hit.head ? '#c22e3a' : '#ffd23f');
+    if (hit.head || hit.knock) shake = Math.max(shake, hit.head ? 3 : 2);
     if (hit.head) {
       z.hp = 0; S.kills++; tileState().dead = (tileState().dead || 0) + 1;
       toast(down ? '💀 Remate en la cabeza. Uno menos.' : '💀 ¡A la cabeza! Zombi muerto.');
@@ -246,6 +262,9 @@
     const run = keys['shift'] || Math.abs(joy.x) > 0.85;
     p.crouch = !!(keys['c'] || keys['control'] || joy.y > 0.6);
     const speed = (run ? 168 : 104) * (p.crouch ? 0.45 : 1);
+    p.moving = Math.abs(move) > 0.12; p.running = run && p.moving;
+    p.atkAnim = Math.max(0, p.atkAnim - dt); p.pushAnim = Math.max(0, p.pushAnim - dt);
+    p.lootAnim = Math.max(0, p.lootAnim - dt); p.hurtAnim = Math.max(0, p.hurtAnim - dt);
     if (Math.abs(move) > 0.12) {
       p.x += move * speed * dt; p.dir = move > 0 ? 1 : -1; p.walk += dt * (run ? 11 : 8);
       S.noise = Math.max(S.noise, run ? 0.5 : p.crouch ? 0 : 0.2);
@@ -272,7 +291,7 @@
     // Zombis: deambular, oír, perseguir, atacar
     for (const z of scene.zombies) {
       if (z.hp <= 0) continue;
-      z.atkCd = Math.max(0, z.atkCd - dt);
+      z.atkCd = Math.max(0, z.atkCd - dt); z.atkAnim = Math.max(0, (z.atkAnim || 0) - dt);
       if (z.down > 0) { z.down -= dt; continue; }
       const dist = Math.abs(p.x - z.x), sameFloor = z.floor === p.floor;
       const sees = sameFloor && dist < (isNight() ? 70 : 150) && !p.crouch;
@@ -288,7 +307,9 @@
           z.dir = p.x > z.x ? 1 : -1;
           if (dist > 26) z.x += z.dir * 46 * dt;
           else if (z.atkCd <= 0 && p.hurtCd <= 0) {
-            z.atkCd = 1.1; p.hurtCd = 0.8; S.health -= 9;
+            z.atkCd = 1.1; z.atkAnim = 0.5; p.hurtCd = 0.8; p.hurtAnim = 0.6; hurtFlash = 1; shake = Math.max(shake, 2.6); S.health -= 9;
+            fx.burst(p.x - scene.camX, p.y - 30, 'blood', 14, quality);
+            fx.pop(p.x - scene.camX, p.y - 64, '¡AY!', '#c22e3a');
             toast('🧟 ¡Te muerde! Salud ' + Math.max(0, S.health) + '. Empuja (F) y corre.');
             if (S.health <= 0) return gameOver();
             updateHud();
@@ -308,119 +329,115 @@
     $('again').onclick = () => { hidePanel(); localStorage.removeItem(SAVE_KEY); newGame(); };
   }
 
-  // ---------- Dibujo ----------
+  // ---------- Dibujo (arte cómic en js/art.js) ----------
   const DISTRICT_COLORS = { bosque:'#3f7d3a', costa:'#e8d28a', puerto:'#5b7d99', estacion:'#8a7d6b',
     industrial:'#9a7b5f', sanitario:'#bfe3dd', centro:'#c9a0b8', 'residencial-norte':'#a8c686', 'residencial-sur':'#d9b380' };
-  function skyColors() {
-    const h = S.minutes / 60;
-    if (h < 6 || h >= 21) return ['#141b3d', '#2a2a55'];
-    if (h < 8 || h >= 19) return ['#ff9d5c', '#ffd9a0'];
-    return ['#7ec8e3', '#dff4ff'];
-  }
-  function drawExplore() {
+  function drawExplore(now) {
     const { ox, oy } = exploreOrigin();
-    ctx.fillStyle = isNight() ? '#10142e' : '#274b63'; ctx.fillRect(0, 0, VW, VH);
+    const L2 = A.lightAt(S.minutes);
+    // Papel de cómic con halftone
+    ctx.fillStyle = L2.night ? '#1b2145' : '#f2e3c2'; ctx.fillRect(0, 0, VW, VH);
+    ctx.fillStyle = L2.night ? 'rgba(255,255,255,.07)' : 'rgba(160,110,50,.14)';
+    for (let x = 6; x < VW; x += 13) for (let y = 6; y < VH; y += 13) {
+      ctx.beginPath(); ctx.arc(x, y, 1.5, 0, 7); ctx.fill();
+    }
     for (const t of S.map.tiles) {
       const x = ox + t.x * CELL, y = oy + t.y * CELL;
       if (x < -CELL || y < -CELL || x > VW || y > VH) continue;
       const seen = S.visited[L.key(t.x, t.y)] || Math.abs(t.x - S.px) + Math.abs(t.y - S.py) <= 3 || t.landmark;
+      ctx.globalAlpha = seen ? 1 : 0.42;
       ctx.fillStyle = t.type === 'mar' ? '#2e7fb8' : t.type === 'rio' ? '#4aa3d8' :
         t.type === 'puente' ? '#b08968' : DISTRICT_COLORS[t.district];
-      ctx.globalAlpha = seen ? 1 : 0.45;
-      ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
+      A.rr(ctx, x + 1.5, y + 1.5, CELL - 3, CELL - 3, 4); ctx.fill();
+      ctx.strokeStyle = 'rgba(25,20,35,.75)'; ctx.lineWidth = 1.4;
+      A.rr(ctx, x + 1.5, y + 1.5, CELL - 3, CELL - 3, 4); ctx.stroke();
+      // textura por distrito: arbolitos, olas, tejados
+      ctx.globalAlpha = seen ? .5 : .2;
+      if (t.district === 'bosque' || t.type === 'parque') {
+        ctx.fillStyle = '#1f5c33';
+        ctx.beginPath(); ctx.moveTo(x + 8, y + 19); ctx.lineTo(x + 13, y + 7); ctx.lineTo(x + 18, y + 19); ctx.fill();
+      } else if (t.type === 'rio' || t.type === 'mar') {
+        ctx.strokeStyle = '#dff4ff'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(x + 9, y + 15, 5, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x + 18, y + 19, 5, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+      } else if (seen) {
+        ctx.fillStyle = 'rgba(90,50,30,.55)';
+        ctx.beginPath(); ctx.moveTo(x + 6, y + 13); ctx.lineTo(x + 13, y + 6); ctx.lineTo(x + 20, y + 13); ctx.fill();
+      }
       ctx.globalAlpha = 1;
       if (seen && (t.landmark || t.type === 'puente')) {
-        ctx.font = '13px serif'; ctx.textAlign = 'center';
-        ctx.fillText(L.TILE_INFO[t.type].icon, x + CELL / 2, y + CELL / 2 + 5);
+        // chincheta cómic con icono del lugar importante
+        ctx.fillStyle = '#fff8e6'; ctx.strokeStyle = '#191423'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(x + CELL / 2, y + CELL / 2 - 1, 9.5, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.font = '11px serif'; ctx.textAlign = 'center';
+        ctx.fillText(L.TILE_INFO[t.type].icon, x + CELL / 2, y + CELL / 2 + 3);
       }
       if (Math.abs(t.x - S.px) + Math.abs(t.y - S.py) === 1 && !L.TILE_INFO[t.type].blocked) {
-        ctx.strokeStyle = 'rgba(255,210,63,.9)'; ctx.lineWidth = 2;
-        ctx.strokeRect(x + 2, y + 2, CELL - 4, CELL - 4);
+        ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2.6;
+        ctx.setLineDash([5, 4]); ctx.lineDashOffset = -now / 60;
+        A.rr(ctx, x + 2.5, y + 2.5, CELL - 5, CELL - 5, 5); ctx.stroke();
+        ctx.setLineDash([]);
       }
     }
-    // Jugador
+    // Jugador: estrella cómic pulsante
     const px = ox + (S.px + .5) * CELL, py = oy + (S.py + .5) * CELL;
+    const pulse = 1 + Math.sin(now / 240) * .12;
+    ctx.save(); ctx.translate(px, py); ctx.scale(pulse, pulse);
     ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#191423'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(px, py, 8, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.font = '11px serif'; ctx.textAlign = 'center'; ctx.fillText('🧍', px, py + 4);
-    const t = curTile();
-    banner('🗺️ ' + (t.landmark || L.TILE_INFO[t.type].name) + ' · ' + t.district + ' — toca una loseta amarilla o entra con E');
-  }
-  function banner(text) {
-    ctx.fillStyle = 'rgba(20,14,34,.82)'; ctx.fillRect(0, VH - 24, VW, 24);
-    ctx.fillStyle = '#f4ead5'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText(text, VW / 2, VH - 8);
-  }
-  function drawFigure(x, y, dir, walk, colors, scale, down) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(dir * (scale || 1), scale || 1);
-    if (down) ctx.rotate(-1.35);
-    const leg = Math.sin(walk) * 5;
-    ctx.fillStyle = colors.legs; ctx.fillRect(-5 + leg * .4, -14, 4, 14); ctx.fillRect(1 - leg * .4, -14, 4, 14);
-    ctx.fillStyle = colors.body; ctx.fillRect(-6, -30, 12, 17);
-    ctx.fillStyle = colors.skin; ctx.beginPath(); ctx.arc(1, -36, 6, 0, 7); ctx.fill();
-    ctx.fillStyle = colors.body; ctx.fillRect(4, -28, 11, 4); // brazo hacia delante
+    ctx.beginPath();
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2, r = i % 2 ? 9 : 13.5;
+      i ? ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r) : ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.font = '11px serif'; ctx.textAlign = 'center'; ctx.fillText('🧍', 0, 4);
     ctx.restore();
+    const t = curTile();
+    A.cartela(ctx, VW, VH, '🗺️ ' + (t.landmark || L.TILE_INFO[t.type].name) + ' · ' + t.district + ' — toca una loseta o entra con E');
+    A.drawLighting(ctx, { W: VW, H: VH, light: L2, lights: [], indoor: false, quality: 2, time: now / 1000, hurtFlash: 0, speedLines: 0, speedDir: 1 });
   }
-  function drawAction() {
-    const [top, bot] = skyColors();
-    const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, top); g.addColorStop(1, bot);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
-    const cam = scene.camX, t = scene.tile;
-    // Fondo lejano: siluetas de la ciudad (parallax) — diorama 2.5D
-    ctx.fillStyle = isNight() ? 'rgba(30,30,70,.8)' : 'rgba(90,110,150,.45)';
-    for (let i = 0; i < 14; i++) {
-      const bx = ((i * 137 - cam * 0.3) % (VW + 120) + VW + 120) % (VW + 120) - 60;
-      const bh = 60 + (i * 53) % 90;
-      ctx.fillRect(bx, 238 - bh, 52, bh);
-    }
-    ctx.fillStyle = isNight() ? '#f4ead5' : '#ffd23f';
-    ctx.beginPath(); ctx.arc(430, 38, 15, 0, 7); ctx.fill();
+  function drawAction(now) {
+    const time = now / 1000, cam = scene.camX, t = scene.tile, p = scene.player;
+    const L2 = A.lightAt(S.minutes);
     const indoor = BUILDING.includes(t.type);
-    // Suelo / plantas
-    for (let f = 0; f < scene.floors; f++) {
-      const y = scene.floorY(f);
-      ctx.fillStyle = indoor ? (f === 0 ? '#8a6a4a' : '#a07a52') : '#5da653';
-      ctx.fillRect(0, y, VW, f === 0 ? VH - y : 8);
-      if (indoor && f > 0) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, y + 8, VW, 4); }
-    }
-    if (indoor) { // pared trasera con ventanas
-      ctx.fillStyle = isNight() ? 'rgba(60,45,80,.55)' : 'rgba(240,220,190,.5)';
-      ctx.fillRect(0, scene.floorY(scene.floors - 1) - 58, VW, scene.floors * 62);
-      ctx.fillStyle = isNight() ? '#ffd98a' : '#bfe8ff';
-      for (let i = 0; i < 8; i++) {
-        const wx = ((i * 173 - cam * 0.85) % (VW + 80) + VW + 80) % (VW + 80) - 40;
-        ctx.fillRect(wx, scene.floorY(scene.floors - 1) - 44, 26, 34);
+    const lights = A.drawBackground(ctx, { W: VW, H: VH, cam, type: t.type, floors: scene.floors,
+      floorY: scene.floorY, light: L2, seed: t.seed, time, quality });
+    const sx = x => x - cam;
+    if (scene.floors > 1) for (const stx of scene.stairsX) A.drawStairs(ctx, sx(stx), scene.floorY, scene.floors);
+    for (const c of scene.containers) A.drawContainer(ctx, sx(c.x), scene.floorY(c.floor), c.kind, c.looted, time);
+    for (const f of scene.furniture) A.drawFurniture(ctx, sx(f.x), scene.floorY(f.floor), f.kind, f.broken);
+    // Zombis (los de plantas altas primero para solapar bien)
+    const zombies = scene.zombies.slice().sort((a, b) => b.floor - a.floor);
+    for (const z of zombies) {
+      A.drawZombie(ctx, sx(z.x), scene.floorY(z.floor), { dir: z.dir, state: z.state, hue: z.hue,
+        variant: z.variant || 0, down: z.down > 0 && z.hp > 0, dead: z.hp <= 0,
+        atk: z.atkAnim > 0 ? z.atkAnim / 0.5 : 0, time });
+      if (z.down > 0 && z.hp > 0) {
+        ctx.font = '900 10px "Comic Sans MS",system-ui'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#191423'; ctx.lineWidth = 3;
+        ctx.strokeText('¡remata!', sx(z.x), scene.floorY(z.floor) - 30);
+        ctx.fillText('¡remata!', sx(z.x), scene.floorY(z.floor) - 30);
       }
     }
-    const sx = x => x - cam;
-    // Escaleras
-    if (scene.floors > 1) for (const stx of scene.stairsX) {
-      ctx.fillStyle = '#6b4a2f';
-      for (let f = 0; f < scene.floors - 1; f++)
-        for (let s = 0; s < 6; s++) ctx.fillRect(sx(stx - 18 + s * 6), scene.floorY(f) - s * 10 - 4, 8, 4);
-      ctx.font = '12px serif'; ctx.textAlign = 'center';
-      ctx.fillText('🪜', sx(stx), scene.floorY(0) - 4);
+    A.drawPlayer(ctx, sx(p.x), p.y, { dir: p.dir, walk: p.walk, moving: p.moving, running: p.running,
+      crouch: p.crouch, vy: p.vy, weapon: !!S.weapon, groundY: scene.floorY(p.floor),
+      attack: p.atkAnim > 0 ? p.atkAnim / 0.38 : 0, push: p.pushAnim, loot: p.lootAnim,
+      hurt: p.hurtAnim, time });
+    fx.draw(ctx);
+    // Lluvia ocasional en exteriores (semilla + día)
+    const rainy = !indoor && ((t.seed + S.day * 31) % 4 === 0);
+    if (rainy && quality < 2) {
+      ctx.strokeStyle = 'rgba(190,225,255,.55)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+      for (let i = 0; i < (quality ? 36 : 70); i++) {
+        const x = ((i * 67 - time * 130) % (VW + 40) + VW + 40) % (VW + 40) - 20;
+        const y = ((i * 91 + time * 430) % (VH + 30) + VH + 30) % (VH + 30) - 15;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 3.4, y + 11); ctx.stroke();
+      }
     }
-    ctx.font = '20px serif'; ctx.textAlign = 'center';
-    for (const c of scene.containers) if (!c.looted)
-      ctx.fillText(c.kind, sx(c.x), scene.floorY(c.floor) - 2);
-    for (const f of scene.furniture)
-      ctx.globalAlpha = f.broken ? 0.35 : 1, ctx.fillText(f.broken ? '🪵' : f.kind, sx(f.x), scene.floorY(f.floor) - 2), ctx.globalAlpha = 1;
-    // Zombis
-    for (const z of scene.zombies) {
-      const y = scene.floorY(z.floor);
-      if (z.hp <= 0) { ctx.globalAlpha = .55; drawFigure(sx(z.x), y, z.dir, 0, { legs:'#4a5d3a', body:'#6b7d4f', skin:'#a8c686' }, 1, true); ctx.globalAlpha = 1; continue; }
-      drawFigure(sx(z.x), y, z.dir, performance.now() / 260 + z.x, { legs:'#4a5d3a', body:'hsl(' + z.hue + ',35%,42%)', skin:'#a8c686' }, 1, z.down > 0);
-      if (z.state === 'chase' && z.down <= 0) { ctx.font = 'bold 13px system-ui'; ctx.fillStyle = '#ff5d5d'; ctx.fillText('!', sx(z.x), y - 50); }
-      if (z.down > 0) { ctx.font = '11px system-ui'; ctx.fillStyle = '#ffd23f'; ctx.fillText('remata…', sx(z.x), y - 34); }
-    }
-    // Jugador
-    const p = scene.player;
-    drawFigure(sx(p.x), p.y, p.dir, p.walk, { legs:'#2b4a7d', body:'#e4572e', skin:'#f2c49b' }, 1, false);
-    if (S.weapon) { ctx.save(); ctx.translate(sx(p.x) + p.dir * 13, p.y - 27); ctx.rotate(p.dir * (p.atkCd > 0.25 ? -1.1 : 0.5));
-      ctx.fillStyle = '#8a5a2b'; ctx.fillRect(0, -2, 20, 4); ctx.restore(); }
-    if (isNight()) { ctx.fillStyle = 'rgba(10,10,40,.34)'; ctx.fillRect(0, 0, VW, VH); }
-    banner(L.TILE_INFO[t.type].icon + ' ' + (t.landmark || L.TILE_INFO[t.type].name) +
+    A.drawLighting(ctx, { W: VW, H: VH, light: L2, lights, indoor, quality, time,
+      hurtFlash, speedLines: p.running ? 1 : 0, speedDir: p.dir,
+      playerLight: L2.night ? { x: sx(p.x), y: p.y - 26 } : null });
+    A.cartela(ctx, VW, VH, L.TILE_INFO[t.type].icon + ' ' + (t.landmark || L.TILE_INFO[t.type].name) +
       ' · zombis vivos: ' + scene.zombies.filter(z => z.hp > 0).length + ' · sal por los bordes');
   }
 
@@ -473,12 +490,34 @@
   let last = performance.now(), hudAcc = 0;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (S.mode === 'action' && scene && $('panel').classList.contains('hidden')) updateAction(dt);
-    ctx.imageSmoothingEnabled = false;
-    if (S.mode === 'explore') drawExplore(); else drawAction();
+    if (dt > 0) fpsEma = fpsEma * 0.96 + (1 / dt) * 0.04;
+    quality = fpsEma < 34 ? 2 : fpsEma < 50 ? 1 : 0; // calidad adaptativa
+    if (S.mode === 'action' && scene && $('panel').classList.contains('hidden')) {
+      updateAction(dt);
+      // Ambiente: hojas fuera, motas de polvo dentro
+      ambientAcc += dt;
+      if (ambientAcc > 0.34 && quality < 2) {
+        ambientAcc = 0;
+        const indoor = BUILDING.includes(scene.tile.type);
+        if (indoor) fx.burst(Math.random() * VW, 40 + Math.random() * 150, 'mote', 2, quality);
+        else fx.burst(-8, 30 + Math.random() * 150, 'leaf', 1, quality);
+      }
+    }
+    fx.update(dt);
+    hurtFlash = Math.max(0, hurtFlash - dt * 2.2);
+    shake = Math.max(0, shake - dt * 14);
+    const shx = shake ? (Math.random() - .5) * shake : 0;
+    const shy = shake ? (Math.random() - .5) * shake : 0;
+    // Render a 2x sobre lienzo 960x540: detalle cómic dentro del pixelado
+    ctx.setTransform(2, 0, 0, 2, shx * 2, shy * 2);
+    ctx.imageSmoothingEnabled = true;
+    if (S.mode === 'explore') drawExplore(now); else drawAction(now);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     hudAcc += dt; if (hudAcc > 1) { hudAcc = 0; updateHud(); save(); }
     requestAnimationFrame(frame);
   }
+  const cover = $('cover');
+  if (cover) $('btn-play').onclick = () => cover.classList.add('hidden');
   if (!load()) newGame('ciudad-1');
   else enterTile(S.px, S.py, 'center');
   updateHud();

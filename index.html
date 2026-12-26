@@ -8,7 +8,7 @@
 </head>
 <body>
 <header id="hud">
-  <div id="title">🧟 ¡Que vienen!</div>
+  <div id="title">🧟 ¡QUE VIENEN!</div>
   <div id="stats"></div>
   <div id="hudbtns">
     <button id="btn-mode" title="Cambiar entre mapa y acción">🗺️ Mapa</button>
@@ -18,9 +18,18 @@
   </div>
 </header>
 <main id="stage">
-  <canvas id="game" width="480" height="270"></canvas>
+  <canvas id="game" width="960" height="540"></canvas>
   <div id="toast"></div>
   <div id="panel" class="hidden"></div>
+  <div id="cover">
+    <div class="cover-inner">
+      <div class="cover-kicker">Nº 1 · SUPERVIVENCIA POR LOSETAS</div>
+      <h1>¡QUE<br>VIENEN!</h1>
+      <p class="cover-sub">Despiertas en un piso abandonado.<br>Rompe un mueble, hazte un palo…<br><b>y a por la cabeza.</b></p>
+      <button id="btn-play">▶ ¡A JUGAR!</button>
+      <div class="cover-foot">Ciudad de 36×36 losetas · Solo la cabeza mata · Huir siempre es opción</div>
+    </div>
+  </div>
   <div id="touch" class="hidden">
     <div id="joy"><div id="joy-knob"></div></div>
     <div id="touchbtns">
@@ -33,6 +42,7 @@
 </main>
 <footer id="hint"></footer>
 <script src="js/logic.js"></script>
+<script src="js/art.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
