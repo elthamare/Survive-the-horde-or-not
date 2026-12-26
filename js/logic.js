@@ -173,16 +173,43 @@
     naturaleza: [['madera', '🪵 Palo largo'], ['comida', '🍎 Manzana'], ['bebida', '💧 Agua de manantial']],
     calle: [['comida', '🍫 Barrita'], ['metal', '🔩 Chatarra'], ['tela', '🧵 Trapo']]
   };
+  // Botín escaso: normalmente 1 objeto, a veces 2. Encontrar algo importa.
   function lootFor(rng, category) {
     const pool = LOOT[category] || LOOT.hogar;
-    const n = 1 + Math.floor(rng() * 2);
+    const n = rng() < 0.28 ? 2 : 1;
     const out = [];
     for (let i = 0; i < n; i++) out.push(pool[Math.floor(rng() * pool.length)]);
     return out;
   }
 
+  // --- Física por plataformas (pura, testeable) ---
+  // Coordenadas mundo, y hacia abajo (suelo planta 0 = 0, planta 1 = -92…).
+  // platforms: [{x1,x2,y,...}]  stairs: [{x1,y1,x2,y2,...}] (x1/y1 abajo, x2/y2 arriba)
+  // Devuelve la superficie alcanzable más alta en x que no esté más de
+  // maxStep por encima de los pies (y): {y, kind:'platform'|'stair', ref} o null.
+  // Así, bajo una plataforma alta no te pegas a ella, y por una escalera la
+  // superficie interpola la pendiente (subir y bajar caminando).
+  function groundSurface(platforms, stairs, x, y, maxStep) {
+    const limit = y - (maxStep || 0);
+    let best = null;
+    for (const p of platforms || []) {
+      if (x < Math.min(p.x1, p.x2) || x > Math.max(p.x1, p.x2)) continue;
+      if (p.y < limit) continue;
+      if (!best || p.y < best.y) best = { y: p.y, kind: 'platform', ref: p };
+    }
+    for (const s of stairs || []) {
+      const lo = Math.min(s.x1, s.x2), hi = Math.max(s.x1, s.x2);
+      if (x < lo || x > hi || hi === lo) continue;
+      const sy = s.y1 + (s.y2 - s.y1) * ((x - s.x1) / (s.x2 - s.x1));
+      if (sy < limit) continue;
+      if (!best || sy < best.y) best = { y: sy, kind: 'stair', ref: s };
+    }
+    return best;
+  }
+
   const api = { W, H, hashSeed, makeRng, clamp, key, riverX, BRIDGE_Y, districtAt,
-    TYPES_BY_DISTRICT, LANDMARKS, TILE_INFO, generateMap, headChance, resolveHit, LOOT, lootFor };
+    TYPES_BY_DISTRICT, LANDMARKS, TILE_INFO, generateMap, headChance, resolveHit, LOOT, lootFor,
+    groundSurface };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.QueVienenLogic = api;
 })(typeof window !== 'undefined' ? window : globalThis);
