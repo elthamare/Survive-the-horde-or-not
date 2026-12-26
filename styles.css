@@ -1,173 +1,32 @@
-/* «¡Que vienen!» — novela gráfica adulta: papel envejecido, tinta cálida,
-   serif editorial y paleta cinematográfica desaturada. */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-:root{
-  --ink:#2e2622; --ink-soft:#4a3f36; --paper:#e9dfc9; --paper-dim:#d8c9a8;
-  --rust:#8c4438; --ochre:#b08c4e; --teal:#4d6373; --sage:#5d7263;
-  --night:#22252e; --night-2:#2c2f38;
-  --serif:Georgia,"Iowan Old Style","Palatino Linotype","Times New Roman",serif;
-}
-html,body{margin:0;height:100%;overflow:hidden;color:var(--paper);
-  font-family:var(--serif);
-  background:
-    radial-gradient(120% 90% at 50% 0%, #3a3d47 0%, var(--night) 58%, #17191f 100%)}
-body::before{ /* grano de papel sobre todo el marco */
-  content:"";position:fixed;inset:0;pointer-events:none;z-index:30;opacity:.5;
-  background:
-    repeating-linear-gradient(0deg, rgba(233,223,201,.025) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(90deg, rgba(0,0,0,.05) 0 1px, transparent 1px 4px)}
-/* ---------- HUD: cabecera editorial ---------- */
-#hud{display:flex;align-items:center;gap:.7rem;padding:.5rem .85rem;flex-wrap:wrap;
-  position:relative;z-index:8;
-  background:linear-gradient(180deg,#33363f,#262932);
-  border-bottom:1px solid #121317;
-  box-shadow:0 1px 0 rgba(233,223,201,.14), 0 6px 14px rgba(0,0,0,.4)}
-#hud::after{content:"";position:absolute;left:0;right:0;bottom:3px;height:1px;
-  background:rgba(233,223,201,.22)}
-#title{font-weight:700;font-size:1.22rem;letter-spacing:.14em;text-transform:uppercase;
-  color:var(--paper);white-space:nowrap;
-  text-shadow:0 1px 0 rgba(0,0,0,.7)}
-#title::first-letter{color:var(--ochre)}
-#stats{flex:1;font-size:.92rem;display:flex;gap:.45rem;flex-wrap:wrap;align-items:center}
-#stats span{background:linear-gradient(180deg,#efe5cf,var(--paper-dim));
-  color:var(--ink);border:1px solid #8a7a5e;border-radius:2px;
-  padding:.16rem .6rem;white-space:nowrap;font-style:italic;
-  box-shadow:0 1px 2px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,252,240,.5)}
-#stats b{color:var(--rust);font-style:normal}
-#hudbtns{display:flex;gap:.45rem}
-button{font-family:var(--serif);font-weight:700;letter-spacing:.06em;
-  background:linear-gradient(180deg,#efe5cf,var(--paper-dim));color:var(--ink);
-  border:1px solid #6e5f49;border-radius:2px;padding:.44rem .78rem;cursor:pointer;
-  box-shadow:0 2px 0 #17130f, 0 3px 6px rgba(0,0,0,.4);
-  transition:transform .07s, box-shadow .07s, background .15s}
-button:hover{background:linear-gradient(180deg,#f6edd8,#e2d3ae);
-  transform:translateY(-1px);box-shadow:0 3px 0 #17130f, 0 5px 9px rgba(0,0,0,.42)}
-button:active{transform:translateY(1px);box-shadow:0 1px 0 #17130f}
-button:focus-visible{outline:2px solid var(--ochre);outline-offset:2px}
-#btn-mode{border-bottom:3px solid var(--teal)}
-#btn-inv{border-bottom:3px solid var(--sage)}
-#btn-new{border-bottom:3px solid var(--rust)}
-#btn-help{border-radius:50%;width:38px;padding:.44rem 0;border-bottom:3px solid var(--ochre)}
-/* ---------- Escenario / viñeta ---------- */
-#stage{position:relative;height:calc(100% - 104px);padding:10px}
-#game{width:100%;height:100%;display:block;background:#6f9fb8;touch-action:none;
-  border:1px solid #121317;outline:1px solid rgba(233,223,201,.35);outline-offset:-5px;
-  box-shadow:0 14px 34px rgba(0,0,0,.55), 0 3px 0 rgba(0,0,0,.5)}
-/* ---------- Cartela de narración (toast) ---------- */
-#toast{position:absolute;left:50%;top:22px;z-index:9;pointer-events:none;
-  transform:translateX(-50%) rotate(-.4deg) translateY(-6px);
-  max-width:min(92%,640px);text-align:center;
-  background:linear-gradient(180deg,#f0e6cf,var(--paper) 70%,#ddd0ae);
-  color:var(--ink);border:1px solid #8a7a5e;border-left:4px solid var(--rust);
-  padding:.6rem 1.1rem;font-style:italic;font-size:1rem;line-height:1.35;
-  opacity:0;transition:opacity .25s,transform .25s;
-  box-shadow:0 8px 20px rgba(10,8,6,.5)}
-#toast.show{opacity:1;transform:translateX(-50%) rotate(-.4deg) translateY(0)}
-/* ---------- Paneles: página de papel ---------- */
-#panel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  background:rgba(16,15,18,.62);backdrop-filter:blur(2px);z-index:10;padding:1rem}
-#panel.hidden,#touch.hidden{display:none}
-.card{position:relative;color:var(--ink);
-  background:
-    radial-gradient(90% 70% at 20% 0%, rgba(255,252,240,.65), transparent 60%),
-    repeating-linear-gradient(0deg, rgba(120,96,64,.05) 0 1px, transparent 1px 4px),
-    linear-gradient(180deg,#efe5cf,var(--paper) 55%,#e0d1ac);
-  border:1px solid #8a7a5e;outline:1px solid rgba(70,56,44,.55);outline-offset:-6px;
-  padding:1.25rem 1.5rem;max-width:580px;width:100%;max-height:92%;overflow:auto;
-  box-shadow:0 22px 48px rgba(0,0,0,.6);line-height:1.5}
-.card h2{margin:.15rem 0 .7rem;font-size:1.5rem;letter-spacing:.04em;color:var(--ink);
-  border-bottom:2px solid var(--ink);padding-bottom:.45rem;position:relative}
-.card h2::after{content:"";position:absolute;left:0;bottom:-5px;width:64px;height:2px;
-  background:var(--rust)}
-.card .row{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1rem}
-.card .row button{flex:1;padding:.8rem;font-size:1rem}
-.card input{font-family:var(--serif);font-style:italic;background:#f6efdb;
-  border:1px solid #8a7a5e;color:var(--ink);padding:.45rem .6rem}
-.card b{color:var(--rust)}
-/* ---------- Portada de novela gráfica ---------- */
-#cover{position:absolute;inset:10px;z-index:11;display:flex;align-items:center;
-  justify-content:center;overflow:hidden;border:1px solid #121317;
-  outline:1px solid rgba(233,223,201,.4);outline-offset:-7px;
-  box-shadow:0 14px 34px rgba(0,0,0,.55);
-  background:
-    radial-gradient(circle at 79% 17%, rgba(236,217,160,.95) 0 34px,
-      rgba(236,217,160,.32) 35px 74px, transparent 75px),
-    radial-gradient(110% 80% at 50% 108%, rgba(140,68,56,.5), transparent 62%),
-    linear-gradient(180deg,#2c3348 0%,#4c4258 34%,#8c5a52 58%,#b06a52 74%,#3a3230 100%)}
-#cover::before{ /* skyline en silueta con ventanas encendidas */
-  content:"";position:absolute;inset:auto 0 0 0;height:42%;
-  background:
-    radial-gradient(circle at 12% 62%, rgba(232,192,122,.95) 0 2.4px, transparent 3px),
-    radial-gradient(circle at 27% 48%, rgba(232,192,122,.9) 0 2.2px, transparent 3px),
-    radial-gradient(circle at 44% 70%, rgba(232,192,122,.85) 0 2.4px, transparent 3px),
-    radial-gradient(circle at 63% 44%, rgba(232,192,122,.95) 0 2.2px, transparent 3px),
-    radial-gradient(circle at 82% 66%, rgba(232,192,122,.9) 0 2.4px, transparent 3px),
-    radial-gradient(circle at 93% 52%, rgba(232,192,122,.8) 0 2px, transparent 3px),
-    linear-gradient(180deg,transparent,#1c1a20 86%),
-    repeating-linear-gradient(90deg,#2a2830 0 58px,#232128 58px 116px);
-  clip-path:polygon(0 46%,6% 46%,6% 24%,13% 24%,13% 52%,21% 52%,21% 12%,29% 12%,29% 44%,
-    38% 44%,38% 28%,47% 28%,47% 56%,56% 56%,56% 18%,64% 18%,64% 48%,73% 48%,73% 32%,
-    82% 32%,82% 54%,90% 54%,90% 22%,100% 22%,100% 100%,0 100%)}
-#cover::after{ /* niebla baja y grano */
-  content:"";position:absolute;inset:0;pointer-events:none;
-  background:
-    linear-gradient(180deg,transparent 52%,rgba(216,222,220,.16) 72%,transparent 88%),
-    repeating-linear-gradient(0deg, rgba(0,0,0,.06) 0 1px, transparent 1px 3px)}
-#cover.hidden{display:none}
-.cover-inner{position:relative;z-index:2;text-align:center;padding:1.2rem;
-  max-width:680px}
-.cover-kicker{display:inline-block;color:var(--paper);letter-spacing:.34em;
-  font-size:.78rem;text-transform:uppercase;padding:.3rem .2rem .3rem .55rem;
-  border-top:1px solid rgba(233,223,201,.75);border-bottom:1px solid rgba(233,223,201,.75);
-  text-shadow:0 1px 3px rgba(0,0,0,.8)}
-.cover-inner h1{margin:.5rem 0 .55rem;line-height:.94;font-weight:700;
-  font-size:clamp(3.2rem,12.5vw,6.2rem);letter-spacing:.015em;color:#f0e6cf;
-  text-shadow:0 2px 0 rgba(46,38,34,.9), 4px 5px 0 rgba(140,68,56,.75),
-    0 14px 34px rgba(0,0,0,.65)}
-.cover-sub{font-size:clamp(1.02rem,3.4vw,1.32rem);font-style:italic;line-height:1.5;
-  color:#f0e6cf;text-shadow:0 1px 4px rgba(0,0,0,.85);margin:.5rem 0 1.25rem}
-.cover-sub b{color:#ecd9a0;font-style:normal;letter-spacing:.03em}
-#btn-play{font-size:clamp(1.15rem,4.4vw,1.55rem);letter-spacing:.18em;
-  text-transform:uppercase;padding:.85rem 2.6rem;color:#f6efdb;
-  background:linear-gradient(180deg,#9c5040,var(--rust) 60%,#74362c);
-  border:1px solid #4e2a22;outline:1px solid rgba(246,239,219,.55);outline-offset:-5px;
-  box-shadow:0 4px 0 #2c1a14, 0 12px 26px rgba(0,0,0,.55)}
-#btn-play:hover{background:linear-gradient(180deg,#a85947,#96483a 60%,#7d3c30);
-  transform:translateY(-1px)}
-.cover-foot{margin-top:1.15rem;font-style:italic;color:rgba(240,230,207,.92);
-  text-shadow:0 1px 4px rgba(0,0,0,.9);font-size:.95rem}
-/* ---------- Pie / controles táctiles ---------- */
-#hint{padding:.5rem .9rem;font-size:.9rem;font-style:italic;color:var(--ink);
-  background:linear-gradient(180deg,#efe5cf,var(--paper-dim));
-  border-top:1px solid #8a7a5e;min-height:37px;
-  box-shadow:0 -4px 12px rgba(0,0,0,.35)}
-#touch{position:absolute;inset:auto 0 0 0;display:flex;justify-content:space-between;
-  align-items:flex-end;padding:20px;pointer-events:none;z-index:7}
-#joy{width:118px;height:118px;border-radius:50%;position:relative;pointer-events:auto;
-  touch-action:none;background:radial-gradient(circle at 38% 34%,
-    rgba(246,239,219,.34), rgba(46,38,34,.30) 72%);
-  border:1.5px solid rgba(233,223,201,.75);
-  box-shadow:0 8px 20px rgba(0,0,0,.45), inset 0 0 0 6px rgba(46,38,34,.14)}
-#joy-knob{width:52px;height:52px;border-radius:50%;position:absolute;left:33px;top:33px;
-  background:radial-gradient(circle at 36% 30%,#f6efdb,var(--paper-dim) 68%,#b8a67e);
-  border:1.5px solid var(--ink-soft);box-shadow:0 4px 10px rgba(0,0,0,.5)}
-#touchbtns{display:grid;grid-template-columns:1fr 1fr;gap:11px;pointer-events:auto}
-#touchbtns button{width:79px;height:79px;border-radius:50%;font-size:1.32rem;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
-  color:var(--ink);background:radial-gradient(circle at 36% 30%,
-    rgba(246,239,219,.96),rgba(216,201,168,.94) 72%);
-  border:1.5px solid var(--ink-soft);
-  box-shadow:0 5px 0 rgba(23,19,15,.85), 0 10px 20px rgba(0,0,0,.45)}
-#touchbtns button:nth-child(1){border-bottom:4px solid var(--rust)}
-#touchbtns button:nth-child(2){border-bottom:4px solid var(--sage)}
-#touchbtns button:nth-child(3){border-bottom:4px solid var(--teal)}
-#touchbtns button:nth-child(4){border-bottom:4px solid var(--ochre)}
-#touchbtns span{font-size:.64rem;letter-spacing:.1em;text-transform:uppercase;font-style:normal}
-@media (max-width:700px){
-  #title{font-size:1rem;letter-spacing:.1em}
-  #stats{font-size:.78rem;gap:.34rem}
-  #stats span{padding:.1rem .45rem}
-  #stage{height:calc(100% - 122px);padding:6px}
-  #cover{inset:6px}
-  #toast{top:14px;font-size:.92rem}
-}
+:root{--ink:#2e2622;--paper:#e9dfc9;--accent:#b3402e;--teal:#2e5f5d}
+html,body{margin:0;height:100%;background:#171310;color:var(--ink);font-family:Georgia,'Times New Roman',serif;overflow:hidden}
+#hud{display:flex;align-items:center;gap:10px;padding:7px 12px;background:linear-gradient(#efe4cb,#ddcda9);border-bottom:3px solid var(--ink);min-height:48px}
+#title{font-weight:900;font-style:italic;font-size:24px;transform:rotate(-2deg);text-shadow:2px 2px 0 #c9a86a;white-space:nowrap}
+#stats{flex:1;display:flex;gap:6px;flex-wrap:wrap;font-size:13px}
+#stats span{background:#fff8e7;border:2px solid var(--ink);border-radius:4px;padding:2px 7px;box-shadow:2px 2px 0 rgba(0,0,0,.35)}
+#hudbtns{display:flex;gap:6px}button{font:inherit;font-weight:700;background:#fff8e7;border:2px solid var(--ink);border-radius:5px;padding:6px 10px;box-shadow:2px 2px 0 rgba(0,0,0,.4);cursor:pointer}
+button:active{transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(0,0,0,.4)}
+#stage{position:relative;height:calc(100% - 48px - 30px);background:#222}
+#game{width:100%;height:100%;display:block;touch-action:none}
+#hint{height:30px;padding:5px 12px;background:#efe4cb;border-top:3px solid var(--ink);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toast{position:absolute;left:50%;top:18px;transform:translateX(-50%) rotate(-1deg);background:#fff8e7;border:3px solid var(--ink);border-radius:10px;padding:9px 16px;font-weight:700;box-shadow:4px 4px 0 rgba(0,0,0,.45);opacity:0;transition:opacity .25s;pointer-events:none;max-width:92%;text-align:center;z-index:5}
+#toast.show{opacity:1}
+#panel{position:absolute;inset:4% 6%;background:rgba(233,223,201,.97);border:4px solid var(--ink);border-radius:8px;box-shadow:8px 8px 0 rgba(0,0,0,.5);padding:18px;overflow:auto;z-index:6}
+#panel h2{margin:0 0 10px;font-style:italic}#panel .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+#panel .item{background:#fff8e7;border:2px solid var(--ink);border-radius:6px;padding:8px 10px}
+.hidden{display:none!important}
+#cover{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 70% 20%,#e8a56b 0,#b85c48 28%,#4a3a4a 62%,#1d1a24 100%)}
+.cover-inner{text-align:center;color:#f4ead5;padding:24px;max-width:680px}
+.cover-kicker{letter-spacing:.18em;text-transform:uppercase;font-size:13px}
+.cover-inner h1{font-size:clamp(64px,14vw,138px);line-height:.88;margin:14px 0;font-style:italic;text-shadow:6px 6px 0 #7c2d20,12px 12px 0 rgba(0,0,0,.35)}
+.cover-sub{font-size:clamp(17px,3vw,24px);line-height:1.45}
+#btn-play{font-size:24px;padding:14px 30px;background:#f2c14e;margin:16px 0}
+.cover-foot{opacity:.9;font-size:14px}
+#touch{position:absolute;inset:auto 0 0 0;display:flex;justify-content:space-between;align-items:flex-end;padding:14px;pointer-events:none;z-index:4}
+#joy{width:132px;height:132px;border:3px solid rgba(255,248,231,.8);border-radius:50%;background:rgba(0,0,0,.22);position:relative;pointer-events:auto;touch-action:none}
+#joy-knob{width:54px;height:54px;border-radius:50%;background:rgba(255,248,231,.9);border:3px solid var(--ink);position:absolute;left:36px;top:36px}
+#touchbtns{display:grid;grid-template-columns:repeat(2,76px);gap:9px;pointer-events:auto}
+#touchbtns button{height:66px;border-radius:50%;font-size:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(255,248,231,.92)}
+#touchbtns span{font-size:11px}
+@media(max-width:700px){#title{font-size:18px}#stats{font-size:11px}#hudbtns button{padding:5px 6px;font-size:12px}#hint{font-size:11px}}

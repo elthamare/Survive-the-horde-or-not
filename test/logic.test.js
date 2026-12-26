@@ -1,105 +1,73 @@
-// Tests de lógica: node test/logic.test.js
+// Tests de lógica 2.0: node test/logic.test.js
 const assert = require('assert');
 const L = require('../js/logic.js');
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 
-for (const seed of ['ciudad-1', 'otra', 'xyz-42', 7]) {
-  const map = L.generateMap(seed);
-  ok(map.tiles.length === 36 * 36, '36x36 losetas');
-  // Río con puentes, costa/mar al sur, bosque al norte
-  const bridges = map.tiles.filter(t => t.type === 'puente');
-  ok(bridges.length === 3, 'tres puentes: ' + bridges.length);
-  ok(bridges.every(t => t.x === L.riverX(t.y)), 'puentes sobre el río');
-  ok(map.tiles.filter(t => t.y >= 34).every(t => t.type === 'mar'), 'mar al sur');
-  ok(map.tiles.filter(t => t.y === 0 && t.type !== 'rio').every(t => t.district === 'bosque'), 'bosque al norte');
-  // Lugares importantes en su distrito y visibles
-  for (const lm of L.LANDMARKS) {
-    const found = map.tiles.filter(t => t.type === lm.type && t.landmark === lm.name && t.district === lm.district);
-    ok(found.length >= 1, 'existe ' + lm.name + ' en ' + lm.district);
+for (const seed of ['ciudad-1', 'otra', 'xyz-42', 'que-vienen']) {
+  const w = L.generateWorld(seed);
+  ok(w.buildings.length > 60, seed + ': edificios ' + w.buildings.length);
+  ok(w.loot.length > 60 && w.loot.length < 320, seed + ': loot escaso ' + w.loot.length);
+  ok(w.trees.length > 250, seed + ': árboles');
+  ok(w.cars.length > 50, seed + ': coches atrezzo');
+  ok(w.bikes.length >= 8, seed + ': bicis/patines');
+  ok(w.hordes.length >= 7, seed + ': hordas');
+  ok(w.escapes.length === 4, seed + ': 4 escapes');
+  const hosp = w.buildings.find(b => b.type === 'hospital');
+  ok(hosp && hosp.district === 'sanitario', seed + ': hospital en sanitario');
+  ok(w.buildings.some(b => b.type === 'armeria') && w.buildings.some(b => b.type === 'farmacia'), seed + ': lugares importantes');
+  ok(w.buildings.some(b => b.type === 'cabana') && w.buildings.some(b => b.type === 'cueva'), seed + ': cabañas/cuevas');
+  ok(w.refuges.length >= 1, seed + ': refugios');
+  const w2 = L.generateWorld(seed);
+  ok(JSON.stringify(w.buildings.map(b => [b.type, Math.round(b.x), Math.round(b.y)])) === JSON.stringify(w2.buildings.map(b => [b.type, Math.round(b.x), Math.round(b.y)])), seed + ': semilla determinista');
+  // Sin edificios solapados
+  let overlap = false;
+  for (let i = 0; i < w.buildings.length; i++) for (let j = i + 1; j < w.buildings.length; j++) {
+    const a = w.buildings[i], b = w.buildings[j];
+    if (a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y) overlap = true;
   }
-  ok(map.tiles.some(t => t.type === 'hospital'), 'hospital');
-  ok(map.tiles.filter(t => t.type === 'farmacia').length >= 3, 'farmacias');
-  ok(map.tiles.some(t => t.type === 'armeria'), 'armería');
-  // Coherencia: nada construido en agua; inicio válido en residencial
-  ok(map.tiles.every(t => !(L.TILE_INFO[t.type].blocked && t.landmark && t.type !== 'mar')), 'sin edificios en agua');
-  const start = map.at(map.start.x, map.start.y);
-  ok(start.type === 'inicio' && start.district === 'residencial-norte', 'inicio en piso abandonado');
-  // Misma semilla = misma ciudad
-  const again = L.generateMap(seed);
-  ok(again.tiles.every((t, i) => t.type === map.tiles[i].type), 'semilla determinista');
-  // Distritos presentes
-  for (const d of ['centro','sanitario','industrial','puerto','estacion','bosque','costa'])
-    ok(map.tiles.some(t => t.district === d), 'distrito ' + d);
+  ok(!overlap, seed + ': edificios sin solapar');
 }
-
-// Combate: regla de la cabeza (diseño §6.1)
-ok(Math.abs(L.headChance({ fuerza: 3 }) - 0.37) < 1e-9, 'cuerpo a cuerpo 25+4*3');
-ok(L.headChance({ fuerza: 10 }) === 0.60, 'tope 60%');
-ok(L.headChance({ down: true }) === 0.85, 'remate 85%');
-ok(Math.abs(L.headChance({ ranged: true, punteria: 3 }) - 0.50) < 1e-9, 'disparo 35+5*3');
-ok(L.headChance({ ranged: true, pointBlank: true }) === 0.70, 'bocajarro 70%');
-ok(L.headChance({ stealth: true }) === 1, 'sigilo ejecuta');
-ok(L.headChance({ fuerza: 3, helmet: true }) < L.headChance({ fuerza: 3 }), 'casco protege');
-// Distribución empírica del remate
-const rng = L.makeRng('combate');
-let heads = 0; const N = 20000;
-for (let i = 0; i < N; i++) if (L.resolveHit(rng, { down: true }).head) heads++;
-ok(Math.abs(heads / N - 0.85) < 0.02, 'remate ~85% empírico: ' + heads / N);
-// Botín temático
-ok(L.lootFor(L.makeRng('x'), 'medicina').every(([id]) => ['venda','antibiotico','comida'].includes(id)), 'botín farmacia');
-
-// Botín escaso: 1 objeto normalmente, 2 a veces, nunca más
+// Movimiento pesado: tarda en acelerar, frena largo, gira amplio
 {
-  const r = L.makeRng('loot-escaso'); let ones = 0, twos = 0;
-  for (let i = 0; i < 4000; i++) { const l = L.lootFor(r, 'hogar'); if (l.length === 1) ones++; else if (l.length === 2) twos++; }
-  ok(ones + twos === 4000 && ones > twos * 1.8, 'loot 1 normalmente, 2 a veces: ' + ones + '/' + twos);
+  const b = { x: 0, y: 0, vx: 0, vy: 0, angle: 0, speed: 0 };
+  for (let i = 0; i < 30; i++) L.stepBody(b, { x: 1, y: 0 }, 1 / 60, { maxSpeed: 138, accel: 135, brake: 230, turnRate: 2.05, drag: .55 });
+  ok(b.speed > 25 && b.speed < 95, 'acelera pesado, no instantáneo: ' + b.speed.toFixed(0));
+  for (let i = 0; i < 240; i++) L.stepBody(b, { x: 1, y: 0 }, 1 / 60, { maxSpeed: 138, accel: 135, brake: 230, turnRate: 2.05, drag: .55 });
+  ok(b.speed > 105, 'alcanza velocidad de andar: ' + b.speed.toFixed(0));
+  const x0 = b.x;
+  for (let i = 0; i < 60; i++) L.stepBody(b, null, 1 / 60, { maxSpeed: 138, accel: 135, brake: 230, turnRate: 2.05, drag: .55 });
+  ok(b.x - x0 > 18, 'frenada larga con inercia: ' + (b.x - x0).toFixed(0));
+  const c = { x: 0, y: 0, vx: 220, vy: 0, angle: 0, speed: 220 };
+  for (let i = 0; i < 30; i++) L.stepBody(c, { x: -1, y: 0 }, 1 / 60, { maxSpeed: 235, accel: 175, brake: 230, turnRate: 2.05, drag: .55 });
+  ok(Math.abs(L.angDiff(c.angle, Math.PI)) > 1.2, 'a velocidad cuesta girar en seco');
+  const bike = { x: 0, y: 0, vx: 300, vy: 0, angle: 0, speed: 300 };
+  const foot = { x: 0, y: 0, vx: 130, vy: 0, angle: 0, speed: 130 };
+  for (let i = 0; i < 30; i++) { L.stepBody(bike, { x: 0, y: 1 }, 1 / 60, { maxSpeed: 330, accel: 95, brake: 120, turnRate: 1.15, drag: .22 }); L.stepBody(foot, { x: 0, y: 1 }, 1 / 60, { maxSpeed: 138, accel: 135, brake: 230, turnRate: 2.05, drag: .55 }); }
+  ok(Math.abs(bike.angle) < Math.abs(foot.angle), 'la bici gira más amplio que a pie');
 }
-
-// groundSurface: física por plataformas y escaleras (y hacia abajo, planta = 92)
+// Visión mala, oído fino
 {
-  const ground = { x1: 0, x2: 1000, y: 0, kind: 'floor', level: 0 };
-  const upper = { x1: 218, x2: 1000, y: -92, kind: 'floor', level: 1 }; // hueco de escalera 100..218
-  const stair = { x1: 100, y1: 0, x2: 218, y2: -92 }; // sube hacia la derecha
-  const plats = [ground, upper], stairs = [stair];
-  const gs = (x, y, step) => L.groundSurface(plats, stairs, x, y, step == null ? 16 : step);
-
-  // Subir: la superficie interpola la pendiente de la escalera
-  ok(gs(100, 0).y === 0, 'pie de escalera a ras de suelo');
-  ok(Math.abs(gs(159, -40).y - -46) < 1e-9, 'mitad de escalera interpola -46');
-  ok(gs(218, -92).y === -92, 'arriba enlaza con la planta 1');
-  let prev = 0, mono = true;
-  for (let x = 60; x <= 300; x += 4) { // caminando: sube sin saltos bruscos
-    const s = gs(x, prev);
-    if (!s || s.y > prev + 0.001 || prev - s.y > 8) mono = false;
-    prev = s ? s.y : prev;
-  }
-  ok(mono && prev === -92, 'subir caminando es continuo hasta planta 1');
-  // Bajar: el mismo camino al revés desciende por la escalera, no cae
-  prev = -92; mono = true;
-  for (let x = 300; x >= 60; x -= 4) {
-    const s = gs(x, prev);
-    if (!s || s.y < prev - 0.001 || s.y - prev > 8) mono = false;
-    prev = s ? s.y : prev;
-  }
-  ok(mono && prev === 0, 'bajar caminando es continuo hasta planta 0');
-  // Bajo una plataforma alta no te pegas a ella
-  ok(gs(600, 0).y === 0, 'bajo planta 1 sigues en planta 0');
-  ok(gs(600, -92).y === -92, 'sobre planta 1 no caes a planta 0');
-  // Hueco/caída: sin superficie a esa altura, solo la de abajo (o ninguna)
-  const gapPlats = [ground, { x1: 0, x2: 300, y: -92 }, { x1: 380, x2: 1000, y: -92 }];
-  ok(L.groundSurface(gapPlats, [], 340, -92, 16).y === 0, 'sobre el hueco solo queda el suelo de abajo');
-  ok(L.groundSurface(gapPlats.slice(1), [], 340, -92, 16) === null, 'hueco sin nada debajo = null (caída)');
-  ok(L.groundSurface([], [], 0, 0, 16) === null, 'sin plataformas = null');
-  // maxStep: un escalón pequeño se sube, una caja alta no
-  const crate = [{ x1: 0, x2: 1000, y: 0 }, { x1: 400, x2: 440, y: -40, kind: 'crate' }];
-  ok(L.groundSurface(crate, [], 420, 0, 16).y === 0, 'caja de 40 no se sube caminando (hay que saltar)');
-  ok(L.groundSurface(crate, [], 420, -30, 16).y === -40, 'cayendo sobre la caja aterrizas en su tapa');
-  const step = [{ x1: 0, x2: 1000, y: 0 }, { x1: 400, x2: 700, y: -12 }];
-  ok(L.groundSurface(step, [], 500, 0, 16).y === -12, 'desnivel de 12 se sube caminando');
-  // Escalera que sube hacia la izquierda (x1 abajo a la derecha)
-  const leftStair = [{ x1: 900, y1: -92, x2: 782, y2: -184 }];
-  const mid = L.groundSurface([], leftStair, 841, -130, 16);
-  ok(mid && Math.abs(mid.y - -138) < 1e-9 && mid.kind === 'stair', 'escalera a izquierdas interpola');
+  const z = { x: 0, y: 0, angle: 0 };
+  ok(!L.zombiePerceives(z, { x: 320, y: 0, speed: 60 }, null, {}).sees, 'no ve lejos de día');
+  ok(L.zombiePerceives(z, { x: 120, y: 0, speed: 60 }, null, {}).sees, 've de cerca');
+  ok(!L.zombiePerceives(z, { x: 140, y: 0, speed: 60 }, null, { night: true }).sees, 'de noche ve peor');
+  ok(L.zombiePerceives(z, { x: 180, y: 0, speed: 60 }, null, { night: true, flashlight: true }).sees, 'la linterna delata');
+  ok(!L.zombiePerceives(z, { x: 140, y: 0, speed: 30 }, null, { crouched: true }).sees, 'agachado se escapa a la vista');
+  ok(L.zombiePerceives(z, { x: 900, y: 0, speed: 0 }, { x: 900, y: 0, radius: L.noiseRadius('shot') }, {}).hears, 'oye un disparo lejano');
+  ok(!L.zombiePerceives(z, { x: 400, y: 0, speed: 60 }, { x: 400, y: 0, radius: L.noiseRadius('walk') }, {}).hears, 'andar apenas se oye');
+  ok(L.noiseRadius('shot') > L.noiseRadius('run') && L.noiseRadius('run') > L.noiseRadius('walk'), 'radios de ruido ordenados');
 }
-
+// Cabeza e inventario
+{
+  ok(L.headChance({ fuerza: 3, punteria: 2 }, 1, false, false) < 0.45, 'matar de pie cuesta');
+  ok(L.headChance({ fuerza: 3, punteria: 2 }, 1, true, false) === 0.85, 'remate fiable');
+  ok(L.headChance({ fuerza: 3, punteria: 8 }, 0, false, true) > L.headChance({ fuerza: 3, punteria: 2 }, 0, false, true), 'puntería ayuda');
+  const inv = L.makeInventory(3);
+  ok(L.invAdd(inv, 'tela') && L.invAdd(inv, 'palo') && L.invAdd(inv, 'clavos'), 'cabe');
+  ok(!L.invAdd(inv, 'comida'), 'lleno avisa (no cabe)');
+  const recipe = L.RECIPES.find(r => r.id === 'palo-clavos');
+  ok(L.canCraft(inv, recipe) && L.craft(inv, recipe), 'craftea palo con clavos');
+  ok(inv.items.includes('palo-clavos') && inv.items.length === 2, 'craftear libera sitio');
+  ok(L.invAdd(inv, 'comida'), 'tras craftear cabe comida');
+}
 console.log('OK — ' + n + ' comprobaciones');

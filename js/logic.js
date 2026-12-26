@@ -1,215 +1,200 @@
-// Lógica pura de «¡Que vienen!» — generación de ciudad y combate.
-// Funciona en navegador (window.QueVienenLogic) y en Node (module.exports) para tests.
-(function (global) {
+// ¡Que vienen! — lógica pura (navegador y Node): mundo, física pesada, sentidos, inventario.
+(function (root) {
   'use strict';
-  const W = 36, H = 36;
-
-  function hashSeed(str) {
-    let h = 2166136261;
-    str = String(str == null ? 'que-vienen' : str);
-    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
-    return h >>> 0;
-  }
-  function makeRng(seed) {
-    let a = hashSeed(seed);
-    return function () {
-      a |= 0; a = (a + 0x6D2B79F5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
+  const TAU = Math.PI * 2;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const key = (x, y) => x + ',' + y;
-
-  // Geografía fija en lo importante (diseño §4): río que parte la ciudad,
-  // costa al sur, colinas/bosque al norte. Distritos por zonas.
-  function riverX(y) { return Math.round(17 + Math.sin(y * 0.32) * 2.4); }
-  const BRIDGE_Y = [7, 16, 25];
-  function districtAt(x, y) {
-    if (y >= 33) return 'costa';
-    if (y <= 5) return 'bosque';
-    if (x >= 27 && y >= 24) return 'puerto';
-    if (x >= 28 && y >= 12 && y <= 19) return 'estacion';
-    if (x >= 25 && y <= 11) return 'industrial';
-    if (x <= 9 && y >= 12 && y <= 20) return 'sanitario';
-    if (x >= 11 && x <= 24 && y >= 12 && y <= 23) return 'centro';
-    return (y < 12 ? 'residencial-norte' : 'residencial-sur');
-  }
-
-  const TYPES_BY_DISTRICT = {
-    'bosque': ['bosque', 'bosque', 'bosque', 'cabana', 'parque', 'lago'],
-    'costa': ['playa', 'playa', 'costa', 'parque'],
-    'puerto': ['puerto', 'almacen', 'calle', 'taller', 'playa'],
-    'estacion': ['calle', 'almacen', 'oficina', 'calle', 'parque'],
-    'industrial': ['taller', 'almacen', 'fabrica', 'calle', 'gasolinera'],
-    'sanitario': ['clinica', 'casa', 'piso', 'parque', 'calle'],
-    'centro': ['oficina', 'piso', 'tienda', 'restaurante', 'calle', 'hotel'],
-    'residencial-norte': ['casa', 'casa', 'piso', 'parque', 'tienda', 'colegio'],
-    'residencial-sur': ['casa', 'piso', 'piso', 'parque', 'tienda', 'iglesia']
-  };
-
-  // Lugares importantes: distrito fijo, posición exacta variable por semilla (§4).
-  const LANDMARKS = [
-    { type: 'hospital', district: 'sanitario', name: 'Hospital General', icon: '🏥' },
-    { type: 'farmacia', district: 'sanitario', name: 'Farmacia', icon: '💊' },
-    { type: 'farmacia', district: 'centro', name: 'Farmacia', icon: '💊' },
-    { type: 'farmacia', district: 'residencial-sur', name: 'Farmacia', icon: '💊' },
-    { type: 'armeria', district: 'centro', name: 'Armería', icon: '🔫' },
-    { type: 'comisaria', district: 'centro', name: 'Comisaría', icon: '🚔' },
-    { type: 'supermercado', district: 'residencial-norte', name: 'Supermercado', icon: '🛒' },
-    { type: 'supermercado', district: 'residencial-sur', name: 'Supermercado', icon: '🛒' },
-    { type: 'ferreteria', district: 'industrial', name: 'Ferretería', icon: '🔧' },
-    { type: 'puerto', district: 'puerto', name: 'Puerto', icon: '⚓' },
-    { type: 'faro', district: 'costa', name: 'Faro', icon: '🗼' },
-    { type: 'estacion', district: 'estacion', name: 'Estación', icon: '🚂' },
-    { type: 'iglesia', district: 'residencial-norte', name: 'Iglesia', icon: '⛪' },
-    { type: 'colegio', district: 'residencial-sur', name: 'Colegio', icon: '🏫' },
-    { type: 'gasolinera', district: 'industrial', name: 'Gasolinera', icon: '⛽' },
-    { type: 'depuradora', district: 'bosque', name: 'Depuradora', icon: '💧' }
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  function angDiff(a, b) { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; }
+  function hashSeed(str) { let h = 2166136261; for (let i = 0; i < String(str).length; i++) { h ^= String(str).charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function mulberry(seed) { let a = seed >>> 0; return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const WORLD = { w: 5200, h: 3800 };
+  const DISTRICTS = [
+    { id: 'centro', name: 'Centro', x: 2100, y: 1250, w: 1100, h: 850, color: '#8a7a63' },
+    { id: 'residencial', name: 'Residencial', x: 950, y: 1050, w: 1150, h: 1050, color: '#7d8a5f' },
+    { id: 'sanitario', name: 'Sanitario', x: 3150, y: 950, w: 850, h: 750, color: '#7f9296' },
+    { id: 'industrial', name: 'Industrial', x: 3300, y: 1750, w: 1050, h: 850, color: '#77685c' },
+    { id: 'puerto', name: 'Puerto', x: 2050, y: 2650, w: 1500, h: 650, color: '#5f7d86' },
+    { id: 'estacion', name: 'Estación', x: 850, y: 2200, w: 1050, h: 650, color: '#7a6a72' },
+    { id: 'bosque', name: 'Bosque y colinas', x: 250, y: 150, w: 4700, h: 850, color: '#4d6b45' },
+    { id: 'granjas', name: 'Granjas', x: 250, y: 950, w: 750, h: 1800, color: '#8a9455' },
+    { id: 'costa', name: 'Costa', x: 250, y: 3250, w: 4700, h: 400, color: '#c2b280' },
   ];
-
-  const TILE_INFO = {
-    casa: { name: 'Casa', icon: '🏠', zombies: [0, 3], loot: 'hogar' },
-    piso: { name: 'Bloque de pisos', icon: '🏢', zombies: [1, 4], loot: 'hogar' },
-    cabana: { name: 'Cabaña', icon: '🛖', zombies: [0, 1], loot: 'hogar' },
-    inicio: { name: 'Piso abandonado', icon: '🏚️', zombies: [1, 2], loot: 'inicio' },
-    tienda: { name: 'Tienda de barrio', icon: '🏪', zombies: [1, 3], loot: 'comida' },
-    supermercado: { name: 'Supermercado', icon: '🛒', zombies: [3, 7], loot: 'comida' },
-    farmacia: { name: 'Farmacia', icon: '💊', zombies: [2, 5], loot: 'medicina' },
-    clinica: { name: 'Clínica', icon: '🩺', zombies: [2, 5], loot: 'medicina' },
-    hospital: { name: 'Hospital', icon: '🏥', zombies: [6, 12], loot: 'medicina' },
-    armeria: { name: 'Armería', icon: '🔫', zombies: [3, 6], loot: 'armas' },
-    comisaria: { name: 'Comisaría', icon: '🚔', zombies: [3, 6], loot: 'armas' },
-    ferreteria: { name: 'Ferretería', icon: '🔧', zombies: [2, 4], loot: 'herramientas' },
-    taller: { name: 'Taller', icon: '🛠️', zombies: [1, 4], loot: 'herramientas' },
-    almacen: { name: 'Almacén', icon: '📦', zombies: [1, 4], loot: 'materiales' },
-    fabrica: { name: 'Fábrica', icon: '🏭', zombies: [2, 5], loot: 'materiales' },
-    oficina: { name: 'Oficinas', icon: '🏙️', zombies: [2, 5], loot: 'oficina' },
-    hotel: { name: 'Hotel', icon: '🏨', zombies: [3, 6], loot: 'hogar' },
-    restaurante: { name: 'Restaurante', icon: '🍽️', zombies: [1, 4], loot: 'comida' },
-    colegio: { name: 'Colegio', icon: '🏫', zombies: [2, 5], loot: 'oficina' },
-    iglesia: { name: 'Iglesia', icon: '⛪', zombies: [0, 3], loot: 'hogar' },
-    gasolinera: { name: 'Gasolinera', icon: '⛽', zombies: [1, 3], loot: 'materiales' },
-    parque: { name: 'Parque', icon: '🌳', zombies: [0, 3], loot: 'naturaleza' },
-    bosque: { name: 'Bosque', icon: '🌲', zombies: [0, 2], loot: 'naturaleza' },
-    lago: { name: 'Lago', icon: '🦆', zombies: [0, 2], loot: 'naturaleza' },
-    playa: { name: 'Playa', icon: '🏖️', zombies: [0, 2], loot: 'naturaleza' },
-    costa: { name: 'Costa', icon: '🌊', zombies: [0, 2], loot: 'naturaleza' },
-    puerto: { name: 'Puerto', icon: '⚓', zombies: [2, 5], loot: 'materiales' },
-    faro: { name: 'Faro', icon: '🗼', zombies: [0, 2], loot: 'hogar' },
-    estacion: { name: 'Estación', icon: '🚂', zombies: [3, 7], loot: 'oficina' },
-    depuradora: { name: 'Depuradora', icon: '💧', zombies: [1, 3], loot: 'herramientas' },
-    calle: { name: 'Calle', icon: '🛣️', zombies: [1, 4], loot: 'calle' },
-    rio: { name: 'Río', icon: '〰️', zombies: [0, 0], loot: 'naturaleza', blocked: true },
-    puente: { name: 'Puente', icon: '🌉', zombies: [1, 3], loot: 'calle' },
-    mar: { name: 'Mar', icon: '🌊', zombies: [0, 0], loot: 'naturaleza', blocked: true }
+  const BUILDING_TYPES = {
+    casa: { label: 'Casa', loot: ['comida', 'bebida', 'tela', 'palo'], beds: 1 },
+    piso: { label: 'Piso abandonado', loot: ['comida', 'tela', 'cinta'], beds: 1 },
+    farmacia: { label: 'Farmacia', loot: ['antibiotico', 'venda', 'venda'], beds: 0, important: true },
+    hospital: { label: 'Hospital', loot: ['antibiotico', 'venda', 'morfina'], beds: 2, important: true },
+    armeria: { label: 'Armería', loot: ['pistola', 'municion', 'municion'], beds: 0, important: true },
+    comisaria: { label: 'Comisaría', loot: ['pistola', 'municion', 'llave'], beds: 0, important: true },
+    supermercado: { label: 'Supermercado', loot: ['comida', 'comida', 'bebida'], beds: 0, important: true },
+    ferreteria: { label: 'Ferretería', loot: ['clavos', 'cinta', 'llave-inglesa'], beds: 0 },
+    taller: { label: 'Taller', loot: ['metal', 'cable', 'llave-inglesa'], beds: 0 },
+    almacen: { label: 'Almacén', loot: ['metal', 'tela', 'combustible'], beds: 0 },
+    cabana: { label: 'Cabaña', loot: ['comida', 'palo'], beds: 1 },
+    granja: { label: 'Granja', loot: ['comida', 'escopeta', 'municion'], beds: 1 },
+    cueva: { label: 'Cueva', loot: ['tela'], beds: 1 },
+    refugio: { label: 'Refugio', loot: ['comida', 'venda'], beds: 2 },
+    oficina: { label: 'Oficinas', loot: ['bebida', 'cinta'], beds: 0 },
+    iglesia: { label: 'Iglesia', loot: ['venda', 'comida'], beds: 1 },
   };
-
-  function generateMap(seed) {
-    const rng = makeRng(seed);
-    const tiles = [];
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const district = districtAt(x, y);
-      let type;
-      if (y >= 34) type = 'mar';
-      else if (x === riverX(y) && y < 33) type = BRIDGE_Y.includes(y) ? 'puente' : 'rio';
-      else {
-        const pool = TYPES_BY_DISTRICT[district];
-        type = pool[Math.floor(rng() * pool.length)];
-        // Calles que continúan: si la vecina oeste es calle, a veces sigue (§4 coherencia).
-        if (x > 0 && tiles[y * W + x - 1].type === 'calle' && rng() < 0.35 && type !== 'bosque') type = 'calle';
+  const ITEMS = {
+    comida: { label: 'Comida', icon: '🥫', fatigue: -9 }, bebida: { label: 'Bebida', icon: '🧃', fatigue: -6 },
+    venda: { label: 'Venda', icon: '🩹' }, antibiotico: { label: 'Antibiótico', icon: '💊' }, morfina: { label: 'Morfina', icon: '💉' },
+    tela: { label: 'Tela', icon: '🧵' }, cinta: { label: 'Cinta', icon: '🩹' }, clavos: { label: 'Clavos', icon: '📌' },
+    metal: { label: 'Metal', icon: '🔩' }, cable: { label: 'Cable', icon: '〰️' }, combustible: { label: 'Combustible', icon: '⛽' },
+    palo: { label: 'Palo', icon: '🏏', weapon: 1 }, 'palo-clavos': { label: 'Palo con clavos', icon: '🏏', weapon: 2 },
+    'llave-inglesa': { label: 'Llave inglesa', icon: '🔧', weapon: 1.4 }, cuchillo: { label: 'Cuchillo', icon: '🔪', weapon: 1.6 },
+    pistola: { label: 'Pistola', icon: '🔫', gun: true }, escopeta: { label: 'Escopeta', icon: '🔫', gun: true },
+    municion: { label: 'Munición ×4', icon: '🧨', ammo: 4 }, llave: { label: 'Llave', icon: '🔑' },
+    antorcha: { label: 'Antorcha', icon: '🔦' }, molotov: { label: 'Molotov', icon: '🍾' },
+    bateria: { label: 'Batería', icon: '🔋', part: 'helicoptero' }, helice: { label: 'Hélice', icon: '🌀', part: 'barco' },
+    valvula: { label: 'Válvula', icon: '⚙️', part: 'tren' }, lona: { label: 'Lona', icon: '⛺', part: 'globo' },
+  };
+  const RECIPES = [
+    { id: 'venda', label: 'Venda', needs: ['tela'], gives: 'venda' },
+    { id: 'palo-clavos', label: 'Palo con clavos', needs: ['palo', 'clavos'], gives: 'palo-clavos' },
+    { id: 'antorcha', label: 'Antorcha', needs: ['palo', 'tela', 'combustible'], gives: 'antorcha' },
+    { id: 'molotov', label: 'Molotov', needs: ['combustible', 'tela'], gives: 'molotov' },
+  ];
+  function generateWorld(seedStr) {
+    const seed = hashSeed(seedStr || 'que-vienen'); const rnd = mulberry(seed);
+    const roads = [];
+    for (let x = 1000; x <= 4300; x += 420) roads.push({ x, y: 850, w: 64, h: 2550, vertical: true });
+    for (let y = 1000; y <= 3250; y += 420) roads.push({ x: 750, y, w: 3750, h: 64, vertical: false });
+    roads.push({ x: 250, y: 640, w: 4700, h: 44, vertical: false });
+    roads.push({ x: 620, y: 640, w: 44, h: 2200, vertical: true });
+    const river = { x: 4520, y: 0, w: 190, h: WORLD.h };
+    const bridges = [{ x: 4460, y: 1350, w: 320, h: 90 }, { x: 4460, y: 2720, w: 320, h: 90 }];
+    const buildings = [], loot = [], trees = [], cars = [];
+    let bid = 0, lid = 0;
+    function addBuilding(type, x, y, w, h, district) {
+      const t = BUILDING_TYPES[type];
+      const b = { id: 'b' + (bid++), type, label: t.label, x, y, w, h, district, doorSide: Math.floor(rnd() * 4), beds: t.beds || 0, important: !!t.important, hue: Math.floor(rnd() * 360), seed: rnd() };
+      buildings.push(b);
+      const pool = t.loot.slice(); const n = type === 'hospital' ? 3 : (rnd() < 0.72 ? 1 : 2);
+      for (let i = 0; i < n && pool.length; i++) {
+        const item = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
+        loot.push({ id: 'l' + (lid++), item, x: x + 34 + rnd() * (w - 68), y: y + 34 + rnd() * (h - 68), building: b.id });
       }
-      tiles.push({ x, y, district, type, landmark: null, seed: Math.floor(rng() * 1e9) });
+      return b;
     }
-    const at = (x, y) => tiles[y * W + x];
-    // Colocar lugares importantes dentro de su distrito, lejos del río/mar.
-    for (const lm of LANDMARKS) {
-      const candidates = tiles.filter(t => t.district === lm.district && !TILE_INFO[t.type].blocked && !t.landmark && t.type !== 'puente');
-      if (!candidates.length) continue;
-      const t = candidates[Math.floor(rng() * candidates.length)];
-      t.type = lm.type; t.landmark = lm.name;
+    function overlaps(x, y, w, h, pad) {
+      if (x < 180 || y < 150 || x + w > WORLD.w - 180 || y + h > WORLD.h - 150) return true;
+      if (x + w > river.x - 30 && x < river.x + river.w + 30) return true;
+      for (const r of roads) if (x - pad < r.x + r.w && x + w + pad > r.x && y - pad < r.y + r.h && y + h + pad > r.y) return true;
+      for (const b of buildings) if (x - pad < b.x + b.w && x + w + pad > b.x && y - pad < b.y + b.h && y + h + pad > b.y) return true;
+      return false;
     }
-    // Inicio: piso abandonado en residencial-norte, salida no trivial pero justa.
-    const starts = tiles.filter(t => t.district === 'residencial-norte' && !TILE_INFO[t.type].blocked && !t.landmark);
-    const start = starts[Math.floor(rng() * starts.length)];
-    start.type = 'inicio'; start.landmark = 'Tu piso abandonado';
-    return { seed: String(seed), w: W, h: H, tiles, start: { x: start.x, y: start.y },
-      at, riverX, bridges: BRIDGE_Y.slice() };
+    function place(type, district, w, h) {
+      for (let tries = 0; tries < 900; tries++) {
+        const x = district.x + 30 + rnd() * Math.max(40, district.w - w - 60);
+        const y = district.y + 30 + rnd() * Math.max(40, district.h - h - 60);
+        if (!overlaps(x, y, w, h, 4)) return addBuilding(type, x, y, w, h, district.id);
+      } return null;
+    }
+    const D = id => DISTRICTS.find(d => d.id === id);
+    const hospital = place('hospital', D('sanitario'), 300, 220);
+    place('farmacia', D('sanitario'), 190, 150); place('farmacia', D('centro'), 190, 150); place('farmacia', D('residencial'), 190, 150);
+    place('armeria', D('centro'), 200, 160); place('comisaria', D('centro'), 240, 180);
+    place('supermercado', D('residencial'), 300, 220); place('supermercado', D('centro'), 300, 220);
+    place('ferreteria', D('industrial'), 230, 180); place('iglesia', D('residencial'), 240, 300);
+    const escapes = [
+      { id: 'helicoptero', label: '🚁 Helicóptero (hospital)', x: hospital ? hospital.x + hospital.w / 2 : 3550, y: hospital ? hospital.y + 40 : 1050, part: 'bateria', specialist: 'Piloto Sara' },
+      { id: 'barco', label: '⛵ Barco (puerto)', x: 3300 + rnd() * 500, y: 3180, part: 'helice', specialist: 'Capitán Iker' },
+      { id: 'tren', label: '🚂 Tren (estación)', x: 1200 + rnd() * 500, y: 2550, part: 'valvula', specialist: 'Maquinista Bruno' },
+      { id: 'globo', label: '🎈 Globo (campo de fiestas)', x: 900 + rnd() * 600, y: 520, part: 'lona', specialist: 'Vera' },
+    ];
+    loot.push({ id: 'l' + (lid++), item: 'bateria', x: 3550, y: 2050, building: null });
+    loot.push({ id: 'l' + (lid++), item: 'helice', x: 3900, y: 2250, building: null });
+    loot.push({ id: 'l' + (lid++), item: 'valvula', x: 3700, y: 1200, building: null });
+    loot.push({ id: 'l' + (lid++), item: 'lona', x: 1450, y: 1450, building: null });
+    const fill = [['centro', ['oficina', 'piso', 'piso', 'casa'], 42], ['residencial', ['casa', 'casa', 'piso', 'casa'], 52], ['sanitario', ['piso', 'oficina', 'casa'], 18], ['industrial', ['taller', 'almacen', 'almacen'], 26], ['puerto', ['almacen', 'taller', 'casa'], 18], ['estacion', ['almacen', 'piso', 'casa'], 18], ['bosque', ['cabana', 'cabana', 'cueva'], 12], ['granjas', ['granja', 'cabana', 'casa'], 16]];
+    for (const [did, types, count] of fill) for (let i = 0; i < count; i++) {
+      const type = types[Math.floor(rnd() * types.length)]; const big = type === 'almacen' || type === 'taller';
+      place(type, D(did), big ? 230 : 135 + rnd() * 70, big ? 180 : 115 + rnd() * 60);
+    }
+    const refugio1 = place('refugio', D('residencial'), 260, 200);
+    const refugio2 = place('refugio', D('bosque'), 240, 190);
+    const startHome = place('piso', D('residencial'), 210, 170) || buildings[0];
+    for (let i = 0; i < 900; i++) {
+      const inForest = rnd() < 0.62;
+      const x = inForest ? 200 + rnd() * 4700 : 250 + rnd() * 4400;
+      const y = inForest ? 140 + rnd() * 760 : 900 + rnd() * 2400;
+      if (x > river.x - 40) continue;
+      let bad = false;
+      for (const r of roads) if (x > r.x - 24 && x < r.x + r.w + 24 && y > r.y - 24 && y < r.y + r.h + 24) { bad = true; break; }
+      if (!bad) for (const b of buildings) if (x > b.x - 30 && x < b.x + b.w + 30 && y > b.y - 30 && y < b.y + b.h + 30) { bad = true; break; }
+      if (!bad) trees.push({ x, y, r: 22 + rnd() * 30, s: rnd() });
+    }
+    for (let i = 0; i < 85; i++) {
+      const road = roads[Math.floor(rnd() * Math.min(roads.length, 12))];
+      const x = road.vertical ? road.x + 8 + rnd() * 26 : road.x + rnd() * road.w;
+      const y = road.vertical ? road.y + rnd() * road.h : road.y + 8 + rnd() * 26;
+      cars.push({ x, y, angle: road.vertical ? Math.PI / 2 : 0, hue: Math.floor(rnd() * 360), kind: rnd() < 0.25 ? 'furgoneta' : 'coche', s: rnd() });
+      if (rnd() < 0.34) loot.push({ id: 'l' + (lid++), item: ['comida', 'bebida', 'cinta', 'metal'][Math.floor(rnd() * 4)], x: x + 30, y: y + 18, building: null });
+    }
+    const bikes = [];
+    for (let i = 0; i < 10; i++) bikes.push({ id: 'bike' + i, kind: i < 7 ? 'bicicleta' : 'patines', x: 900 + rnd() * 3400, y: 1000 + rnd() * 2200, angle: rnd() * TAU });
+    const hordes = [];
+    for (let i = 0; i < 9; i++) hordes.push({ x: 600 + rnd() * 4000, y: 500 + rnd() * 2800, size: 12 + Math.floor(rnd() * 70), angle: rnd() * TAU, interest: 0, tx: 0, ty: 0 });
+    return { seed: seedStr, districts: DISTRICTS, roads, river, bridges, buildings, loot, trees, cars, bikes, hordes, escapes, start: { x: startHome.x + startHome.w / 2, y: startHome.y + startHome.h / 2, building: startHome.id }, refuges: [refugio1, refugio2].filter(Boolean).map(b => b.id) };
   }
-
-  // --- Combate: regla de la cabeza (diseño §6.1) ---
-  function headChance(o) {
-    o = o || {};
-    if (o.stealth) return 1;
-    if (o.down) return 0.85;
-    let p;
-    if (o.ranged) {
-      p = o.pointBlank ? 0.70 : 0.35 + 0.05 * (o.punteria || 0);
-      if (o.fastTarget || o.running) p -= 0.15;
+  function stepBody(body, input, dt, opts) {
+    const o = Object.assign({ maxSpeed: 150, accel: 130, brake: 210, turnRate: 2.1, drag: 0.55 }, opts || {});
+    const speed = Math.hypot(body.vx, body.vy);
+    if (input && (input.x || input.y)) {
+      const desired = Math.atan2(input.y, input.x);
+      const diff = angDiff(desired, body.angle);
+      const turn = o.turnRate * (1 - clamp(speed / (o.maxSpeed * 1.6), 0, 0.62)) * dt;
+      body.angle += clamp(diff, -turn, turn);
+      const align = Math.max(0, Math.cos(diff));
+      const a = o.accel * (0.25 + 0.75 * align) * dt;
+      body.vx += Math.cos(body.angle) * a; body.vy += Math.sin(body.angle) * a;
     } else {
-      p = 0.25 + 0.04 * Math.max(o.fuerza || 0, o.punteria || 0);
-      p = Math.min(p, 0.60);
+      const d = Math.max(0, speed - o.brake * dt);
+      if (speed > 0.01) { body.vx *= d / speed; body.vy *= d / speed; } else { body.vx = 0; body.vy = 0; }
     }
-    if (o.helmet) p -= 0.20;
-    return clamp(p, 0.02, 0.95);
+    const dragF = Math.exp(-o.drag * dt); body.vx *= dragF; body.vy *= dragF;
+    const sp = Math.hypot(body.vx, body.vy);
+    if (sp > o.maxSpeed) { body.vx *= o.maxSpeed / sp; body.vy *= o.maxSpeed / sp; }
+    body.x += body.vx * dt; body.y += body.vy * dt;
+    body.speed = Math.hypot(body.vx, body.vy);
+    return body;
   }
-  // Resuelve un impacto: devuelve {head, damage, down}
-  function resolveHit(rng, o) {
-    const head = rng() < headChance(o);
-    const base = o.damage || 1;
-    return { head, damage: head ? 999 : base, knock: !head && rng() < (o.knockChance != null ? o.knockChance : 0.35) };
+  function zombiePerceives(z, player, noise, opts) {
+    const o = Object.assign({ night: false, flashlight: false, crouched: false }, opts || {});
+    const d = dist(z, player);
+    let vision = o.night ? 95 : 175;
+    if (o.flashlight) vision *= 2.1;
+    if (o.crouched) vision *= 0.55;
+    if (player.speed > 170) vision *= 1.35;
+    const facing = Math.abs(angDiff(Math.atan2(player.y - z.y, player.x - z.x), z.angle));
+    const sees = d < vision && (facing < 1.25 || d < 42);
+    const hears = !!(noise && noise.radius > 0 && Math.hypot(z.x - noise.x, z.y - noise.y) < noise.radius);
+    return { sees, hears, distance: d, vision };
   }
-
-  const LOOT = {
-    inicio: [['comida', '🍞 Pan duro'], ['bebida', '🧃 Zumo'], ['tela', '🧵 Tela'], ['madera', '🪵 Madera']],
-    hogar: [['comida', '🥫 Lata'], ['bebida', '💧 Agua'], ['tela', '🧵 Tela'], ['madera', '🪵 Madera'], ['cuchillo', '🔪 Cuchillo']],
-    comida: [['comida', '🥫 Lata'], ['comida', '🍫 Chocolate'], ['bebida', '🥤 Refresco'], ['bebida', '💧 Agua']],
-    medicina: [['venda', '🩹 Venda'], ['antibiotico', '💊 Antibiótico'], ['venda', '🩹 Venda'], ['comida', '🍬 Caramelos']],
-    armas: [['municion', '🧨 Munición'], ['palo', '🏏 Bate'], ['municion', '🧨 Munición']],
-    herramientas: [['llave', '🔧 Llave inglesa'], ['clavos', '📌 Clavos'], ['cinta', '🩹 Cinta americana'], ['madera', '🪵 Madera']],
-    materiales: [['madera', '🪵 Madera'], ['metal', '🔩 Metal'], ['cable', '🔌 Cable'], ['tela', '🧵 Tela']],
-    oficina: [['comida', '🍪 Galletas'], ['bebida', '☕ Café frío'], ['tela', '🧵 Tela']],
-    naturaleza: [['madera', '🪵 Palo largo'], ['comida', '🍎 Manzana'], ['bebida', '💧 Agua de manantial']],
-    calle: [['comida', '🍫 Barrita'], ['metal', '🔩 Chatarra'], ['tela', '🧵 Trapo']]
-  };
-  // Botín escaso: normalmente 1 objeto, a veces 2. Encontrar algo importa.
-  function lootFor(rng, category) {
-    const pool = LOOT[category] || LOOT.hogar;
-    const n = rng() < 0.28 ? 2 : 1;
-    const out = [];
-    for (let i = 0; i < n; i++) out.push(pool[Math.floor(rng() * pool.length)]);
-    return out;
+  function noiseRadius(kind) { return { quiet: 0, walk: 55, run: 210, loot: 150, break: 330, melee: 260, shot: 1500, bike: 180, skate: 120 }[kind] || 0; }
+  function headChance(attrs, weapon, downed, gun) {
+    let p = gun ? 0.35 + (attrs.punteria || 1) * 0.05 : 0.20 + (attrs.fuerza || 1) * 0.035 + (weapon || 0) * 0.05;
+    if (downed) p = 0.85;
+    return clamp(p, 0.03, 0.92);
   }
-
-  // --- Física por plataformas (pura, testeable) ---
-  // Coordenadas mundo, y hacia abajo (suelo planta 0 = 0, planta 1 = -92…).
-  // platforms: [{x1,x2,y,...}]  stairs: [{x1,y1,x2,y2,...}] (x1/y1 abajo, x2/y2 arriba)
-  // Devuelve la superficie alcanzable más alta en x que no esté más de
-  // maxStep por encima de los pies (y): {y, kind:'platform'|'stair', ref} o null.
-  // Así, bajo una plataforma alta no te pegas a ella, y por una escalera la
-  // superficie interpola la pendiente (subir y bajar caminando).
-  function groundSurface(platforms, stairs, x, y, maxStep) {
-    const limit = y - (maxStep || 0);
-    let best = null;
-    for (const p of platforms || []) {
-      if (x < Math.min(p.x1, p.x2) || x > Math.max(p.x1, p.x2)) continue;
-      if (p.y < limit) continue;
-      if (!best || p.y < best.y) best = { y: p.y, kind: 'platform', ref: p };
-    }
-    for (const s of stairs || []) {
-      const lo = Math.min(s.x1, s.x2), hi = Math.max(s.x1, s.x2);
-      if (x < lo || x > hi || hi === lo) continue;
-      const sy = s.y1 + (s.y2 - s.y1) * ((x - s.x1) / (s.x2 - s.x1));
-      if (sy < limit) continue;
-      if (!best || sy < best.y) best = { y: sy, kind: 'stair', ref: s };
-    }
-    return best;
+  function makeInventory(capacity) { return { capacity: capacity || 10, items: [] }; }
+  function invAdd(inv, item) { if (inv.items.length >= inv.capacity) return false; inv.items.push(item); return true; }
+  function invCount(inv, item) { return inv.items.filter(i => i === item).length; }
+  function invRemove(inv, item) { const i = inv.items.indexOf(item); if (i < 0) return false; inv.items.splice(i, 1); return true; }
+  function canCraft(inv, recipe) { const copy = inv.items.slice(); for (const n of recipe.needs) { const i = copy.indexOf(n); if (i < 0) return false; copy.splice(i, 1); } return true; }
+  function craft(inv, recipe) { if (!canCraft(inv, recipe)) return false; for (const n of recipe.needs) invRemove(inv, n); inv.items.push(recipe.gives); return true; }
+  function districtAt(world, x, y) { let best = null; for (const d of world.districts) if (x >= d.x && x <= d.x + d.w && y >= d.y && y <= d.y + d.h) { if (!best || d.w * d.h < best.w * best.h) best = d; } return best; }
+  function buildingAt(world, x, y) { return world.buildings.find(b => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) || null; }
+  function doorPos(b) {
+    if (b.doorSide === 0) return { x: b.x + b.w / 2, y: b.y };
+    if (b.doorSide === 1) return { x: b.x + b.w, y: b.y + b.h / 2 };
+    if (b.doorSide === 2) return { x: b.x + b.w / 2, y: b.y + b.h };
+    return { x: b.x, y: b.y + b.h / 2 };
   }
-
-  const api = { W, H, hashSeed, makeRng, clamp, key, riverX, BRIDGE_Y, districtAt,
-    TYPES_BY_DISTRICT, LANDMARKS, TILE_INFO, generateMap, headChance, resolveHit, LOOT, lootFor,
-    groundSurface };
+  const api = { TAU, clamp, lerp, dist, angDiff, hashSeed, mulberry, WORLD, DISTRICTS, BUILDING_TYPES, ITEMS, RECIPES, generateWorld, stepBody, zombiePerceives, noiseRadius, headChance, makeInventory, invAdd, invCount, invRemove, canCraft, craft, districtAt, buildingAt, doorPos };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  global.QueVienenLogic = api;
+  root.QueVienenLogic = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,49 +1,20 @@
 <!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>¡Que vienen! — una novela gráfica de supervivencia por losetas</title>
-<meta name="description" content="Supervivencia zombi por losetas: rompe un mueble, hazte un palo y a por la cabeza. Solo la cabeza mata; huir siempre es opción.">
-<link rel="stylesheet" href="styles.css">
-</head>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>¡Que vienen! — huir es el juego</title>
+<meta name="description" content="Supervivencia zombi cenital en tiempo real: movimiento pesado, ruido que delata, loot escaso y una ciudad de la que escapar.">
+<link rel="stylesheet" href="styles.css"></head>
 <body>
-<header id="hud">
-  <div id="title">¡Que vienen!</div>
-  <div id="stats"></div>
-  <div id="hudbtns">
-    <button id="btn-mode" title="Cambiar entre mapa y acción">Mapa</button>
-    <button id="btn-inv" title="Inventario">Mochila</button>
-    <button id="btn-new" title="Nueva partida">Nueva</button>
-    <button id="btn-help" title="Ayuda">?</button>
-  </div>
-</header>
-<main id="stage">
-  <canvas id="game" width="960" height="540"></canvas>
-  <div id="toast"></div>
-  <div id="panel" class="hidden"></div>
-  <div id="cover">
-    <div class="cover-inner">
-      <div class="cover-kicker">Nº 1 · Supervivencia por losetas</div>
-      <h1>¡QUE<br>VIENEN!</h1>
-      <p class="cover-sub">Despiertas en un piso abandonado.<br>Rompe un mueble, hazte un palo…<br><b>y a por la cabeza.</b></p>
-      <button id="btn-play">Empezar</button>
-      <div class="cover-foot">Ciudad de 36×36 losetas · Solo la cabeza mata · Huir siempre es opción</div>
-    </div>
-  </div>
-  <div id="touch" class="hidden">
-    <div id="joy"><div id="joy-knob"></div></div>
-    <div id="touchbtns">
-      <button data-act="attack">🏏<span>Atacar</span></button>
-      <button data-act="interact">✋<span>Usar</span></button>
-      <button data-act="push">🖐️<span>Empujar</span></button>
-      <button data-act="jump">⬆️<span>Saltar</span></button>
-    </div>
-  </div>
-</main>
-<footer id="hint"></footer>
-<script src="js/logic.js"></script>
-<script src="js/art.js"></script>
-<script src="js/game.js"></script>
-</body>
-</html>
+<header id="hud"><div id="title">¡Que vienen!</div><div id="stats"></div>
+<div id="hudbtns"><button id="btn-map">Mapa</button><button id="btn-inv">Mochila</button><button id="btn-new">Nueva</button><button id="btn-help">?</button></div></header>
+<main id="stage"><canvas id="game" width="960" height="540"></canvas>
+<div id="toast"></div><div id="panel" class="hidden"></div>
+<div id="cover"><div class="cover-inner"><div class="cover-kicker">Novela gráfica de supervivencia · Tiempo real</div>
+<h1>¡QUE<br>VIENEN!</h1><p class="cover-sub">No pelees. Escucha. Huye.<br>Cada paso pesa, cada ruido te delata.<br><b>Encuentra cómo escapar de la ciudad.</b></p>
+<button id="btn-play">▶ Empezar a huir</button>
+<div class="cover-foot">WASD moverse · Shift correr · E puerta/bici · F linterna · Q disparar · R descansar</div></div></div>
+<div id="touch" class="hidden"><div id="joy"><div id="joy-knob"></div></div>
+<div id="touchbtns"><button data-act="shoot">🔫<span>Disparar</span></button><button data-act="interact">✋<span>Usar</span></button><button data-act="run">🏃<span>Correr</span></button><button data-act="light">🔦<span>Luz</span></button><button data-act="rest">💤<span>Dormir</span></button></div></div>
+</main><footer id="hint"></footer>
+<script src="js/logic.js"></script><script src="js/game.js"></script>
+</body></html>
