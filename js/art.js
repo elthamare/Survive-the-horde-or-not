@@ -142,13 +142,23 @@
     ctx.stroke(); ctx.restore();
   }
   // Segmento anatómico ahusado (muslo, antebrazo…): volumen, no palo.
+  // Borde tembloroso de pincel: puntos medios desplazados con hash estable,
+  // para que ninguna extremidad se lea como trazo vectorial limpio.
   function seg(ctx, x1, y1, x2, y2, w1, w2, fill, shade) {
     const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy) || 1;
     const nx = -dy / d, ny = dx / d;
-    poly(ctx, [
-      [x1 + nx * w1 / 2, y1 + ny * w1 / 2], [x2 + nx * w2 / 2, y2 + ny * w2 / 2],
-      [x2 - nx * w2 / 2, y2 - ny * w2 / 2], [x1 - nx * w1 / 2, y1 - ny * w1 / 2]
-    ], fill, INK_SOFT, .9);
+    const wob = (t, side) => (hash01(Math.round((x1 + y1 * 3 + x2 * 7 + y2 * 13) * 10) +
+      Math.round(t * 40) * 131 + (side > 0 ? 17 : 71)) - .5) * 1.7;
+    const pts = [];
+    for (const t of [0, .34, .67, 1]) {
+      const w = lerp(w1, w2, t) / 2 + (t > 0 && t < 1 ? wob(t, 1) : 0);
+      pts.push([lerp(x1, x2, t) + nx * w, lerp(y1, y2, t) + ny * w]);
+    }
+    for (const t of [1, .67, .34, 0]) {
+      const w = lerp(w1, w2, t) / 2 + (t > 0 && t < 1 ? wob(t, -1) : 0);
+      pts.push([lerp(x1, x2, t) - nx * w, lerp(y1, y2, t) - ny * w]);
+    }
+    poly(ctx, pts, fill, INK_SOFT, .9);
     if (shade) { // sombra del lado inferior: volumen con un solo trazo
       ctx.strokeStyle = shade; ctx.lineWidth = Math.max(.8, w2 * .36); ctx.lineCap = 'round';
       ctx.beginPath();
@@ -1658,8 +1668,8 @@
       ctx.quadraticCurveTo(x + w / 2, yy + 1.8, x + w - 2, yy - .6); ctx.stroke();
     }
   }
-  function drawContainer(ctx, x, y, kind, looted, time) {
-    drawShadow(ctx, x, y, 34, .28);
+  function drawContainerBase(ctx, x, y, kind, looted, time, noSparkle) {
+    if (!noSparkle) drawShadow(ctx, x, y, 34, .28);
     ctx.save(); ctx.translate(x, y); if (looted) ctx.globalAlpha = .58;
     if (kind === '🧊') { // nevera alta, casi como el personaje
       const face = ctx.createLinearGradient(-15, 0, 15, 0);
@@ -1726,7 +1736,7 @@
       wash(ctx, 10, -7, 18, 13, 'rgba(96,72,48,.9)', .3, rngFrom(7), 4);
       hatch(ctx, 11, -29, 7, 27, 2.8, 'rgba(60,42,26,.85)', .22);
     }
-    if (!looted) { // destello discreto de «aquí hay algo»
+    if (!looted && !noSparkle) { // destello discreto de «aquí hay algo»
       const tw = .4 + .6 * Math.abs(Math.sin(time * 3.2 + x * .7));
       ctx.save(); ctx.globalAlpha = tw;
       const gx = 17, gy2 = -52 + Math.sin(time * 2.6 + x) * 2.4;
@@ -1736,8 +1746,8 @@
     }
     ctx.restore();
   }
-  function drawFurniture(ctx, x, y, kind, broken) {
-    drawShadow(ctx, x, y, 46, .26);
+  function drawFurnitureBase(ctx, x, y, kind, broken, noShadow) {
+    if (!noShadow) drawShadow(ctx, x, y, 46, .26);
     ctx.save(); ctx.translate(x, y);
     if (broken) {
       const r = rngFrom(Math.floor(x * 5 + y));
@@ -1960,8 +1970,8 @@
     ctx.restore();
   }
 
-  function drawPlayer(ctx, x, y, o) {
-    drawShadow(ctx, x, o.groundY == null ? y : o.groundY, 30, .36);
+  function drawPlayerBase(ctx, x, y, o) {
+    if (!o.noShadow) drawShadow(ctx, x, o.groundY == null ? y : o.groundY, 30, .36);
     ctx.save(); ctx.translate(x, y); ctx.scale(o.dir || 1, 1);
     const crouch = o.crouch ? 1 : 0;
     const air = o.vy !== 0 && o.vy != null;
@@ -2096,7 +2106,7 @@
     ctx.restore();
   }
 
-  function drawZombie(ctx, x, y, o) {
+  function drawZombieBase(ctx, x, y, o) {
     const variant = o.variant || 0;
     const rng = rngFrom(variant * 977 + 13);
     const skins = ['#9aa87e', '#8b9a72', '#a8b08a', '#93a184', '#a29a7c'];
@@ -2109,7 +2119,7 @@
     const hair = hairCols[variant % hairCols.length];
     const bulk = variant % 5 === 4 ? 1.34 : variant % 5 === 2 ? .82 : 1; // gordo / flaco
     const scaleH = .94 + hash01(variant * 31 + 5) * .08;
-    drawShadow(ctx, x, y, o.down || o.dead ? 52 : 30, .34);
+    if (!o.noShadow) drawShadow(ctx, x, y, o.down || o.dead ? 52 : 30, .34);
     ctx.save(); ctx.translate(x, y); ctx.scale((o.dir || 1) * scaleH, scaleH);
     const time = o.time || 0;
     if (o.dead || o.down) {
@@ -2238,7 +2248,7 @@
       tilt: .17 + Math.sin(ph * .57) * .07
     });
     ctx.restore();
-    if (chase) { // gruñido en serif itálica, sin bocadillo infantil
+    if (chase && !o.noGrr) { // gruñido en serif itálica, sin bocadillo infantil
       ctx.save(); ctx.translate(17, hipY - 35); ctx.rotate(-.07);
       ctx.font = 'italic 700 10.5px Georgia,"Times New Roman",serif';
       ctx.textAlign = 'center';
@@ -2248,6 +2258,307 @@
       ctx.restore();
     }
     ctx.restore();
+  }
+
+
+  // ---------- Sprites pintados: dibujo encima del vector ----------
+  // Los personajes y el atrezo se pre-renderizan por frames a un canvas
+  // fuera de pantalla y se les pinta ENCIMA: lavados de acuarela, pinceladas
+  // visibles, grano de papel, erosión de pincel seco y borde de tinta
+  // irregular (silueta desplazada con jitter). El resultado se cachea en un
+  // atlas LRU; en pantalla solo hay un drawImage por personaje.
+  const SPRITE_SS = 2.5;                 // supersampling del pre-render
+  const spriteCache = new Map();
+  const SPRITE_CACHE_MAX = 200;
+  let paperTile = null;
+
+  function makeCanvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(2, Math.round(w)); c.height = Math.max(2, Math.round(h));
+    return c;
+  }
+  // Textura de papel pintado: fibras, manchas, pinceladas secas y grano.
+  function getPaperTile() {
+    if (paperTile || typeof document === 'undefined') return paperTile;
+    const S = 384, c = makeCanvas(S, S), g = c.getContext('2d');
+    const rng = rngFrom(20261226);
+    g.fillStyle = 'rgba(233,223,201,1)'; g.fillRect(0, 0, S, S);
+    // lavados grandes desiguales
+    for (let i = 0; i < 46; i++) {
+      const x = rng() * S, y = rng() * S, r = 26 + rng() * 96;
+      const gr = g.createRadialGradient(x, y, 2, x, y, r);
+      const warm = rng() < .62;
+      gr.addColorStop(0, warm ? 'rgba(196,164,116,.16)' : 'rgba(120,134,140,.13)');
+      gr.addColorStop(1, 'rgba(196,164,116,0)');
+      g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // pinceladas secas horizontales/diagonales con borde roto
+    for (let i = 0; i < 240; i++) {
+      const x = rng() * S, y = rng() * S, len = 14 + rng() * 74;
+      const ang = (rng() - .5) * .5 + (rng() < .22 ? .8 : 0);
+      const dark = rng() < .55;
+      g.strokeStyle = dark ? 'rgba(96,74,52,' + (.05 + rng() * .11) + ')'
+        : 'rgba(255,250,232,' + (.06 + rng() * .13) + ')';
+      g.lineWidth = .7 + rng() * 3.4; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(x, y);
+      const segs = 3 + Math.floor(rng() * 3);
+      for (let k = 1; k <= segs; k++) {
+        if (rng() < .24) { // hueco de pincel seco
+          g.moveTo(x + Math.cos(ang) * len * k / segs, y + Math.sin(ang) * len * k / segs);
+        } else {
+          g.lineTo(x + Math.cos(ang) * len * k / segs + (rng() - .5) * 3,
+            y + Math.sin(ang) * len * k / segs + (rng() - .5) * 3);
+        }
+      }
+      g.stroke();
+    }
+    // fibras del papel
+    g.lineWidth = .6;
+    for (let i = 0; i < 900; i++) {
+      const x = rng() * S, y = rng() * S, a = rng() * TAU, l = 2 + rng() * 6;
+      g.strokeStyle = rng() < .5 ? 'rgba(150,126,92,.20)' : 'rgba(255,252,240,.24)';
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+    }
+    // grano fino + motas de pigmento
+    const id = g.getImageData(0, 0, S, S), d = id.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const n = (rng() - .5) * 26;
+      d[i] += n; d[i + 1] += n * .94; d[i + 2] += n * .84;
+    }
+    g.putImageData(id, 0, 0);
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = 'rgba(84,62,42,' + (.10 + rng() * .25) + ')';
+      g.beginPath(); g.arc(rng() * S, rng() * S, .5 + rng() * 1.5, 0, TAU); g.fill();
+    }
+    paperTile = c;
+    return c;
+  }
+
+  // Pinta encima de un sprite ya dibujado (coordenadas del canvas, SS aplicado).
+  function paintOver(c, seed) {
+    const g = c.getContext('2d'), W = c.width, H = c.height;
+    const rng = rngFrom(seed);
+    g.save();
+    g.globalCompositeOperation = 'source-atop';
+    // 1) lavados de acuarela: el color deja de ser plano
+    const washes = ['rgba(150,96,58,', 'rgba(88,104,110,', 'rgba(196,164,116,',
+      'rgba(110,74,88,', 'rgba(70,88,64,', 'rgba(240,226,196,'];
+    for (let i = 0; i < 16; i++) {
+      const x = rng() * W, y = rng() * H, r = (9 + rng() * 34) * SPRITE_SS;
+      const gr = g.createRadialGradient(x, y, 1, x, y, r);
+      const col = washes[Math.floor(rng() * washes.length)];
+      gr.addColorStop(0, col + (.05 + rng() * .10) + ')');
+      gr.addColorStop(.72, col + (.03 + rng() * .05) + ')');
+      gr.addColorStop(1, col + '0)');
+      g.fillStyle = gr;
+      g.beginPath(); g.ellipse(x, y, r, r * (.45 + rng() * .5), rng() * TAU, 0, TAU); g.fill();
+    }
+    // 2) pinceladas visibles siguiendo la forma (claras y oscuras)
+    g.lineCap = 'round';
+    for (let i = 0; i < 84; i++) {
+      const x = rng() * W, y = rng() * H;
+      const len = (7 + rng() * 30) * SPRITE_SS;
+      const ang = (rng() - .5) * 1.15 + (rng() < .3 ? 1.25 : 0); // sesgo vertical/diagonal
+      const light = rng() < .42;
+      g.strokeStyle = light ? 'rgba(255,246,222,' + (.05 + rng() * .13) + ')'
+        : 'rgba(38,28,24,' + (.05 + rng() * .14) + ')';
+      g.lineWidth = (.6 + rng() * 2.6) * SPRITE_SS;
+      g.beginPath(); g.moveTo(x, y);
+      const mx = x + Math.cos(ang) * len * .5 + (rng() - .5) * 5 * SPRITE_SS;
+      const my = y + Math.sin(ang) * len * .5 + (rng() - .5) * 5 * SPRITE_SS;
+      if (rng() < .3) g.moveTo(mx, my); // hueco de pincel seco
+      g.quadraticCurveTo(mx, my, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      g.stroke();
+    }
+    // 3) tramado de tinta en la mitad inferior/derecha (sombra pintada)
+    g.strokeStyle = 'rgba(40,30,26,.16)'; g.lineWidth = .8 * SPRITE_SS;
+    g.beginPath();
+    for (let i = 0; i < 46; i++) {
+      const x = W * (.34 + rng() * .66), y = H * (.3 + rng() * .7);
+      const l = (6 + rng() * 15) * SPRITE_SS;
+      g.moveTo(x, y); g.lineTo(x + l * .62, y + l * .78);
+    }
+    g.stroke();
+    // 4) grano de papel encima de todo el dibujo
+    const tile = getPaperTile();
+    if (tile) {
+      g.globalAlpha = .25;
+      const pat = g.createPattern(tile, 'repeat');
+      g.save();
+      g.translate(-rng() * 200, -rng() * 200); g.scale(.55, .55);
+      g.fillStyle = pat; g.fillRect(0, 0, (W + 200) / .55, (H + 200) / .55);
+      g.restore(); g.globalAlpha = 1;
+    }
+    // 5) erosión de pincel seco: el pigmento no cubre del todo
+    g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 120; i++) {
+      const x = rng() * W, y = rng() * H;
+      g.fillStyle = 'rgba(0,0,0,' + (.10 + rng() * .30) + ')';
+      g.beginPath();
+      g.ellipse(x, y, (.5 + rng() * 1.9) * SPRITE_SS, (.4 + rng() * 1.1) * SPRITE_SS,
+        rng() * TAU, 0, TAU);
+      g.fill();
+    }
+    g.restore();
+    return c;
+  }
+
+  // Compone el sprite final: borde de tinta irregular + dibujo pintado.
+  function composePainted(raw, seed) {
+    const W = raw.width, H = raw.height;
+    const sil = makeCanvas(W, H), sg = sil.getContext('2d');
+    sg.drawImage(raw, 0, 0);
+    sg.globalCompositeOperation = 'source-in';
+    sg.fillStyle = 'rgba(44,34,30,.92)'; sg.fillRect(0, 0, W, H);
+    const out = makeCanvas(W, H), og = out.getContext('2d');
+    const rng = rngFrom(seed ^ 0x5f3a);
+    og.globalAlpha = .20;
+    for (let i = 0; i < 6; i++) { // contorno tembloroso, no línea vectorial
+      const a = i / 6 * TAU, d = (.4 + rng() * .55) * SPRITE_SS;
+      og.drawImage(sil, Math.cos(a) * d, Math.sin(a) * d);
+    }
+    og.globalAlpha = 1;
+    og.drawImage(raw, 0, 0);
+    return out;
+  }
+
+  // box: {w,h,ax,ay} en unidades de mundo; drawFn pinta con origen en el ancla.
+  function paintedSprite(key, box, drawFn) {
+    let spr = spriteCache.get(key);
+    if (spr) { spriteCache.delete(key); spriteCache.set(key, spr); return spr; }
+    const raw = makeCanvas(box.w * SPRITE_SS, box.h * SPRITE_SS);
+    const g = raw.getContext('2d');
+    g.setTransform(SPRITE_SS, 0, 0, SPRITE_SS, box.ax * SPRITE_SS, box.ay * SPRITE_SS);
+    drawFn(g);
+    spr = composePainted(paintOver(raw, seedNum(key)), seedNum(key));
+    spriteCache.set(key, spr);
+    if (spriteCache.size > SPRITE_CACHE_MAX) {
+      spriteCache.delete(spriteCache.keys().next().value);
+    }
+    return spr;
+  }
+  function blitPainted(ctx, spr, box, x, y, dir) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(dir || 1, 1);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(spr, -box.ax, -box.ay, box.w, box.h);
+    ctx.restore();
+  }
+  const q = (v, step) => Math.round(v / step) * step;
+
+  const PLAYER_BOX = { w: 146, h: 94, ax: 60, ay: 88 };
+  // Pre-generación en tiempo idle del ciclo del jugador: que ningún frame
+  // de zancada/ataque se genere en mitad de la acción y dé un tirón.
+  let warmStarted = false;
+  function warmPlayerSprites() {
+    if (warmStarted || typeof document === 'undefined') return;
+    warmStarted = true;
+    const jobs = [];
+    for (const running of [false, true]) for (let f = 0; f < 12; f++)
+      jobs.push({ dir: 1, walk: f / 12 * TAU, moving: true, running, crouch: false,
+        vy: 0, weapon: true, groundY: 999, attack: 0, push: 0, loot: 0, hurt: 0, time: 0 });
+    for (let f = 0; f < 6; f++)
+      jobs.push({ dir: 1, walk: 0, moving: false, running: false, crouch: false,
+        vy: 0, weapon: true, groundY: 999, attack: Math.max(.08, 1 - f / 6),
+        push: 0, loot: 0, hurt: 0, time: 0 });
+    const step = () => {
+      for (let n = 0; n < 2 && jobs.length; n++) {
+        const o = jobs.shift();
+        const frame = o.moving ? Math.floor(o.walk / TAU * 12) : -1;
+        const key = ['p', frame, o.running ? 1 : 0, 0, 1,
+          o.attack > 0 ? Math.max(.08, q(o.attack, 1 / 6)) : 0, 0, 0, 0, 0,
+          o.moving ? 1 : 0, frame < 0 ? 0 : 0].join('|');
+        if (!spriteCache.has(key))
+          paintedSprite(key, PLAYER_BOX, g => drawPlayerBase(g, 0, 0,
+            Object.assign({}, o, { noShadow: true })));
+      }
+      if (jobs.length) schedule();
+    };
+    const schedule = () => {
+      if (typeof requestIdleCallback === 'function')
+        requestIdleCallback(step, { timeout: 900 });
+      else setTimeout(step, 60);
+    };
+    schedule();
+  }
+
+  function drawPlayer(ctx, x, y, o) {
+    warmPlayerSprites();
+    drawShadow(ctx, x, o.groundY == null ? y : o.groundY, 30, .36);
+    if (typeof document === 'undefined') return drawPlayerBase(ctx, x, y, o);
+    // Frame de animación cuantizado: 12 pasos de zancada, ataque en 6, etc.
+    const air = o.vy !== 0 && o.vy != null;
+    const frame = o.moving && !air
+      ? Math.floor((((o.walk % TAU) + TAU) % TAU) / TAU * 12) : -1;
+    const o2 = Object.assign({}, o, {
+      dir: 1, noShadow: true, groundY: 999,
+      walk: frame >= 0 ? frame / 12 * TAU : 0,
+      time: q(o.time || 0, .22),
+      attack: o.attack > 0 ? Math.max(.08, q(o.attack, 1 / 6)) : 0,
+      push: o.push > 0 ? Math.max(.25, q(o.push, .34)) : 0,
+      loot: o.loot > 0 ? 1 : 0,
+      hurt: o.hurt > 0 ? 1 : 0,
+      vy: air ? (o.vy < 0 ? -60 : 60) : 0
+    });
+    const key = ['p', frame, o.running ? 1 : 0, o.crouch ? 1 : 0, o.weapon ? 1 : 0,
+      o2.attack, o2.push, o2.loot, o2.hurt, o2.vy, o.moving ? 1 : 0,
+      frame < 0 ? o2.time : 0].join('|');
+    const spr = paintedSprite(key, PLAYER_BOX, g => drawPlayerBase(g, 0, 0, o2));
+    blitPainted(ctx, spr, PLAYER_BOX, x, y, o.dir || 1);
+  }
+
+  const ZOMBIE_BOX = { w: 126, h: 94, ax: 58, ay: 88 };
+  function drawZombie(ctx, x, y, o) {
+    drawShadow(ctx, x, y, o.down || o.dead ? 52 : 30, .34);
+    if (typeof document === 'undefined') return drawZombieBase(ctx, x, y, o);
+    const variant = o.variant || 0;
+    const state = o.dead ? 'dead' : o.down ? 'down' : o.state === 'chase' ? 'chase' : 'wander';
+    const speed = state === 'chase' ? 7.2 : 3.3;
+    const frame = state === 'dead' ? 0
+      : Math.floor((((o.time || 0) * speed + variant * 1.73) % TAU + TAU) % TAU / TAU * 10);
+    const o2 = Object.assign({}, o, {
+      dir: 1, noShadow: true, noGrr: true,
+      time: state === 'dead' ? 0 : (frame / 10 * TAU - variant * 1.73) / speed,
+      atk: o.atk > 0 ? Math.max(.2, q(o.atk, .34)) : 0
+    });
+    const key = ['z', variant, Math.round((o.hue == null ? 90 : o.hue) / 24),
+      state, frame, o2.atk].join('|');
+    const spr = paintedSprite(key, ZOMBIE_BOX, g => drawZombieBase(g, 0, 0, o2));
+    blitPainted(ctx, spr, ZOMBIE_BOX, x, y, o.dir || 1);
+    if (state === 'chase') { // gruñido sin espejar, encima del sprite
+      ctx.save(); ctx.translate(x + 17 * (o.dir || 1), y - 63); ctx.rotate(-.07 * (o.dir || 1));
+      ctx.font = 'italic 700 10.5px Georgia,"Times New Roman",serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(233,223,201,.88)'; ctx.lineWidth = 3.4;
+      ctx.strokeText('¡grr…!', 0, 0);
+      ctx.fillStyle = '#7d2e2a'; ctx.fillText('¡grr…!', 0, 0);
+      ctx.restore();
+    }
+  }
+
+  const PROP_BOX = { w: 104, h: 88, ax: 52, ay: 82 };
+  function drawContainer(ctx, x, y, kind, looted, time) {
+    drawShadow(ctx, x, y, 34, .28);
+    if (typeof document === 'undefined') return drawContainerBase(ctx, x, y, kind, looted, time);
+    const key = 'c|' + kind + '|' + (looted ? 1 : 0);
+    const spr = paintedSprite(key, PROP_BOX,
+      g => drawContainerBase(g, 0, 0, kind, looted, 0, true));
+    blitPainted(ctx, spr, PROP_BOX, x, y, 1);
+    if (!looted) { // destello animado fuera del sprite cacheado
+      const tw = .4 + .6 * Math.abs(Math.sin(time * 3.2 + x * .7));
+      ctx.save(); ctx.translate(x, y); ctx.globalAlpha = tw;
+      const gx = 17, gy2 = -52 + Math.sin(time * 2.6 + x) * 2.4;
+      poly(ctx, [[gx, gy2 - 6], [gx + 1.7, gy2 - 1.7], [gx + 6, gy2], [gx + 1.7, gy2 + 1.7],
+        [gx, gy2 + 6], [gx - 1.7, gy2 + 1.7], [gx - 6, gy2], [gx - 1.7, gy2 - 1.7]], '#f2e3ae');
+      ctx.restore();
+    }
+  }
+  function drawFurniture(ctx, x, y, kind, broken) {
+    drawShadow(ctx, x, y, 46, .26);
+    if (typeof document === 'undefined') return drawFurnitureBase(ctx, x, y, kind, broken);
+    const key = 'f|' + kind + '|' + (broken ? 1 : 0);
+    const spr = paintedSprite(key, PROP_BOX,
+      g => drawFurnitureBase(g, 0, 0, kind, broken, true));
+    blitPainted(ctx, spr, PROP_BOX, x, y, 1);
   }
 
   // ---------- Partículas y onomatopeyas de novela gráfica ----------
@@ -2432,6 +2743,39 @@
       gr.addColorStop(0, 'rgba(140,44,40,0)');
       gr.addColorStop(1, 'rgba(140,44,40,' + .52 * o.hurtFlash + ')');
       ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+    }
+    // Papel pintado sobre TODA la escena: fondos y props dejan de ser
+    // vectoriales; fibras, lavados y pinceladas secas en dos escalas.
+    const paper = getPaperTile();
+    if (paper) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.globalAlpha = quality === 2 ? .20 : .30;
+      ctx.save(); ctx.scale(.42, .42);
+      ctx.fillStyle = ctx.createPattern(paper, 'repeat');
+      ctx.fillRect(0, 0, W / .42, H / .42);
+      ctx.restore();
+      ctx.globalCompositeOperation = 'overlay';
+      ctx.globalAlpha = quality === 2 ? .10 : .17;
+      ctx.save(); ctx.translate(-173, -91); ctx.scale(.85, .85);
+      ctx.fillStyle = ctx.createPattern(paper, 'repeat');
+      ctx.fillRect(0, 0, W / .85 + 220, H / .85 + 120);
+      ctx.restore();
+      // bordes de la viñeta con pincel seco: tinta que no cubre del todo
+      ctx.globalCompositeOperation = 'source-over';
+      const rngE = rngFrom(777);
+      ctx.strokeStyle = 'rgba(40,30,26,.20)'; ctx.lineCap = 'round';
+      for (let i = 0; i < (quality === 2 ? 26 : 54); i++) {
+        const edge = i % 4, t = rngE();
+        const ex = edge === 0 ? t * W : edge === 1 ? W - rngE() * 7 : edge === 2 ? t * W : rngE() * 7;
+        const ey = edge === 0 ? rngE() * 7 : edge === 1 ? t * H : edge === 2 ? H - rngE() * 7 : t * H;
+        const ang = edge === 0 || edge === 2 ? (rngE() - .5) * .4 : Math.PI / 2 + (rngE() - .5) * .4;
+        const len = 12 + rngE() * 42;
+        ctx.lineWidth = .8 + rngE() * 2.6;
+        ctx.beginPath(); ctx.moveTo(ex, ey);
+        ctx.lineTo(ex + Math.cos(ang) * len, ey + Math.sin(ang) * len); ctx.stroke();
+      }
+      ctx.restore();
     }
     // viñeta fotográfica
     const vg = ctx.createRadialGradient(W / 2, H / 2, H * .4, W / 2, H / 2, H * .98);

@@ -15,9 +15,11 @@ Abre `index.html` servido por HTTP (GitHub Pages o `python3 -m http.server`). De
 
 Mapa híbrido por distritos (río con 3 puentes, costa, centro, residencial, sanitario, industrial, puerto, estación, bosque) con lugares importantes de distrito fijo y posición variable por semilla; losetas laterales por tipo (inicio, casa/piso, comercio/farmacia, bosque, calle y variantes) con plantas y escaleras, contenedores saqueables persistentes, muebles rompibles, zombis que deambulan, oyen ruido, persiguen y atacan, combate con la regla de la cabeza del diseño §6.1, salud/cansancio básicos, inventario simple y guardado en `localStorage`.
 
-## Arte cómic
+## Arte: novela gráfica pintada
 
-Presentación en `js/art.js` (sin tocar la lógica): personajes articulados con animaciones de andar/correr/agacharse/saltar/atacar/empujar/saquear/herido y zombis variados con andar arrastrado, brazos alzados, derribo con estrellitas y bocadillo «¡GRR!»; fondos detallados por tipo de loseta con parallax multicapa (interiores con papel pintado, ventanas con haces de luz, cuadros y estanterías; calles con edificios, coches, farolas y carteles; bosque en capas; costa con mar); iluminación por hora con sol/luna, fuentes de luz con resplandor, oscuridad con huecos de luz, sombras de contacto, viñeta, grano y líneas de velocidad; partículas (sangre cómic, polvo, astillas, destellos, hojas, lluvia ocasional) y onomatopeyas (¡PAM!, ¡CRAC!, ¡ZAS!); HUD, mapa, menús y portada en estilo cómic con bocadillos y cartelas. Render interno 960×540 sobre coordenadas 480×270, con calidad adaptativa si baja el framerate.
+Presentación en `js/art.js` (sin tocar la lógica): tinta cálida, acuarela y tramado, cámara cercana (vista mundo 356×200 sobre lienzo 960×540) y fondos pintados por tipo de loseta con parallax, iluminación por hora, fuentes de luz, sombras y partículas.
+
+Los personajes y el atrezo no se dibujan como vectores en pantalla: cada frame de animación (zancada en 12 pasos, ataque en 6, zombis por variante y estado, contenedores y muebles) se **pre-renderiza a un sprite fuera de pantalla y se le pinta encima** —lavados de acuarela, pinceladas visibles, tramado de sombra, grano y fibras de papel, erosión de pincel seco y borde de tinta irregular—, se cachea en un atlas LRU y en pantalla solo hay un `drawImage` por personaje. El ciclo del jugador se pre-genera en tiempo idle para que ningún frame dé un tirón en plena acción. Sobre toda la escena va además una capa de papel pintado (fibras, lavados y pinceladas secas en dos escalas) para que fondos y props tampoco se lean vectoriales. Calidad adaptativa si baja el framerate.
 
 ## Tests
 
