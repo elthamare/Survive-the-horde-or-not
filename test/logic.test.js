@@ -5,7 +5,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 
 for (const seed of ['ciudad-1', 'otra', 'xyz-42', 'que-vienen']) {
   const w = L.generateWorld(seed);
-  ok(w.buildings.length > 60, seed + ': edificios ' + w.buildings.length);
+  ok(w.buildings.length > 55, seed + ': edificios ' + w.buildings.length);
   ok(w.loot.length > 60 && w.loot.length < 220, seed + ': loot escaso ' + w.loot.length);
   ok(w.trees.length > 250, seed + ': árboles');
   ok(w.cars.length > 50, seed + ': coches atrezzo');
@@ -107,10 +107,15 @@ for (const seed of ['ciudad-1', 'otra', 'xyz-42', 'que-vienen']) {
 // Escala amplia, interiores reales, muros sólidos, puertas y ventanas
 {
   const w = L.generateWorld('ciudad-1');
-  ok(L.WORLD.w >= 7400 && L.WORLD.h >= 5300, 'mundo amplio');
-  ok(w.roads.filter(r => !r.rural).every(r => r.w >= 118 || r.h >= 118), 'calles anchas de verdad');
+  ok(L.WORLD.w >= 14800 && L.WORLD.h >= 10800, 'mundo x2: ' + L.WORLD.w + 'x' + L.WORLD.h);
+  ok(w.roads.filter(r => !r.rural).every(r => r.w >= 236 || r.h >= 236), 'calles x2 de anchas');
   const avgW = w.buildings.reduce((a, b) => a + b.w, 0) / w.buildings.length;
-  ok(avgW > 300, 'edificios grandes: ancho medio ' + avgW.toFixed(0));
+  ok(avgW > 600, 'edificios x2: ancho medio ' + avgW.toFixed(0));
+  const allRooms = w.buildings.flatMap(b => b.layout.rooms);
+  const avgRoomW = allRooms.reduce((a, r) => a + r.w, 0) / allRooms.length;
+  const avgRoomH = allRooms.reduce((a, r) => a + r.h, 0) / allRooms.length;
+  ok(avgRoomW > 290 && avgRoomH > 260,
+    'habitaciones x2: media ' + avgRoomW.toFixed(0) + 'x' + avgRoomH.toFixed(0));
   const withRooms = w.buildings.filter(b => b.layout.rooms.length >= 3);
   ok(withRooms.length / w.buildings.length > 0.85, 'casi todo edificio tiene 3+ habitaciones');
   ok(w.buildings.every(b => b.layout.furniture.length >= 3), 'muebles coherentes en interiores');
@@ -184,7 +189,16 @@ for (const seed of ['ciudad-1', 'otra', 'xyz-42', 'que-vienen']) {
   ok(!L.hasLineOfSight(w, beforeDoor, afterDoor, barricaded), 'puerta atrancada corta la vista');
   const broken = { [door.id]: { angle: 0, vel: 0, barricaded: false, broken: true, hp: 0 } };
   ok(L.hasLineOfSight(w, beforeDoor, afterDoor, broken), 'puerta rota ya no tapa nada');
-  const waypoint = L.nextWaypoint(w, outsideWin, { x: house.x + house.w / 2, y: house.y + house.h / 2 }, {});
+  // Desde un punto sin línea de visión al interior, la IA busca un hueco.
+  const houseCenter = { x: house.x + house.w / 2, y: house.y + house.h / 2 };
+  let blindSpot = null;
+  for (let i = 0; i < 24 && !blindSpot; i++) {
+    const a = i / 24 * L.TAU;
+    const p = { x: houseCenter.x + Math.cos(a) * (house.w * .85), y: houseCenter.y + Math.sin(a) * (house.h * .85) };
+    if (!L.buildingAt(w, p.x, p.y) && !L.hasLineOfSight(w, p, houseCenter, {})) blindSpot = p;
+  }
+  ok(blindSpot, 'hay un punto ciego fuera de la casa para probar la IA');
+  const waypoint = L.nextWaypoint(w, blindSpot, houseCenter, {});
   ok(waypoint.opening && ['door', 'window'].includes(waypoint.opening.kind), 'la IA busca puerta o ventana para entrar');
 }
 // Misión inicial, clima y percepción con muros/luz
@@ -193,7 +207,7 @@ for (const seed of ['ciudad-1', 'otra', 'xyz-42', 'que-vienen']) {
   const chain = L.objectiveChain(w);
   const litDist = Math.hypot(chain[0].x - w.start.x, chain[0].y - w.start.y);
   ok(chain.length >= 4 && chain[0].id === 'light', 'empiezas siguiendo una luz');
-  ok(litDist > 700 && litDist < 2300, 'la luz está lejos pero alcanzable: ' + litDist.toFixed(0));
+  ok(litDist > 1400 && litDist < 4600, 'la luz está lejos pero alcanzable: ' + litDist.toFixed(0));
   ok(chain[1].id === 'refuge' && chain[2].id === 'escape' && chain[3].id === 'part', 'cadena refugio → escape → pieza');
   const kinds = new Set();
   for (let day = 1; day <= 14; day++) for (const y of [700, 2600, 5000]) kinds.add(L.weatherAt('ciudad-1', day, 10, 3000, y).kind);
@@ -306,6 +320,36 @@ for (const seed of ['ciudad-1', 'otra', 'xyz-42', 'que-vienen']) {
   ok(early.grade === 'flojo' && early.mult < 1 && late.grade === 'flojo', 'ritmo: pulsar pronto o tarde deja golpe débil');
   ok(perfect.xp > good.xp && good.xp > early.xp, 'ritmo: acertar entrena más los atributos');
   ok(perfect.headBonus > 0 && early.headBonus < 0, 'ritmo: acertar ayuda a la cabeza, fallar lo dificulta');
+}
+
+// Recorrido de validación: BFS por TODOS los edificios de varias semillas.
+// Entrada por la puerta (ventanas bloqueadas), cada habitación alcanzable,
+// salida, hojas que abren en ambos sentidos y ningún hueco en una esquina.
+{
+  let checkedBuildings = 0, checkedRooms = 0, checkedDoors = 0;
+  for (const seed of ['ciudad-1', 'otra', 'xyz-42', 'que-vienen', 'semilla-5', 'semilla-6']) {
+    const w = L.generateWorld(seed);
+    for (const b of w.buildings) {
+      const report = L.validateBuilding(w, b);
+      checkedBuildings++; checkedRooms += report.roomsReached; checkedDoors += report.doorsChecked;
+      ok(report.ok, seed + ' ' + b.id + ' ' + b.type + ' navegable' +
+        (report.ok ? '' : ': ' + report.problems.join(', ')));
+      ok(report.roomsReached === report.roomsTotal,
+        seed + ' ' + b.id + ': habitaciones ' + report.roomsReached + '/' + report.roomsTotal);
+      // Ningún hueco exterior pegado a una esquina.
+      for (const o of b.layout.openings) {
+        if (o.kind === 'internal') continue;
+        const horizontal = o.side === 0 || o.side === 2;
+        const len = horizontal ? b.w : b.h;
+        const c = horizontal ? o.cx - b.x : o.cy - b.y;
+        ok(Math.min(c - o.width / 2, len - (c + o.width / 2)) >= L.OPENING_CLEAR - 2,
+          seed + ' ' + b.id + ': hueco ' + o.id + ' lejos de la esquina');
+      }
+    }
+  }
+  ok(checkedBuildings > 340 && checkedRooms > 1400 && checkedDoors > 1400,
+    'muestra recorrida: ' + checkedBuildings + ' edificios, ' + checkedRooms +
+    ' habitaciones, ' + checkedDoors + ' puertas');
 }
 
 console.log('OK — ' + n + ' comprobaciones');

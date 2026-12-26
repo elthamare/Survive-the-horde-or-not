@@ -11,21 +11,23 @@
   function hashSeed(str) { let h = 2166136261; const s = String(str); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function mulberry(seed) { let a = seed >>> 0; return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-  // Escala deliberadamente amplia: cruzar una calle ancha es exponerse de verdad.
-  const WORLD = { w: 7600, h: 5500 };
+  // Escala amplia x2 (26 dic, segunda vuelta): habitaciones, edificios y
+  // espacios abiertos duplican su tamaño lineal; jugadores y NPC no cambian.
+  // Cruzar una calle ancha sigue siendo exponerse de verdad.
+  const WORLD = { w: 15200, h: 11000 };
   const WALL = 16;
   // Entorno apagado a propósito: lo interactuable (muros, puertas, loot, coches)
   // se dibuja saturado y con borde fuerte para que resalte sobre este fondo.
   const DISTRICTS = [
-    { id: 'centro', name: 'Centro', x: 3050, y: 1800, w: 1600, h: 1250, color: '#8d8474' },
-    { id: 'residencial', name: 'Residencial', x: 1350, y: 1500, w: 1700, h: 1550, color: '#85907a' },
-    { id: 'sanitario', name: 'Sanitario', x: 4600, y: 1350, w: 1250, h: 1100, color: '#8b979a' },
-    { id: 'industrial', name: 'Industrial', x: 4800, y: 2550, w: 1550, h: 1250, color: '#83776c' },
-    { id: 'puerto', name: 'Puerto', x: 2950, y: 3850, w: 2200, h: 950, color: '#758a90' },
-    { id: 'estacion', name: 'Estación', x: 1200, y: 3200, w: 1550, h: 950, color: '#867a80' },
-    { id: 'bosque', name: 'Bosque y colinas', x: 350, y: 200, w: 6900, h: 1250, color: '#61755c' },
-    { id: 'granjas', name: 'Granjas', x: 350, y: 1350, w: 1100, h: 2650, color: '#939a78' },
-    { id: 'costa', name: 'Costa', x: 350, y: 4750, w: 6900, h: 550, color: '#c4b896' },
+    { id: 'centro', name: 'Centro', x: 6100, y: 3600, w: 3200, h: 2500, color: '#8d8474' },
+    { id: 'residencial', name: 'Residencial', x: 2700, y: 3000, w: 3400, h: 3100, color: '#85907a' },
+    { id: 'sanitario', name: 'Sanitario', x: 9200, y: 2700, w: 2500, h: 2200, color: '#8b979a' },
+    { id: 'industrial', name: 'Industrial', x: 9600, y: 5100, w: 3100, h: 2500, color: '#83776c' },
+    { id: 'puerto', name: 'Puerto', x: 5900, y: 7700, w: 4400, h: 1900, color: '#758a90' },
+    { id: 'estacion', name: 'Estación', x: 2400, y: 6400, w: 3100, h: 1900, color: '#867a80' },
+    { id: 'bosque', name: 'Bosque y colinas', x: 700, y: 400, w: 13800, h: 2500, color: '#61755c' },
+    { id: 'granjas', name: 'Granjas', x: 700, y: 2700, w: 2200, h: 5300, color: '#939a78' },
+    { id: 'costa', name: 'Costa', x: 700, y: 9500, w: 13800, h: 1100, color: '#c4b896' },
   ];
   const BUILDING_TYPES = {
     casa: { label: 'Casa', loot: ['comida', 'bebida', 'tela', 'palo'], beds: 1 },
@@ -102,23 +104,28 @@
     const p = pad || 0;
     return a.x - p < b.x + b.w && a.x + a.w + p > b.x && a.y - p < b.y + b.h && a.y + a.h + p > b.y;
   }
+  // Margen libre mínimo entre el borde de un hueco (puerta/ventana) y una
+  // esquina, un cruce de muros o un mueble: la hoja abatible (64-66) tiene
+  // que poder abrir en ambos sentidos y una persona (r=17) pasar sin rozar.
+  const OPENING_CLEAR = 62;
   function makeLayout(b, rnd) {
     const leaves = [], partitions = [];
-    const depth = b.w * b.h > 46000 ? 2 : 1;
+    const area = b.w * b.h;
+    const depth = area > 680000 ? 3 : area > 184000 ? 2 : 1;
     (function split(rect, d) {
-      if (d <= 0 || (rect.w < 228 && rect.h < 208)) { leaves.push(rect); return; }
+      if (d <= 0 || (rect.w < 456 && rect.h < 416)) { leaves.push(rect); return; }
       const vertical = rect.w >= rect.h;
       const ratio = 0.43 + rnd() * 0.16;
       if (vertical) {
         const x = rect.x + rect.w * ratio;
-        if (x - rect.x < 104 || rect.x + rect.w - x < 104) { leaves.push(rect); return; }
-        partitions.push({ orientation: 'v', x, y1: rect.y, y2: rect.y + rect.h, door: { cx: x, cy: rect.y + rect.h * (0.3 + rnd() * 0.4) } });
+        if (x - rect.x < 208 || rect.x + rect.w - x < 208) { leaves.push(rect); return; }
+        partitions.push({ orientation: 'v', x, y1: rect.y, y2: rect.y + rect.h });
         split({ x: rect.x, y: rect.y, w: x - rect.x, h: rect.h }, d - 1);
         split({ x, y: rect.y, w: rect.x + rect.w - x, h: rect.h }, d - 1);
       } else {
         const y = rect.y + rect.h * ratio;
-        if (y - rect.y < 96 || rect.y + rect.h - y < 96) { leaves.push(rect); return; }
-        partitions.push({ orientation: 'h', y, x1: rect.x, x2: rect.x + rect.w, door: { cx: rect.x + rect.w * (0.3 + rnd() * 0.4), cy: y } });
+        if (y - rect.y < 192 || rect.y + rect.h - y < 192) { leaves.push(rect); return; }
+        partitions.push({ orientation: 'h', y, x1: rect.x, x2: rect.x + rect.w });
         split({ x: rect.x, y: rect.y, w: rect.w, h: y - rect.y }, d - 1);
         split({ x: rect.x, y, w: rect.w, h: rect.y + rect.h - y }, d - 1);
       }
@@ -127,14 +134,49 @@
     const names = roomNames(b.type);
     const rooms = leaves.map((r, i) => ({ name: names[i % names.length], x: r.x, y: r.y, w: r.w, h: r.h }));
 
+    // Puntos donde un muro interior toca otro muro (esquinas en T): ningún
+    // hueco puede caer cerca de ellos o la hoja chocaría al abrir.
+    function junctionsOn(axis, fixed) {
+      // axis 'h': muro horizontal en y=fixed; devuelve x de los cruces.
+      // axis 'v': muro vertical en x=fixed; devuelve y de los cruces.
+      const pts = [];
+      for (const p of partitions) {
+        if (axis === 'h' && p.orientation === 'v' && Math.abs(p.y1 - fixed) < 1) pts.push(p.x);
+        if (axis === 'h' && p.orientation === 'v' && Math.abs(p.y2 - fixed) < 1) pts.push(p.x);
+        if (axis === 'v' && p.orientation === 'h' && Math.abs(p.x1 - fixed) < 1) pts.push(p.y);
+        if (axis === 'v' && p.orientation === 'h' && Math.abs(p.x2 - fixed) < 1) pts.push(p.y);
+      }
+      return pts;
+    }
+    // Elige el centro de un hueco sobre un tramo [a,c] del muro, lejos de los
+    // extremos y de los cruces, cerca de la posición preferida si se puede.
+    function pickCenter(a, c, width, avoid, prefer) {
+      const lo = a + width / 2 + OPENING_CLEAR, hi = c - width / 2 - OPENING_CLEAR;
+      if (hi < lo) return null;
+      let best = null, bestScore = Infinity;
+      for (let i = 0; i <= 40; i++) {
+        const v = lo + (hi - lo) * i / 40;
+        let clear = Math.min(v - a, c - v) - width / 2;
+        for (const p of avoid) clear = Math.min(clear, Math.abs(v - p) - width / 2);
+        if (clear < OPENING_CLEAR - 1) continue;
+        const score = Math.abs(v - prefer) - clear * 0.35;
+        if (score < bestScore) { bestScore = score; best = v; }
+      }
+      return best;
+    }
+    // Puertas interiores: nunca en esquinas ni junto a cruces en T.
+    for (const p of partitions) {
+      if (p.orientation === 'v') {
+        const cy = pickCenter(p.y1, p.y2, 64, junctionsOn('v', p.x), (p.y1 + p.y2) / 2 + (rnd() - 0.5) * (p.y2 - p.y1) * 0.4);
+        p.door = { cx: p.x, cy: cy == null ? (p.y1 + p.y2) / 2 : cy };
+      } else {
+        const cx = pickCenter(p.x1, p.x2, 64, junctionsOn('h', p.y), (p.x1 + p.x2) / 2 + (rnd() - 0.5) * (p.x2 - p.x1) * 0.4);
+        p.door = { cx: cx == null ? (p.x1 + p.x2) / 2 : cx, cy: p.y };
+      }
+    }
+
     const openings = [];
     let oid = 0;
-    function sidePoint(side, t) {
-      if (side === 0) return { cx: b.x + b.w * t, cy: b.y };
-      if (side === 1) return { cx: b.x + b.w, cy: b.y + b.h * t };
-      if (side === 2) return { cx: b.x + b.w * t, cy: b.y + b.h };
-      return { cx: b.x, cy: b.y + b.h * t };
-    }
     function addOpening(kind, side, cx, cy, width) {
       const horizontal = side === 0 || side === 2 || side === 'h';
       const o = { id: b.id + '-o' + (oid++), building: b.id, kind, side, cx, cy, width,
@@ -142,19 +184,36 @@
         w: horizontal ? width : 36, h: horizontal ? 36 : width };
       openings.push(o); return o;
     }
-    const doorT = 0.34 + rnd() * 0.32;
-    const dp = sidePoint(b.doorSide, doorT);
-    const door = addOpening('door', b.doorSide, dp.cx, dp.cy, 66);
+    // Huecos exteriores sobre un lado, lejos de esquinas, de los cruces con
+    // muros interiores y de los demás huecos del mismo lado.
+    function sideAvoid(side) {
+      if (side === 0) return junctionsOn('h', b.y);
+      if (side === 2) return junctionsOn('h', b.y + b.h);
+      if (side === 3) return junctionsOn('v', b.x);
+      return junctionsOn('v', b.x + b.w);
+    }
+    function placeOnSide(kind, side, width, preferT) {
+      const horizontal = side === 0 || side === 2;
+      const a = horizontal ? b.x : b.y, c = horizontal ? b.x + b.w : b.y + b.h;
+      const avoid = sideAvoid(side).concat(openings
+        .filter(o => o.side === side)
+        .map(o => horizontal ? o.cx : o.cy));
+      const v = pickCenter(a, c, width, avoid, a + (c - a) * preferT);
+      if (v == null) return null;
+      const cx = horizontal ? v : (side === 1 ? b.x + b.w : b.x);
+      const cy = horizontal ? (side === 0 ? b.y : b.y + b.h) : v;
+      return addOpening(kind, side, cx, cy, width);
+    }
+    const door = placeOnSide('door', b.doorSide, 66, 0.34 + rnd() * 0.32) ||
+      addOpening('door', b.doorSide, b.x + b.w / 2, b.y + b.h, 66);
     if (b.type !== 'cueva') {
       for (let side = 0; side < 4; side++) {
         const len = side % 2 === 0 ? b.w : b.h;
-        let count = len > 430 ? 2 : 1;
-        if (b.type === 'almacen' || b.type === 'taller') count = len > 380 ? 1 : 0;
+        let count = len > 860 ? 2 : 1;
+        if (b.type === 'almacen' || b.type === 'taller') count = len > 760 ? 1 : 0;
         for (let i = 0; i < count; i++) {
-          const t = count === 1 ? 0.3 + rnd() * 0.4 : (i === 0 ? 0.24 + rnd() * 0.12 : 0.66 + rnd() * 0.12);
-          if (side === b.doorSide && Math.abs(t - doorT) < 0.3) continue;
-          const p = sidePoint(side, t);
-          addOpening('window', side, p.cx, p.cy, b.type === 'iglesia' ? 48 : 56);
+          const t = count === 1 ? 0.3 + rnd() * 0.4 : (i === 0 ? 0.26 + rnd() * 0.1 : 0.66 + rnd() * 0.1);
+          placeOnSide('window', side, b.type === 'iglesia' ? 48 : 56, t);
         }
       }
     }
@@ -192,26 +251,34 @@
     }
 
     const furniture = [];
+    function rectDistToPoint(rect, x, y) {
+      const dx = Math.max(rect.x - x, 0, x - (rect.x + rect.w));
+      const dy = Math.max(rect.y - y, 0, y - (rect.y + rect.h));
+      return Math.hypot(dx, dy);
+    }
     for (const room of rooms) {
       const kinds = furnitureKinds(room.name, b.type);
-      const wanted = clamp(Math.round(room.w * room.h / 19000), 2, 5);
+      const wanted = clamp(Math.round(room.w * room.h / 42000), 3, 7);
       let placed = 0;
-      for (let attempt = 0; attempt < 150 && placed < wanted; attempt++) {
+      for (let attempt = 0; attempt < 220 && placed < wanted; attempt++) {
         const kind = kinds[(placed + attempt) % kinds.length];
         const size = FURNITURE_SIZE[kind] || [70, 46];
         const side = Math.floor(rnd() * 4);
         const swap = side === 1 || side === 3;
-        const w = Math.min((swap ? size[1] : size[0]) * 0.78, room.w - 40);
-        const h = Math.min((swap ? size[0] : size[1]) * 0.78, room.h - 40);
+        const w = Math.min((swap ? size[1] : size[0]) * 0.78, room.w - 48);
+        const h = Math.min((swap ? size[0] : size[1]) * 0.78, room.h - 48);
         if (w < 28 || h < 24) continue;
         let x, y;
-        if (side === 0) { x = room.x + 20 + rnd() * Math.max(1, room.w - w - 40); y = room.y + 20; }
-        else if (side === 2) { x = room.x + 20 + rnd() * Math.max(1, room.w - w - 40); y = room.y + room.h - h - 20; }
-        else if (side === 3) { x = room.x + 20; y = room.y + 20 + rnd() * Math.max(1, room.h - h - 40); }
-        else { x = room.x + room.w - w - 20; y = room.y + 20 + rnd() * Math.max(1, room.h - h - 40); }
+        if (side === 0) { x = room.x + 24 + rnd() * Math.max(1, room.w - w - 48); y = room.y + 24; }
+        else if (side === 2) { x = room.x + 24 + rnd() * Math.max(1, room.w - w - 48); y = room.y + room.h - h - 24; }
+        else if (side === 3) { x = room.x + 24; y = room.y + 24 + rnd() * Math.max(1, room.h - h - 48); }
+        else { x = room.x + room.w - w - 24; y = room.y + 24 + rnd() * Math.max(1, room.h - h - 48); }
         const rect = { kind, x, y, w, h, room: room.name, solid: true };
-        if (furniture.some(f => rectsOverlap(rect, f, 4))) continue;
-        if (openings.some(o => rectsOverlap(rect, o, 8))) continue;
+        if (furniture.some(f => rectsOverlap(rect, f, 6))) continue;
+        // Fuera del barrido de las hojas y de la boca de puertas/ventanas:
+        // un mueble pegado a la puerta la dejaba imposible de abrir.
+        if (openings.some(o => rectDistToPoint(rect, o.cx, o.cy) <
+            (o.kind === 'window' ? 84 : o.width + OPENING_CLEAR))) continue;
         furniture.push(rect); placed++;
       }
     }
@@ -226,30 +293,244 @@
       const y = room.y + 42 + rnd() * Math.max(10, room.h - 84);
       if (b.layout.walls.some(w => pointInRect(x, y, w, 26))) continue;
       if (b.layout.furniture.some(f => pointInRect(x, y, f, 24))) continue;
-      if (b.layout.openings.some(o => Math.hypot(x - o.cx, y - o.cy) < 54)) continue;
+      if (b.layout.openings.some(o => Math.hypot(x - o.cx, y - o.cy) < 76)) continue;
       return { x, y, room: room.name };
     }
     const room = b.layout.rooms[0];
     return { x: room.x + room.w / 2, y: room.y + room.h / 2, room: room.name };
   }
 
+  // Recorrido de validación de un edificio: BFS en rejilla desde la calle,
+  // entrando por la puerta (ventanas bloqueadas a propósito: la entrada
+  // tiene que funcionar por la puerta), hasta cada habitación y de vuelta.
+  // También comprueba que ninguna hoja choque al abrir en ambos sentidos,
+  // que ningún hueco caiga en una esquina y que los accesos estén libres.
+  function validateBuilding(world, b) {
+    const problems = [];
+    const neighbors = (world && world.buildings ? world.buildings : [])
+      .filter(o => o.id !== b.id && o.x < b.x + b.w + 240 && o.x + o.w > b.x - 240 &&
+        o.y < b.y + b.h + 240 && o.y + o.h > b.y - 240);
+    const cars = (world && world.cars ? world.cars : [])
+      .filter(c => Math.abs(c.x - (b.x + b.w / 2)) < b.w / 2 + 260 && Math.abs(c.y - (b.y + b.h / 2)) < b.h / 2 + 260);
+    const trees = (world && world.trees ? world.trees : [])
+      .filter(t => t.x > b.x - 240 && t.x < b.x + b.w + 240 && t.y > b.y - 240 && t.y < b.y + b.h + 240);
+    const solidRects = b.layout.walls.concat(b.layout.furniture);
+    for (const nb of neighbors) for (const w of nb.layout.walls) solidRects.push(w);
+    for (const c of cars) solidRects.push(carRect(c));
+    for (let i = solidRects.length - 1; i >= 0; i--) {
+      const r = solidRects[i];
+      if (r.x + r.w < b.x - 220 || r.x > b.x + b.w + 220 || r.y + r.h < b.y - 220 || r.y > b.y + b.h + 220) {
+        solidRects.splice(i, 1);
+      }
+    }
+    const windowRects = b.layout.openings.filter(o => o.kind === 'window');
+    function walkable(x, y, blockWindows) {
+      const probe = { x, y, vx: 0, vy: 0, r: 17, speed: 0 };
+      for (const rect of solidRects) resolveCircleRect(probe, rect);
+      if (Math.hypot(probe.x - x, probe.y - y) >= 0.5) return false;
+      if (blockWindows) for (const o of windowRects) if (pointInRect(x, y, o, 12)) return false;
+      for (const t of trees) if (Math.hypot(x - t.x, y - t.y) < 15 + 17) return false;
+      return true;
+    }
+    const door = b.layout.openings.find(o => o.kind === 'door');
+    if (!door) return { ok: false, problems: ['sin-puerta'], roomsReached: 0, roomsTotal: b.layout.rooms.length };
+    const outward = door.side === 0 ? { x: 0, y: -1 } : door.side === 1 ? { x: 1, y: 0 } :
+      door.side === 2 ? { x: 0, y: 1 } : { x: -1, y: 0 };
+    // Esquinas: ningún hueco exterior pegado a una esquina del edificio.
+    for (const o of b.layout.openings) {
+      if (o.kind === 'internal') {
+        let cornerDist = Infinity;
+        for (const r of b.layout.rooms) for (const [cx, cy] of [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]]) {
+          cornerDist = Math.min(cornerDist, Math.hypot(o.cx - cx, o.cy - cy));
+        }
+        if (cornerDist < o.width / 2 + OPENING_CLEAR - 2) problems.push('puerta-interior-en-esquina:' + o.id);
+      } else {
+        const horizontal = o.side === 0 || o.side === 2;
+        const len = horizontal ? b.w : b.h;
+        const c = horizontal ? o.cx - b.x : o.cy - b.y;
+        if (Math.min(c - o.width / 2, len - (c + o.width / 2)) < OPENING_CLEAR - 2) {
+          problems.push('hueco-en-esquina:' + o.id);
+        }
+      }
+    }
+    // Hojas: barrido en ambos sentidos sin chocar con muebles ni muros.
+    let doorsChecked = 0;
+    for (const o of b.layout.openings) {
+      if (!isDoorKind(o)) continue;
+      doorsChecked++;
+      for (const angle of [-1.92, -1.35, -0.85, -0.42, 0.42, 0.85, 1.35, 1.92]) {
+        const leaf = leafSegment(o, { angle });
+        const dx = leaf.x2 - leaf.x1, dy = leaf.y2 - leaf.y1;
+        const len = Math.hypot(dx, dy) || 1;
+        const seg = { x: leaf.x1 + dx / len * 7, y: leaf.y1 + dy / len * 7 };
+        const tip = { x: leaf.x2, y: leaf.y2 };
+        // El muro de la propia bisagra no cuenta: abierta del todo, la hoja
+        // se apoya contra él, que es justo lo que hace una puerta real.
+        const hitRect = solidRects.some(rect =>
+          !pointInRect(leaf.x1, leaf.y1, rect, 10) && segmentIntersectsRect(seg, tip, rect));
+        const hitTree = trees.some(t => {
+          const tt = clamp(((t.x - seg.x) * dx + (t.y - seg.y) * dy) / (len * len), 0, 1);
+          return Math.hypot(t.x - (seg.x + dx * tt), t.y - (seg.y + dy * tt)) < 16;
+        });
+        if (hitRect || hitTree) { problems.push('hoja-bloqueada:' + o.id); break; }
+      }
+    }
+    // BFS desde la calle con las ventanas bloqueadas.
+    const cell = 24, pad = 190;
+    const x0 = b.x - pad, y0 = b.y - pad;
+    const cols = Math.ceil((b.w + pad * 2) / cell), rows = Math.ceil((b.h + pad * 2) / cell);
+    const walk = new Uint8Array(cols * rows).fill(1);
+    function markRect(rect, pad) {
+      const ix0 = Math.max(0, Math.floor((rect.x - pad - x0) / cell));
+      const ix1 = Math.min(cols - 1, Math.floor((rect.x + rect.w + pad - x0) / cell));
+      const iy0 = Math.max(0, Math.floor((rect.y - pad - y0) / cell));
+      const iy1 = Math.min(rows - 1, Math.floor((rect.y + rect.h + pad - y0) / cell));
+      for (let iy = iy0; iy <= iy1; iy++) for (let ix = ix0; ix <= ix1; ix++) {
+        const cx = x0 + ix * cell + cell / 2, cy = y0 + iy * cell + cell / 2;
+        const dx = Math.max(rect.x - cx, 0, cx - (rect.x + rect.w));
+        const dy = Math.max(rect.y - cy, 0, cy - (rect.y + rect.h));
+        if (Math.hypot(dx, dy) < pad) walk[iy * cols + ix] = 0;
+      }
+    }
+    for (const rect of solidRects) markRect(rect, 17);
+    for (const o of windowRects) markRect(o, 12);
+    for (const t of trees) markRect({ x: t.x - 15, y: t.y - 15, w: 30, h: 30 }, 17);
+    const startX = door.cx + outward.x * 155, startY = door.cy + outward.y * 155;
+    let start = -1, startDist = Infinity;
+    for (let iy = 0; iy < rows; iy++) for (let ix = 0; ix < cols; ix++) {
+      if (!walk[iy * cols + ix]) continue;
+      const d = Math.hypot(x0 + ix * cell + cell / 2 - startX, y0 + iy * cell + cell / 2 - startY);
+      if (d < startDist) { startDist = d; start = iy * cols + ix; }
+    }
+    const visited = new Uint8Array(cols * rows);
+    if (start < 0 || startDist > 90) {
+      problems.push('acceso-exterior-bloqueado');
+    } else {
+      const queue = [start]; visited[start] = 1;
+      for (let qi = 0; qi < queue.length; qi++) {
+        const cur = queue[qi], cx = cur % cols, cy = Math.floor(cur / cols);
+        for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) {
+          if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+          const ni = ny * cols + nx;
+          if (walk[ni] && !visited[ni]) { visited[ni] = 1; queue.push(ni); }
+        }
+      }
+    }
+    function visitedNear(x, y, radius) {
+      const r = Math.ceil((radius || 42) / cell);
+      const cx = Math.floor((x - x0) / cell), cy = Math.floor((y - y0) / cell);
+      for (let iy = cy - r; iy <= cy + r; iy++) for (let ix = cx - r; ix <= cx + r; ix++) {
+        if (ix < 0 || iy < 0 || ix >= cols || iy >= rows) continue;
+        if (visited[iy * cols + ix] &&
+            Math.hypot(x0 + ix * cell + cell / 2 - x, y0 + iy * cell + cell / 2 - y) <= (radius || 42)) return true;
+      }
+      return false;
+    }
+    let roomsReached = 0;
+    for (const room of b.layout.rooms) {
+      let reached = false;
+      const ix0 = Math.max(0, Math.floor((room.x + 28 - x0) / cell));
+      const ix1 = Math.min(cols - 1, Math.floor((room.x + room.w - 28 - x0) / cell));
+      const iy0 = Math.max(0, Math.floor((room.y + 28 - y0) / cell));
+      const iy1 = Math.min(rows - 1, Math.floor((room.y + room.h - 28 - y0) / cell));
+      for (let iy = iy0; iy <= iy1 && !reached; iy++) for (let ix = ix0; ix <= ix1; ix++) {
+        if (visited[iy * cols + ix]) { reached = true; break; }
+      }
+      if (reached) roomsReached++;
+      else problems.push('habitacion-inaccesible:' + room.name);
+    }
+    if (!visitedNear(door.cx - outward.x * 66, door.cy - outward.y * 66, 46)) problems.push('no-se-entra-por-la-puerta');
+    if (!visitedNear(door.cx + outward.x * 66, door.cy + outward.y * 66, 46)) problems.push('no-se-sale-por-la-puerta');
+    for (const o of b.layout.openings) {
+      if (o.kind === 'internal') {
+        const g = doorGeometry(o);
+        const a = { x: o.cx - g.normal.x * 66, y: o.cy - g.normal.y * 66 };
+        const c = { x: o.cx + g.normal.x * 66, y: o.cy + g.normal.y * 66 };
+        if (!visitedNear(a.x, a.y, 46) || !visitedNear(c.x, c.y, 46)) {
+          problems.push('puerta-interior-no-cruza:' + o.id);
+        }
+      } else if (o.kind === 'window') {
+        const n = o.side === 0 ? { x: 0, y: -1 } : o.side === 1 ? { x: 1, y: 0 } :
+          o.side === 2 ? { x: 0, y: 1 } : { x: -1, y: 0 };
+        const inside = { x: o.cx - n.x * 64, y: o.cy - n.y * 64 };
+        const outside = { x: o.cx + n.x * 42, y: o.cy + n.y * 42 };
+        if (!walkable(inside.x, inside.y, false) || !walkable(outside.x, outside.y, false)) {
+          problems.push('ventana-bloqueada:' + o.id);
+        }
+      }
+    }
+    return { ok: problems.length === 0, problems, roomsReached,
+      roomsTotal: b.layout.rooms.length, doorsChecked };
+  }
+
   function generateWorld(seedStr) {
     const seed = hashSeed(seedStr || 'que-vienen'); const rnd = mulberry(seed);
+    // Calles x2 de anchas y separadas: cruzarlas expone, sin ser tedioso.
     const roads = [];
-    for (let x = 1450; x <= 6250; x += 800) roads.push({ x, y: 1200, w: 118, h: 3700, vertical: true });
-    for (let y = 1450; y <= 4650; y += 800) roads.push({ x: 1050, y, w: 5500, h: 118, vertical: false });
-    roads.push({ x: 350, y: 900, w: 6900, h: 68, vertical: false, rural: true });
-    roads.push({ x: 900, y: 900, w: 68, h: 3300, vertical: true, rural: true });
-    const river = { x: 6600, y: 0, w: 280, h: WORLD.h };
-    const bridges = [{ x: 6500, y: 1900, w: 480, h: 128 }, { x: 6500, y: 3900, w: 480, h: 128 }];
+    for (let x = 2900; x <= 12500; x += 1600) roads.push({ x, y: 2400, w: 236, h: 7400, vertical: true });
+    for (let y = 2900; y <= 9300; y += 1600) roads.push({ x: 2100, y, w: 11000, h: 236, vertical: false });
+    roads.push({ x: 700, y: 1800, w: 13800, h: 136, vertical: false, rural: true });
+    roads.push({ x: 1800, y: 1800, w: 136, h: 6600, vertical: true, rural: true });
+    const river = { x: 13200, y: 0, w: 560, h: WORLD.h };
+    const bridges = [{ x: 13000, y: 3800, w: 960, h: 256 }, { x: 13000, y: 7800, w: 960, h: 256 }];
     const buildings = [], loot = [], trees = [], cars = [], lamps = [], puddles = [];
     let bid = 0, lid = 0;
+    // Zona de acceso reservada frente a cada puerta: ningún edificio, árbol
+    // o coche posterior puede tapar la entrada ni el barrido de la hoja.
+    function doorApproachRect(b) {
+      const o = b.layout && b.layout.openings.find(x => x.kind === 'door');
+      if (!o) return null;
+      const depth = 200, halfW = 92;
+      if (o.side === 0) return { x: o.cx - halfW, y: o.cy - depth, w: halfW * 2, h: depth };
+      if (o.side === 2) return { x: o.cx - halfW, y: o.cy, w: halfW * 2, h: depth };
+      if (o.side === 3) return { x: o.cx - depth, y: o.cy - halfW, w: depth, h: halfW * 2 };
+      return { x: o.cx, y: o.cy - halfW, w: depth, h: halfW * 2 };
+    }
+    function sideClearance(x, y, w, h, side) {
+      const cx = side === 3 ? x : side === 1 ? x + w : x + w / 2;
+      const cy = side === 0 ? y : side === 2 ? y + h : y + h / 2;
+      const dir = side === 0 ? { x: 0, y: -1 } : side === 1 ? { x: 1, y: 0 } :
+        side === 2 ? { x: 0, y: 1 } : { x: -1, y: 0 };
+      let clear = 460;
+      for (let d = 60; d <= 460; d += 50) {
+        const px = cx + dir.x * d, py = cy + dir.y * d;
+        if (px < 160 || py < 160 || px > WORLD.w - 160 || py > WORLD.h - 160) { clear = d; break; }
+        if (px > river.x - 40 && px < river.x + river.w + 40) { clear = d; break; }
+        if (buildings.some(b => px > b.x - 14 && px < b.x + b.w + 14 && py > b.y - 14 && py < b.y + b.h + 14)) {
+          clear = d; break;
+        }
+      }
+      // Puerta a la calle: mejor que puerta a un callejón entre edificios.
+      const rx = cx + dir.x * 130, ry = cy + dir.y * 130;
+      if (roads.some(r => rx >= r.x - 80 && rx <= r.x + r.w + 80 && ry >= r.y - 80 && ry <= r.y + r.h + 80)) clear += 190;
+      return clear;
+    }
     function addBuilding(type, x, y, w, h, district) {
       const t = BUILDING_TYPES[type];
       const b = { id: 'b' + (bid++), type, label: t.label, x, y, w, h, district,
-        doorSide: Math.floor(rnd() * 4), beds: t.beds || 0, important: !!t.important,
+        doorSide: 2, beds: t.beds || 0, important: !!t.important,
         hue: Math.floor(rnd() * 360), seed: rnd(), lit: false };
-      b.layout = makeLayout(b, rnd);
+      // La puerta mira hacia donde hay sitio de verdad, no a una esquina ni
+      // contra el edificio de enfrente. Cada intento de interior se valida
+      // con el recorrido BFS; si la entrada falla, se prueba otro lado.
+      const sides = [0, 1, 2, 3]
+        .map(side => ({ side, score: sideClearance(x, y, w, h, side) + rnd() * 90 }))
+        .sort((a, c) => c.score - a.score).map(e => e.side);
+      let bestLayout = null, bestProblems = Infinity, sideIdx = 0;
+      for (let attempt = 0; attempt < 10; attempt++) {
+        b.doorSide = sides[sideIdx % sides.length];
+        const layoutRnd = mulberry(hashSeed(String(seedStr) + '-layout-' + b.id + '-' + attempt));
+        b.layout = makeLayout(b, layoutRnd);
+        const report = validateBuilding({ buildings, cars: [], trees: [] }, b);
+        if (report.problems.length < bestProblems) {
+          bestProblems = report.problems.length; bestLayout = b.layout;
+          b._doorSide = b.doorSide;
+        }
+        if (report.ok) break;
+        if (attempt >= 2 && report.problems.every(pr => pr.startsWith('ventana'))) break;
+        if (report.problems.some(pr => /acceso|no-se-entra|no-se-sale|hoja/.test(pr))) sideIdx++;
+      }
+      b.layout = bestLayout; b.doorSide = b._doorSide; delete b._doorSide;
       buildings.push(b);
       const pool = t.loot.slice();
       const n = type === 'hospital' ? 3 : (rnd() < 0.72 ? 1 : 2);
@@ -260,54 +541,60 @@
       }
       return b;
     }
-    function overlaps(x, y, w, h, pad) {
-      if (x < 220 || y < 180 || x + w > WORLD.w - 220 || y + h > WORLD.h - 180) return true;
-      if (x + w > river.x - 50 && x < river.x + river.w + 50) return true;
-      for (const r of roads) if (x - pad < r.x + r.w && x + w + pad > r.x && y - pad < r.y + r.h && y + h + pad > r.y) return true;
-      for (const b of buildings) if (x - pad < b.x + b.w && x + w + pad > b.x && y - pad < b.y + b.h && y + h + pad > b.y) return true;
+    function overlaps(x, y, w, h) {
+      if (x < 340 || y < 280 || x + w > WORLD.w - 340 || y + h > WORLD.h - 280) return true;
+      if (x + w > river.x - 90 && x < river.x + river.w + 90) return true;
+      for (const r of roads) if (x - 36 < r.x + r.w && x + w + 36 > r.x && y - 36 < r.y + r.h && y + h + 36 > r.y) return true;
+      // Entre edificios, callejón mínimo de 76: cabe una persona y el acceso
+      // a cualquier ventana de la fachada de enfrente.
+      for (const b of buildings) {
+        if (x - 76 < b.x + b.w && x + w + 76 > b.x && y - 76 < b.y + b.h && y + h + 76 > b.y) return true;
+        const approach = doorApproachRect(b);
+        if (approach && rectsOverlap({ x, y, w, h }, approach, 6)) return true;
+      }
       return false;
     }
     function place(type, district, w, h) {
-      // Candidatos pegados a manzanas y a edificios ya puestos: casas grandes,
-      // calles anchas y aun así una ciudad densa, sin huecos imposibles.
-      const xs = new Set([district.x + 36, district.x + district.w - w - 36]);
-      const ys = new Set([district.y + 36, district.y + district.h - h - 36]);
+      // Candidatos pegados a manzanas y a edificios ya puestos: edificios x2,
+      // calles anchas y espacios abiertos amplios, sin tapar puertas ajenas.
+      const xs = new Set([district.x + 72, district.x + district.w - w - 72]);
+      const ys = new Set([district.y + 72, district.y + district.h - h - 72]);
       for (const r of roads) {
-        if (r.vertical) { xs.add(r.x - w - 36); xs.add(r.x + r.w + 36); }
-        else { ys.add(r.y - h - 36); ys.add(r.y + r.h + 36); }
+        if (r.vertical) { xs.add(r.x - w - 72); xs.add(r.x + r.w + 72); }
+        else { ys.add(r.y - h - 72); ys.add(r.y + r.h + 72); }
       }
-      for (const b of buildings) { xs.add(b.x - w - 34); xs.add(b.x + b.w + 34); ys.add(b.y - h - 34); ys.add(b.y + b.h + 34); }
-      const candX = [...xs].filter(x => x >= district.x - 50 && x <= district.x + district.w - w + 50);
-      const candY = [...ys].filter(y => y >= district.y - 50 && y <= district.y + district.h - h + 50);
+      for (const b of buildings) { xs.add(b.x - w - 84); xs.add(b.x + b.w + 84); ys.add(b.y - h - 84); ys.add(b.y + b.h + 84); }
+      const candX = [...xs].filter(x => x >= district.x - 90 && x <= district.x + district.w - w + 90);
+      const candY = [...ys].filter(y => y >= district.y - 90 && y <= district.y + district.h - h + 90);
       const combos = [];
       for (const x of candX) for (const y of candY) combos.push([x, y]);
       for (let i = combos.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [combos[i], combos[j]] = [combos[j], combos[i]]; }
       for (let i = 0; i < Math.min(combos.length, 2200); i++) {
-        const x = combos[i][0] + (rnd() - 0.5) * 22;
-        const y = combos[i][1] + (rnd() - 0.5) * 22;
-        if (!overlaps(x, y, w, h, 12)) return addBuilding(type, x, y, w, h, district.id);
+        const x = combos[i][0] + (rnd() - 0.5) * 36;
+        const y = combos[i][1] + (rnd() - 0.5) * 36;
+        if (!overlaps(x, y, w, h)) return addBuilding(type, x, y, w, h, district.id);
       }
       for (let tries = 0; tries < 500; tries++) {
-        const x = district.x + 36 + rnd() * Math.max(50, district.w - w - 72);
-        const y = district.y + 36 + rnd() * Math.max(50, district.h - h - 72);
-        if (!overlaps(x, y, w, h, 12)) return addBuilding(type, x, y, w, h, district.id);
+        const x = district.x + 72 + rnd() * Math.max(80, district.w - w - 144);
+        const y = district.y + 72 + rnd() * Math.max(80, district.h - h - 144);
+        if (!overlaps(x, y, w, h)) return addBuilding(type, x, y, w, h, district.id);
       }
       return null;
     }
     const D = id => DISTRICTS.find(d => d.id === id);
-    const hospital = place('hospital', D('sanitario'), 560, 400);
-    place('farmacia', D('sanitario'), 340, 260); place('farmacia', D('centro'), 340, 260); place('farmacia', D('residencial'), 340, 260);
-    place('armeria', D('centro'), 360, 280); place('comisaria', D('centro'), 430, 330);
-    place('supermercado', D('residencial'), 560, 400); place('supermercado', D('centro'), 560, 400);
-    place('ferreteria', D('industrial'), 410, 320); place('iglesia', D('residencial'), 430, 540);
-    const refugio1 = place('refugio', D('residencial'), 470, 360);
-    const refugio2 = place('refugio', D('bosque'), 430, 340);
-    const startHome = place('piso', D('residencial'), 360, 290) || buildings[0];
+    const hospital = place('hospital', D('sanitario'), 1120, 800);
+    place('farmacia', D('sanitario'), 680, 520); place('farmacia', D('centro'), 680, 520); place('farmacia', D('residencial'), 680, 520);
+    place('armeria', D('centro'), 720, 560); place('comisaria', D('centro'), 860, 660);
+    place('supermercado', D('residencial'), 1120, 800); place('supermercado', D('centro'), 1120, 800);
+    place('ferreteria', D('industrial'), 820, 640); place('iglesia', D('residencial'), 860, 1080);
+    const refugio1 = place('refugio', D('residencial'), 940, 720);
+    const refugio2 = place('refugio', D('bosque'), 860, 680);
+    const startHome = place('piso', D('residencial'), 720, 580) || buildings[0];
     const escapes = [
-      { id: 'helicoptero', label: '🚁 Helicóptero (hospital)', x: hospital ? hospital.x + hospital.w / 2 : 5200, y: hospital ? hospital.y + 70 : 1550, part: 'bateria', specialist: 'Piloto Sara' },
-      { id: 'barco', label: '⛵ Barco (puerto)', x: 4800 + rnd() * 700, y: 4920, part: 'helice', specialist: 'Capitán Iker' },
-      { id: 'tren', label: '🚂 Tren (estación)', x: 1750 + rnd() * 700, y: 3650, part: 'valvula', specialist: 'Maquinista Bruno' },
-      { id: 'globo', label: '🎈 Globo (campo de fiestas)', x: 1250 + rnd() * 900, y: 760, part: 'lona', specialist: 'Vera' },
+      { id: 'helicoptero', label: '🚁 Helicóptero (hospital)', x: hospital ? hospital.x + hospital.w / 2 : 10400, y: hospital ? hospital.y + 140 : 3100, part: 'bateria', specialist: 'Piloto Sara' },
+      { id: 'barco', label: '⛵ Barco (puerto)', x: 9600 + rnd() * 1400, y: 9840, part: 'helice', specialist: 'Capitán Iker' },
+      { id: 'tren', label: '🚂 Tren (estación)', x: 3500 + rnd() * 1400, y: 7300, part: 'valvula', specialist: 'Maquinista Bruno' },
+      { id: 'globo', label: '🎈 Globo (campo de fiestas)', x: 2500 + rnd() * 1800, y: 1520, part: 'lona', specialist: 'Vera' },
     ];
     const fill = [
       ['centro', ['oficina', 'piso', 'piso', 'casa'], 36], ['residencial', ['casa', 'casa', 'piso', 'casa'], 44],
@@ -318,7 +605,7 @@
     for (const [did, types, count] of fill) for (let i = 0; i < count; i++) {
       const type = types[Math.floor(rnd() * types.length)];
       const big = type === 'almacen' || type === 'taller';
-      place(type, D(did), big ? 405 : 242 + rnd() * 98, big ? 312 : 208 + rnd() * 82);
+      place(type, D(did), big ? 810 : 484 + rnd() * 196, big ? 624 : 416 + rnd() * 164);
     }
     // Piezas de escape dentro de edificios coherentes, no flotando en la calle.
     const partHosts = [['bateria', ['taller', 'almacen']], ['helice', ['almacen', 'taller']], ['valvula', ['taller', 'ferreteria']], ['lona', ['almacen', 'casa']]];
@@ -332,56 +619,79 @@
     const start = { x: startHome.x + startHome.w / 2, y: startHome.y + startHome.h / 2, building: startHome.id };
     const refuges = [refugio1, refugio2].filter(Boolean);
     const litDistance = b => Math.hypot(b.x + b.w / 2 - start.x, b.y + b.h / 2 - start.y);
-    let litBuilding = refuges.filter(b => litDistance(b) >= 800 && litDistance(b) <= 2150)
-      .sort((a, b) => Math.abs(litDistance(a) - 1450) - Math.abs(litDistance(b) - 1450))[0];
+    let litBuilding = refuges.filter(b => litDistance(b) >= 1600 && litDistance(b) <= 4300)
+      .sort((a, b) => Math.abs(litDistance(a) - 2900) - Math.abs(litDistance(b) - 2900))[0];
     if (!litBuilding) {
       const candidates = buildings.filter(b => b.id !== startHome.id && ['casa', 'piso', 'refugio', 'cabana'].includes(b.type))
-        .sort((a, b) => Math.abs(litDistance(a) - 1450) - Math.abs(litDistance(b) - 1450));
+        .sort((a, b) => Math.abs(litDistance(a) - 2900) - Math.abs(litDistance(b) - 2900));
       litBuilding = candidates[0] || refuges[0] || buildings[1];
     }
     if (litBuilding) litBuilding.lit = true;
 
+    const approaches = buildings.map(doorApproachRect).filter(Boolean);
+    const inApproach = (x, y, pad) => approaches.some(r => pointInRect(x, y, r, pad || 0));
     for (let i = 0; i < 1250; i++) {
       const inForest = rnd() < 0.62;
-      const x = inForest ? 260 + rnd() * 6800 : 320 + rnd() * 6250;
-      const y = inForest ? 180 + rnd() * 1120 : 1300 + rnd() * 3500;
-      if (x > river.x - 60) continue;
+      const x = inForest ? 520 + rnd() * 13600 : 640 + rnd() * 12500;
+      const y = inForest ? 360 + rnd() * 2240 : 2600 + rnd() * 7000;
+      if (x > river.x - 90) continue;
+      if (inApproach(x, y, 46)) continue;
       let bad = false;
-      for (const r of roads) if (x > r.x - 34 && x < r.x + r.w + 34 && y > r.y - 34 && y < r.y + r.h + 34) { bad = true; break; }
-      if (!bad) for (const b of buildings) if (x > b.x - 42 && x < b.x + b.w + 42 && y > b.y - 42 && y < b.y + b.h + 42) { bad = true; break; }
+      for (const r of roads) if (x > r.x - 60 && x < r.x + r.w + 60 && y > r.y - 60 && y < r.y + r.h + 60) { bad = true; break; }
+      if (!bad) for (const b of buildings) if (x > b.x - 98 && x < b.x + b.w + 98 && y > b.y - 98 && y < b.y + b.h + 98) { bad = true; break; }
       if (!bad) trees.push({ x, y, r: 34 + rnd() * 42, s: rnd() });
     }
     for (const road of roads) {
       const len = road.vertical ? road.h : road.w;
-      for (let d = 180; d < len; d += 560) {
-        const side = (Math.floor(d / 560) % 2) ? -18 : road.w + 18;
+      for (let d = 360; d < len; d += 1120) {
+        const side = (Math.floor(d / 1120) % 2) ? -30 : road.w + 30;
         lamps.push(road.vertical ? { x: road.x + side, y: road.y + d } : { x: road.x + d, y: road.y + side });
       }
-      for (let i = 0; i < len / 420; i++) {
+      for (let i = 0; i < len / 840; i++) {
         puddles.push(road.vertical
-          ? { x: road.x + 18 + rnd() * (road.w - 36), y: road.y + rnd() * road.h, rx: 26 + rnd() * 42, ry: 10 + rnd() * 18 }
-          : { x: road.x + rnd() * road.w, y: road.y + 18 + rnd() * (road.h - 36), rx: 34 + rnd() * 54, ry: 10 + rnd() * 18 });
+          ? { x: road.x + 26 + rnd() * (road.w - 52), y: road.y + rnd() * road.h, rx: 30 + rnd() * 48, ry: 12 + rnd() * 20 }
+          : { x: road.x + rnd() * road.w, y: road.y + 26 + rnd() * (road.h - 52), rx: 40 + rnd() * 62, ry: 12 + rnd() * 20 });
       }
     }
-    for (let i = 0; i < 96; i++) {
+    for (let i = 0; i < 140; i++) {
       const road = roads[Math.floor(rnd() * Math.min(roads.length, 12))];
-      const lane = rnd() < 0.5 ? 30 : road.w - 30;
-      const x = road.vertical ? road.x + lane : road.x + 90 + rnd() * (road.w - 180);
-      const y = road.vertical ? road.y + 90 + rnd() * (road.h - 180) : road.y + lane;
-      cars.push({ x, y, angle: road.vertical ? Math.PI / 2 : 0, hue: Math.floor(rnd() * 360),
-        kind: rnd() < 0.25 ? 'furgoneta' : 'coche', s: rnd() });
+      const lane = rnd() < 0.5 ? 58 : road.w - 58;
+      const x = road.vertical ? road.x + lane : road.x + 120 + rnd() * (road.w - 240);
+      const y = road.vertical ? road.y + 120 + rnd() * (road.h - 240) : road.y + lane;
+      const car = { x, y, angle: road.vertical ? Math.PI / 2 : 0, hue: Math.floor(rnd() * 360),
+        kind: rnd() < 0.25 ? 'furgoneta' : 'coche', s: rnd() };
+      if (approaches.some(r => rectsOverlap(carRect(car), r, 18))) continue;
+      const cr = carRect(car);
+      let blocksWindow = false;
+      for (const b of buildings) {
+        if (b.x + b.w < cr.x - 90 || b.x > cr.x + cr.w + 90 || b.y + b.h < cr.y - 90 || b.y > cr.y + cr.h + 90) continue;
+        for (const o of b.layout.openings) {
+          if (o.kind !== 'window') continue;
+          const n = o.side === 0 ? { x: 0, y: -1 } : o.side === 1 ? { x: 1, y: 0 } :
+            o.side === 2 ? { x: 0, y: 1 } : { x: -1, y: 0 };
+          const px = o.cx + n.x * 42, py = o.cy + n.y * 42;
+          const dx = Math.max(cr.x - px, 0, px - (cr.x + cr.w));
+          const dy = Math.max(cr.y - py, 0, py - (cr.y + cr.h));
+          if (Math.hypot(dx, dy) < 24) { blocksWindow = true; break; }
+        }
+        if (blocksWindow) break;
+      }
+      if (blocksWindow) continue;
+      cars.push(car);
       if (rnd() < 0.3) loot.push({ id: 'l' + (lid++), item: ['comida', 'bebida', 'cinta', 'metal'][Math.floor(rnd() * 4)],
-        x: x + (road.vertical ? 58 : 0), y: y + (road.vertical ? 0 : 58), building: null });
+        x: x + (road.vertical ? 86 : 0), y: y + (road.vertical ? 0 : 86), building: null });
     }
     const bikes = [];
     for (let i = 0; i < 10; i++) {
       const road = roads[Math.floor(rnd() * 12)];
+      const bx = road.vertical ? road.x - 44 : road.x + rnd() * road.w;
+      const by = road.vertical ? road.y + rnd() * road.h : road.y - 44;
+      if (inApproach(bx, by, 30)) continue;
       bikes.push({ id: 'bike' + i, kind: i < 7 ? 'bicicleta' : 'patines',
-        x: road.vertical ? road.x - 28 : road.x + rnd() * road.w,
-        y: road.vertical ? road.y + rnd() * road.h : road.y - 28, angle: rnd() * TAU });
+        x: bx, y: by, angle: rnd() * TAU });
     }
     const hordes = [];
-    for (let i = 0; i < 9; i++) hordes.push({ x: 800 + rnd() * 5600, y: 650 + rnd() * 4100,
+    for (let i = 0; i < 9; i++) hordes.push({ x: 1600 + rnd() * 11200, y: 1300 + rnd() * 8200,
       size: 12 + Math.floor(rnd() * 70), angle: rnd() * TAU, interest: 0, tx: 0, ty: 0 });
     return { seed: seedStr, districts: DISTRICTS, roads, river, bridges, buildings, loot, trees, cars, lamps, puddles,
       bikes, hordes, escapes, start, refuges: refuges.map(b => b.id), litBuilding: litBuilding ? litBuilding.id : null };
@@ -804,7 +1114,7 @@
       const ds = isDoorKind(o) ? doorStateFor(o, doors) : null;
       const st = o.kind === 'window' ? 'window' : ds.broken ? 'broken' : ds.barricaded ? 'barricaded' : 'swing';
       const score = Math.hypot(e.x - o.cx, e.y - o.cy) + Math.hypot(target.x - o.cx, target.y - o.cy) +
-        (o.kind === 'window' ? 190 : st === 'swing' ? 26 : 0) + (st === 'barricaded' ? 520 : 0) + (penalty || 0);
+        (o.kind === 'window' ? 320 : st === 'swing' ? 40 : 0) + (st === 'barricaded' ? 820 : 0) + (penalty || 0);
       candidates.push({ x: o.cx, y: o.cy, opening: o, state: st, score, final: false });
     }
     if (fromBuilding && toBuilding && fromBuilding.id === toBuilding.id) {
@@ -817,7 +1127,7 @@
       // Rodear el edificio que bloquea por una esquina.
       for (const b of world.buildings) {
         if (!b.layout.walls.some(w => segmentIntersectsRect(e, target, w))) continue;
-        for (const [x, y] of [[b.x - 46, b.y - 46], [b.x + b.w + 46, b.y - 46], [b.x - 46, b.y + b.h + 46], [b.x + b.w + 46, b.y + b.h + 46]]) {
+        for (const [x, y] of [[b.x - 78, b.y - 78], [b.x + b.w + 78, b.y - 78], [b.x - 78, b.y + b.h + 78], [b.x + b.w + 78, b.y + b.h + 78]]) {
           candidates.push({ x, y, opening: null, score: Math.hypot(e.x - x, e.y - y) + Math.hypot(target.x - x, target.y - y), final: false });
         }
       }
@@ -854,7 +1164,7 @@
   }
   function weatherAt(seedStr, day, timeH, x, y) {
     const period = Math.floor(((day || 1) * 24 + (timeH || 9)) / 6);
-    const zone = y < 1450 ? 'norte' : y > 4600 ? 'costa' : x > 4700 ? 'este' : 'centro';
+    const zone = y < 2900 ? 'norte' : y > 9200 ? 'costa' : x > 9400 ? 'este' : 'centro';
     const r = mulberry(hashSeed(String(seedStr) + '-weather-' + period + '-' + zone))();
     let kind = 'clear';
     if (zone === 'norte' && r < 0.14) kind = 'snow';
@@ -881,15 +1191,15 @@
     const partLoot = world.loot.find(l => l.item === escape.part);
     return [
       { id: 'light', label: 'Has visto una luz encendida a lo lejos. Ve hacia ella.', short: 'Sigue la luz',
-        x: lit.x + lit.w / 2, y: lit.y + lit.h / 2, building: lit.id, radius: 150 },
+        x: lit.x + lit.w / 2, y: lit.y + lit.h / 2, building: lit.id, radius: 280 },
       { id: 'refuge', label: 'Habla con quien haya en el refugio.', short: 'Habla en el refugio',
-        x: refugePoint.x, y: refugePoint.y, building: refuge.id, radius: 190 },
+        x: refugePoint.x, y: refugePoint.y, building: refuge.id, radius: 360 },
       { id: 'escape', label: 'Comprueba una vía de escape: ' + escape.label + '.', short: 'Comprueba el escape',
-        x: escape.x, y: escape.y, escape: escape.id, radius: 190 },
+        x: escape.x, y: escape.y, escape: escape.id, radius: 340 },
       { id: 'part', label: 'Busca ' + ITEMS[escape.part].label + ' para ' + escape.label + '.', short: 'Busca ' + ITEMS[escape.part].label,
-        x: partLoot ? partLoot.x : escape.x, y: partLoot ? partLoot.y : escape.y, item: escape.part, radius: 130 },
+        x: partLoot ? partLoot.x : escape.x, y: partLoot ? partLoot.y : escape.y, item: escape.part, radius: 220 },
       { id: 'return', label: 'Vuelve al escape y busca a ' + escape.specialist + '.', short: 'Vuelve al escape',
-        x: escape.x, y: escape.y, escape: escape.id, radius: 210 },
+        x: escape.x, y: escape.y, escape: escape.id, radius: 380 },
     ];
   }
   function headChance(attrs, weapon, downed, gun) {
@@ -925,7 +1235,8 @@
     doorPos, doorOpening, doorState, openingAt, traversalAt, resolveCollisions, isOpenPoint,
     segmentIntersectsRect, hasLineOfSight, openingCrossed, nextWaypoint, carRect, rectsOverlap,
     DOOR_MAX_ANGLE, makeDoorState, doorStateFor, isDoorKind, doorGeometry, leafSegment,
-    doorPush, stepDoor, occluderSegments, visibilityPolygon, pointInPolygon, segmentsCross };
+    doorPush, stepDoor, occluderSegments, visibilityPolygon, pointInPolygon, segmentsCross,
+    OPENING_CLEAR, validateBuilding };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.QueVienenLogic = api;
 })(typeof window !== 'undefined' ? window : globalThis);

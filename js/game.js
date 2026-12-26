@@ -56,7 +56,7 @@
   }
   function openPointNear(x, y, r) {
     if (L.isOpenPoint(world, x, y, r || 17, doorStates)) return { x, y };
-    for (let d = 30; d < 520; d += 30) for (let i = 0; i < 12; i++) {
+    for (let d = 30; d < 920; d += 40) for (let i = 0; i < 12; i++) {
       const a = i / 12 * L.TAU, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
       if (L.isOpenPoint(world, px, py, r || 17, doorStates)) return { x: px, y: py };
     }
@@ -65,7 +65,7 @@
   function spawnZombies() {
     zombies = [];
     const r = L.mulberry(L.hashSeed(seed + '-z'));
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 430; i++) {
       let x, y;
       if (r() < 0.2 && world.buildings.length) {
         const b = world.buildings[Math.floor(r() * world.buildings.length)];
@@ -73,10 +73,10 @@
         x = room.x + room.w / 2; y = room.y + room.h / 2;
       } else {
         const urban = r() < 0.78;
-        x = urban ? 1200 + r() * 5200 : 420 + r() * 6400;
-        y = urban ? 1300 + r() * 3600 : 350 + r() * 4600;
+        x = urban ? 2400 + r() * 10400 : 840 + r() * 12800;
+        y = urban ? 2600 + r() * 7200 : 700 + r() * 9200;
       }
-      if (Math.hypot(x - player.x, y - player.y) < 760) continue;
+      if (Math.hypot(x - player.x, y - player.y) < 1150) continue;
       const p = openPointNear(x, y, 17);
       const kind = r() < 0.07 ? 'rapido' : r() < 0.16 ? 'gordo' : r() < 0.24 ? 'casco' : 'normal';
       zombies.push({ id: 'z' + i, x: p.x, y: p.y, vx: 0, vy: 0, angle: r() * L.TAU, speed: 0,
@@ -142,7 +142,7 @@
           savedDoors[b.id] = { state: st.broken ? 'broken' : 'closed', hp: st.hp };
         }
       }
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 4, seed, looted: [...looted],
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 5, seed, looted: [...looted],
         deadZombies: [...deadZombies], doors: savedDoors, explored: [...explored],
         day, timeH, kills, survivorNo, objectiveStage,
         discovered: [...discovered], partsFound: [...partsFound],
@@ -173,7 +173,21 @@
       objectiveStage = s.objectiveStage || 0;
       discovered = new Set(s.discovered); partsFound = new Set(s.partsFound);
       let px = s.player.x, py = s.player.y;
-      if (!s.version || s.version < 3) { px *= L.WORLD.w / 5200; py *= L.WORLD.h / 3800; } // migración de escala
+      // Migración de escala: v3/v4 vivían en un mundo mitad (7600x5500) y
+      // las anteriores en 5200x3800; la posición y lo explorado se reescalan.
+      if (!s.version || s.version < 3) { px *= L.WORLD.w / 5200; py *= L.WORLD.h / 3800; }
+      else if (s.version < 5) {
+        px *= 2; py *= 2;
+        const scaled = new Set();
+        for (const key of explored) {
+          const [cx, cy] = key.split(',').map(Number);
+          if (Number.isFinite(cx) && Number.isFinite(cy)) {
+            scaled.add((cx * 2) + ',' + (cy * 2)); scaled.add((cx * 2 + 1) + ',' + (cy * 2));
+            scaled.add((cx * 2) + ',' + (cy * 2 + 1)); scaled.add((cx * 2 + 1) + ',' + (cy * 2 + 1));
+          }
+        }
+        explored = scaled;
+      }
       player = newPlayer(px, py);
       Object.assign(player, { angle: s.player.angle, health: s.player.health, fatigue: s.player.fatigue,
         attrs: s.player.attrs, xp: s.player.xp || {}, ammo: s.player.ammo });
@@ -337,7 +351,7 @@
   // que se cierra sobre ti. Pulsar el botón de golpe (o J) justo cuando el
   // anillo llega pega más fuerte, apunta mejor a la cabeza y entrena más.
   function meleeAuto(dt) {
-    player.meleeCd -= dt; player.meleeAnim = Math.max(0, player.meleeAnim - dt * 2.6);
+    player.meleeCd -= dt; player.meleeAnim = Math.max(0, player.meleeAnim - dt * 3.4);
     const best = meleeTarget();
     if (!best) { rhythm.active = false; rhythm.t = 0; rhythm.target = null; setBeat(false); return; }
     if (!rhythm.active || rhythm.target !== best) {
@@ -414,13 +428,13 @@
         else if (rnd() < .08) h.angle += (rnd() - .5) * 1.2;
         const onRoad = world.roads.some(r => h.x > r.x && h.x < r.x + r.w && h.y > r.y && h.y < r.y + r.h);
         const sp = (onRoad ? 52 : 25) * (isNight() ? 1.35 : 1);
-        h.x = clamp(h.x + Math.cos(h.angle) * sp, 260, L.WORLD.w - 260);
-        h.y = clamp(h.y + Math.sin(h.angle) * sp, 260, L.WORLD.h - 260);
+        h.x = clamp(h.x + Math.cos(h.angle) * sp, 420, L.WORLD.w - 420);
+        h.y = clamp(h.y + Math.sin(h.angle) * sp, 420, L.WORLD.h - 420);
         h.interest *= 0.94;
       }
-      if (Math.hypot(h.x - player.x, h.y - player.y) < 980 && rnd() < .5) {
+      if (Math.hypot(h.x - player.x, h.y - player.y) < 1450 && rnd() < .5) {
         for (let i = 0; i < Math.min(8, 2 + h.size / 12); i++) {
-          const a = rnd() * L.TAU, d = 720 + rnd() * 220;
+          const a = rnd() * L.TAU, d = 1080 + rnd() * 320;
           const p = openPointNear(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, 17);
           zombies.push({ id: 'hz' + Date.now() + '-' + i, x: p.x, y: p.y, vx: 0, vy: 0, angle: a + Math.PI,
             speed: 0, r: 17, kind: 'normal', state: 'investigate', tx: player.x, ty: player.y, downed: 0, hp: 3,
@@ -637,12 +651,12 @@
     updateDoors(dt);
     if (rnd() < dt * .025) moveHordes(1);
     for (const b of world.buildings) {
-      if (b.important && Math.hypot(b.x + b.w / 2 - player.x, b.y + b.h / 2 - player.y) < 760 && !discovered.has(b.id)) {
+      if (b.important && Math.hypot(b.x + b.w / 2 - player.x, b.y + b.h / 2 - player.y) < 1250 && !discovered.has(b.id)) {
         discovered.add(b.id); toast('📍 ' + b.label + ' descubierto');
       }
     }
     for (const e of world.escapes) {
-      if (Math.hypot(e.x - player.x, e.y - player.y) < 175 && !e.seen) {
+      if (Math.hypot(e.x - player.x, e.y - player.y) < 270 && !e.seen) {
         e.seen = true;
         toast(e.label + ': necesita ' + L.ITEMS[e.part].label + ' y a ' + e.specialist + '.');
       }
@@ -819,15 +833,16 @@
 
   // ---------- Arte cenital: novela gráfica pintada, cuerpos de verdad ----------
   function viewScale() {
-    // Cámara cercana: se ven ~640x360 unidades del mundo; edificios, calles
-    // e interiores se sienten grandes y cruzar una calle expone de verdad.
-    return Math.min(2.3, Math.max(W / 700, H / 360));
+    // Cámara alejada x3 respecto a la anterior (que veía ~640x360 unidades):
+    // ahora se ven ~1920x1080 del mundo x2, con contexto para planear la
+    // huida y ver venir las hordas. Personajes y NPC mantienen su tamaño.
+    return Math.max(W / 2100, H / 1080);
   }
   function prand(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
   function paperTexture(g, x, y, w, h, base, seed) {
     g.fillStyle = base; g.fillRect(x, y, w, h);
     const r = L.mulberry(L.hashSeed(seed));
-    const count = quality > 1 ? 24 : Math.min(80, Math.max(14, w * h / 16000));
+    const count = quality > 1 ? 18 : Math.min(46, Math.max(12, w * h / 42000));
     g.globalAlpha = .09;
     for (let i = 0; i < count; i++) {
       g.fillStyle = r() < .5 ? '#fff8e7' : '#2e2622';
@@ -899,13 +914,21 @@
         g.beginPath(); g.moveTo(sx, -31 * reach); g.lineTo(sx + f * 4.5, -38 * reach); g.stroke();
       }
     } else {
-      limb(g, -20, -2, -26, 7 + armSwing * .6, -23, 16 + armSwing, torsoColor, 9);
+      // Golpe corto hacia delante, con el peso del torso: nada de aspavientos
+      // ni arco de 150°. El hombro derecho se adelanta, el brazo se extiende
+      // hacia donde encarás y el palo sigue esa misma línea; luego recoge.
+      const ext = attack > 0 ? Math.pow(Math.min(1, attack), .65) : 0; // impacto ya extendido, recogida suave
+      if (attack > 0) { g.translate(0, -3.5 * ext); g.rotate(.055 * ext); }
+      limb(g, -20, -2, -26, 7 + armSwing * .6 + ext * 5, -23, 16 + armSwing + ext * 7, torsoColor, 9);
       if (attack > 0) {
-        const a = -2.3 + (1 - attack) * 2.6;
-        limb(g, 20, -2, 20 + Math.cos(a) * 15, -2 + Math.sin(a) * 15, 20 + Math.cos(a) * 27, -2 + Math.sin(a) * 27, torsoColor, 9);
+        const elbowX = 24 - ext * 3, elbowY = -6 - ext * 9;
+        const handX = 21 - ext * 5, handY = -13 - ext * 15;
+        limb(g, 20, -2, elbowX, elbowY, handX, handY, torsoColor, 9);
         g.strokeStyle = '#7a5230'; g.lineWidth = 5.5; g.lineCap = 'round';
-        g.beginPath(); g.moveTo(20 + Math.cos(a) * 24, -2 + Math.sin(a) * 24);
-        g.lineTo(20 + Math.cos(a) * 50, -2 + Math.sin(a) * 50); g.stroke();
+        g.beginPath(); g.moveTo(handX + 2, handY + 7);
+        g.lineTo(handX - ext * 4, handY - 30 - ext * 9); g.stroke();
+        g.fillStyle = skin;
+        g.beginPath(); g.arc(handX, handY, 5, 0, L.TAU); g.fill();
       } else {
         limb(g, 20, -2, 26, 7 - armSwing * .6, 23, 16 - armSwing, torsoColor, 9);
         if (kind === 'player' && weaponPower() > 0) {
@@ -914,7 +937,7 @@
         }
       }
       g.fillStyle = skin;
-      g.beginPath(); g.arc(-23, 17 + armSwing, 5, 0, L.TAU); g.fill();
+      g.beginPath(); g.arc(-23, 17 + armSwing + ext * 7, 5, 0, L.TAU); g.fill();
       if (!attack) { g.beginPath(); g.arc(23, 17 - armSwing, 5, 0, L.TAU); g.fill(); }
     }
 
@@ -1182,7 +1205,7 @@
         paperTexture(g, room.x, room.y, room.w, room.h, roomFloorColor(room.name, b.type), b.id + room.name);
         // Tablones / baldosas según estancia.
         g.strokeStyle = 'rgba(74,56,40,.22)'; g.lineWidth = 2;
-        const step = /baño|cocina/.test(room.name) ? 42 : 58;
+        const step = /baño|cocina/.test(room.name) ? 76 : 104;
         if (quality < 2) {
           for (let x = room.x + step; x < room.x + room.w; x += step) { g.beginPath(); g.moveTo(x, room.y); g.lineTo(x, room.y + room.h); g.stroke(); }
           for (let y = room.y + step; y < room.y + room.h; y += step) { g.beginPath(); g.moveTo(room.x, y); g.lineTo(room.x + room.w, y); g.stroke(); }
@@ -1192,8 +1215,8 @@
           g.beginPath(); g.roundRect(room.x + room.w * .28, room.y + room.h * .3, room.w * .44, room.h * .4, 14); g.fill();
           g.strokeStyle = 'rgba(233,223,201,.55)'; g.stroke();
         }
-        g.font = 'italic 16px Georgia'; g.textAlign = 'left';
-        g.fillStyle = 'rgba(46,38,34,.48)'; g.fillText(room.name, room.x + 18, room.y + 28);
+        g.font = 'italic 25px Georgia'; g.textAlign = 'left';
+        g.fillStyle = 'rgba(46,38,34,.48)'; g.fillText(room.name, room.x + 26, room.y + 42);
       }
       for (const f of b.layout.furniture) drawFurniture(g, f);
       // Muros interactuables: saturados, con borde oscuro grueso y cara
@@ -1219,7 +1242,7 @@
       const roof = b.type === 'cueva' ? '#716a60' : 'hsl(' + b.hue + ',16%,' + (b.important ? 44 : 39) + '%)';
       paperTexture(g, b.x, b.y, b.w, b.h, roof, b.id + 'roof');
       g.strokeStyle = 'rgba(46,38,34,.5)'; g.lineWidth = 2;
-      if (quality < 2) for (let x = b.x + 34; x < b.x + b.w; x += 42) {
+      if (quality < 2) for (let x = b.x + 52; x < b.x + b.w; x += 84) {
         g.beginPath(); g.moveTo(x, b.y + 8); g.lineTo(x, b.y + b.h - 8); g.stroke();
       }
       g.strokeStyle = 'rgba(46,38,34,.75)'; g.lineWidth = 5;
@@ -1234,13 +1257,13 @@
       g.strokeStyle = '#2e2622'; g.lineWidth = 7; g.strokeRect(b.x, b.y, b.w, b.h);
       for (const o of b.layout.openings) if (o.kind !== 'internal') drawOpening(g, b, o, false);
       if (b.lit) {
-        g.font = '30px serif'; g.textAlign = 'center';
-        g.fillText('💡', b.x + b.w / 2, b.y + 42);
+        g.font = '46px serif'; g.textAlign = 'center';
+        g.fillText('💡', b.x + b.w / 2, b.y + 62);
       }
       if (b.important && discovered.has(b.id)) {
-        g.font = 'bold 21px Georgia'; g.textAlign = 'center';
+        g.font = 'bold 33px Georgia'; g.textAlign = 'center';
         g.fillStyle = '#fff8e7'; g.strokeStyle = '#2e2622'; g.lineWidth = 4;
-        g.strokeText(b.label, b.x + b.w / 2, b.y + 34); g.fillText(b.label, b.x + b.w / 2, b.y + 34);
+        g.strokeText(b.label, b.x + b.w / 2, b.y + 50); g.fillText(b.label, b.x + b.w / 2, b.y + 50);
       }
     }
   }
@@ -1402,10 +1425,10 @@
     const dusk = !night && (timeH < 8 || timeH > 18.5);
     // Noche: círculo hasta el límite de la pantalla. Día: lejos, pero los
     // muros siguen tapando. Niebla/lluvia recortan el radio de todos.
-    let radius = night ? Math.min(vw, vh) / 2 * .99 : dusk ? 560 : 880;
+    let radius = night ? Math.min(vw, vh) / 2 * .99 : dusk ? 920 : 1380;
     if (weather) radius *= night ? Math.max(.62, weather.visionMul) : weather.visionMul;
     const coneRadius = player.flashlight
-      ? radius + (night ? radius * 1.15 : 300)
+      ? radius + (night ? radius * 1.15 : 460)
       : radius;
     const rays = quality === 0 ? 168 : quality === 1 ? 120 : 80;
     const poly = L.visibilityPolygon(world, player, radius, doorStates, {
@@ -1414,7 +1437,7 @@
     frameVision = { poly, radius, coneRadius };
     exploredMarkT -= dt || 0;
     if (exploredMarkT <= 0) {
-      exploredMarkT = .18;
+      exploredMarkT = .3;
       const cell = EXPLORE_CELL;
       const x0 = Math.floor((player.x - coneRadius) / cell), x1 = Math.floor((player.x + coneRadius) / cell);
       const y0 = Math.floor((player.y - coneRadius) / cell), y1 = Math.floor((player.y + coneRadius) / cell);
@@ -1482,12 +1505,12 @@
     }
     // Briznas, tierra y nieve acumulada en el suelo visible.
     if (quality < 2) {
-      const step = quality === 0 ? 92 : 132;
+      const step = quality === 0 ? 176 : 252;
       for (let gx = Math.floor(left / step) * step; gx < left + vw; gx += step) {
         for (let gy = Math.floor(top / step) * step; gy < top + vh; gy += step) {
           const h = prand(gx * .013 + gy * .017);
           if (h < .42) continue;
-          const x = gx + h * 58, y = gy + prand(gx + gy) * 58;
+          const x = gx + h * 110, y = gy + prand(gx + gy) * 110;
           if (weather && weather.kind === 'snow') {
             ctx.fillStyle = 'rgba(250,252,255,.5)';
             ctx.beginPath(); ctx.ellipse(x, y, 24 + h * 30, 8 + h * 9, h, 0, L.TAU); ctx.fill();
@@ -1504,22 +1527,22 @@
     ctx.fillStyle = 'rgba(190,220,228,.65)';
     for (let i = 0; i < 26; i++) {
       const y = top + ((i * 173 + performance.now() / 55) % Math.max(1, vh));
-      ctx.fillRect(world.river.x + 24 + (i * 43) % 210, y, 58, 4);
+      ctx.fillRect(world.river.x + 36 + (i * 83) % 430, y, 72, 5);
     }
     // Calles anchas con aceras: cruzarlas lleva tiempo y te deja a la vista.
     for (const r of world.roads) {
       if (r.x + r.w < left || r.x > left + vw || r.y + r.h < top || r.y > top + vh) continue;
-      ctx.fillStyle = '#948b7c'; ctx.fillRect(r.x - 22, r.y - 22, r.w + 44, r.h + 44);
+      ctx.fillStyle = '#948b7c'; ctx.fillRect(r.x - 36, r.y - 36, r.w + 72, r.h + 72);
       ctx.strokeStyle = 'rgba(74,62,50,.5)'; ctx.lineWidth = 2;
       if (quality < 2) {
-        if (r.vertical) for (let y = Math.floor(top / 92) * 92; y < top + vh; y += 92) {
-          ctx.beginPath(); ctx.moveTo(r.x - 22, y); ctx.lineTo(r.x, y); ctx.moveTo(r.x + r.w, y); ctx.lineTo(r.x + r.w + 22, y); ctx.stroke();
-        } else for (let x = Math.floor(left / 92) * 92; x < left + vw; x += 92) {
-          ctx.beginPath(); ctx.moveTo(x, r.y - 22); ctx.lineTo(x, r.y); ctx.moveTo(x, r.y + r.h); ctx.lineTo(x, r.y + r.h + 22); ctx.stroke();
+        if (r.vertical) for (let y = Math.floor(top / 150) * 150; y < top + vh; y += 150) {
+          ctx.beginPath(); ctx.moveTo(r.x - 36, y); ctx.lineTo(r.x, y); ctx.moveTo(r.x + r.w, y); ctx.lineTo(r.x + r.w + 36, y); ctx.stroke();
+        } else for (let x = Math.floor(left / 150) * 150; x < left + vw; x += 150) {
+          ctx.beginPath(); ctx.moveTo(x, r.y - 36); ctx.lineTo(x, r.y); ctx.moveTo(x, r.y + r.h); ctx.lineTo(x, r.y + r.h + 36); ctx.stroke();
         }
       }
       ctx.fillStyle = r.rural ? '#6f675c' : '#5d5850'; ctx.fillRect(r.x, r.y, r.w, r.h);
-      ctx.strokeStyle = 'rgba(244,234,213,.72)'; ctx.lineWidth = 4; ctx.setLineDash([34, 28]); ctx.beginPath();
+      ctx.strokeStyle = 'rgba(244,234,213,.72)'; ctx.lineWidth = 6; ctx.setLineDash([52, 40]); ctx.beginPath();
       if (r.vertical) { ctx.moveTo(r.x + r.w / 2, r.y); ctx.lineTo(r.x + r.w / 2, r.y + r.h); }
       else { ctx.moveTo(r.x, r.y + r.h / 2); ctx.lineTo(r.x + r.w, r.y + r.h / 2); }
       ctx.stroke(); ctx.setLineDash([]);
@@ -1535,8 +1558,8 @@
         const x = v.x, y = h.y;
         if (x + v.w < left || x > left + vw || y + h.h < top || y > top + vh) continue;
         ctx.fillStyle = 'rgba(244,234,213,.58)';
-        for (let i = 0; i < 5; i++) ctx.fillRect(x + 10 + i * 22, y - 24, 13, 18);
-        for (let i = 0; i < 5; i++) ctx.fillRect(x + 10 + i * 22, y + h.h + 6, 13, 18);
+        for (let i = 0; i < 9; i++) ctx.fillRect(x + 14 + i * 25, y - 32, 15, 24);
+        for (let i = 0; i < 9; i++) ctx.fillRect(x + 14 + i * 25, y + h.h + 8, 15, 24);
       }
     }
     for (const p of world.puddles) {
@@ -1554,7 +1577,7 @@
       ctx.fillStyle = '#8a7358'; ctx.fillRect(b.x, b.y, b.w, b.h);
       ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 4; ctx.strokeRect(b.x, b.y, b.w, b.h);
       ctx.strokeStyle = 'rgba(46,38,34,.55)';
-      for (let x = b.x + 36; x < b.x + b.w; x += 44) { ctx.beginPath(); ctx.moveTo(x, b.y); ctx.lineTo(x, b.y + b.h); ctx.stroke(); }
+      for (let x = b.x + 52; x < b.x + b.w; x += 72) { ctx.beginPath(); ctx.moveTo(x, b.y); ctx.lineTo(x, b.y + b.h); ctx.stroke(); }
     }
     for (const b of world.buildings) {
       if (b.x + b.w < left - 40 || b.x > left + vw + 40 || b.y + b.h < top - 40 || b.y > top + vh + 40) continue;
@@ -1627,7 +1650,7 @@
       ctx.beginPath(); ctx.arc(0, 0, 19, 0, L.TAU); ctx.fill(); ctx.stroke();
       ctx.font = '21px serif'; ctx.textAlign = 'center'; ctx.fillText(L.ITEMS[item.item].icon, 0, 8); ctx.restore();
     }
-    for (const e of world.escapes) { ctx.font = '52px serif'; ctx.textAlign = 'center'; ctx.fillText(e.label.split(' ')[0], e.x, e.y); }
+    for (const e of world.escapes) { ctx.font = '80px serif'; ctx.textAlign = 'center'; ctx.fillText(e.label.split(' ')[0], e.x, e.y); }
     for (const h of world.hordes) if (h.interest > .12) {
       ctx.fillStyle = 'rgba(179,64,46,.18)'; ctx.beginPath(); ctx.arc(h.x, h.y, 85 + h.size * 2.2, 0, L.TAU); ctx.fill();
     }
@@ -1640,9 +1663,9 @@
       if (item.kind === 'zombie' && item.e.downed > 0) drawDownedZombie(ctx, item.e);
       else drawPerson(ctx, item.e, item.kind);
       if (item.kind === 'npc') {
-        ctx.font = 'bold 16px Georgia'; ctx.textAlign = 'center';
+        ctx.font = 'bold 25px Georgia'; ctx.textAlign = 'center';
         ctx.fillStyle = '#fff8e7'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 3.4;
-        ctx.strokeText(item.e.name, item.e.x, item.e.y - 38); ctx.fillText(item.e.name, item.e.x, item.e.y - 38);
+        ctx.strokeText(item.e.name, item.e.x, item.e.y - 44); ctx.fillText(item.e.name, item.e.x, item.e.y - 44);
       }
       if (item.kind === 'player' && player.bike) {
         ctx.save(); ctx.translate(player.x, player.y + 18); ctx.rotate(player.angle);
@@ -1656,7 +1679,7 @@
     }
     ctx.globalAlpha = 1;
     for (const f of floaters) {
-      ctx.font = 'bold italic 22px Georgia'; ctx.textAlign = 'center';
+      ctx.font = 'bold italic 30px Georgia'; ctx.textAlign = 'center';
       ctx.fillStyle = f.color; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 4;
       ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y);
     }
@@ -1720,7 +1743,7 @@
     const scale = viewScale();
     const wx = cam.x + ((e.clientX - rect.left) * (W / rect.width) - W / 2) / scale;
     const wy = cam.y + ((e.clientY - rect.top) * (H / rect.height) - H / 2) / scale;
-    let best = null, bd = 100;
+    let best = null, bd = 150;
     for (const z of zombies) {
       if (z.hp <= 0) continue;
       const d = Math.hypot(z.x - wx, z.y - wy);
