@@ -1,142 +1,243 @@
-// ¡Que vienen! 2.0 — cenital en tiempo real, movimiento pesado, huir es el juego.
+// ¡Que vienen! 2.0 — cenital en tiempo real. Huir es el juego; cada calle se cruza con miedo.
 (function () {
   'use strict';
   const L = window.QueVienenLogic;
   const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
+  const lightCanvas = document.createElement('canvas'), lightCtx = lightCanvas.getContext('2d');
   const $ = id => document.getElementById(id);
   const SAVE_KEY = 'que-vienen-2-save';
   let W = 960, H = 540, quality = 0, fpsAvg = 60, lastQ = 0;
-  function resize() { const r = canvas.parentElement.getBoundingClientRect(); W = canvas.width = Math.max(640, Math.floor(r.width)); H = canvas.height = Math.max(400, Math.floor(r.height)); }
+  function resize() {
+    const r = canvas.parentElement.getBoundingClientRect();
+    W = canvas.width = Math.max(640, Math.floor(r.width));
+    H = canvas.height = Math.max(400, Math.floor(r.height));
+    lightCanvas.width = W; lightCanvas.height = H;
+  }
   window.addEventListener('resize', resize); resize();
 
   let seed = 'ciudad-1', world, player, zombies = [], npcs = [], particles = [], floaters = [];
   let looted = new Set(), deadZombies = new Set(), doors = {}, timeH = 9, day = 1, noise = null, noiseT = 0;
   let started = false, paused = false, cam = { x: 0, y: 0 }, keys = {}, joy = { x: 0, y: 0 }, touchRun = false;
   let companion = null, discovered = new Set(), partsFound = new Set(), kills = 0, survivorNo = 1;
+  let objectiveStage = 0, objectives = [], weather = null, weatherKey = '', lightning = 0, doorAnim = {}, objectiveToasted = false;
   const rnd = () => Math.random();
+  const clamp = L.clamp;
 
   function newPlayer(x, y) {
     return { x, y, vx: 0, vy: 0, angle: -Math.PI / 2, speed: 0, r: 17, health: 100, fatigue: 12, infected: false,
       attrs: { fuerza: 3, agilidad: 3, punteria: 2, resistencia: 3, manitas: 2, carisma: 2 },
-      xp: {}, inv: L.makeInventory(10), ammo: 0, flashlight: false, crouched: false, bike: null, meleeCd: 0, hurtCd: 0, stepPhase: 0 };
+      xp: {}, inv: L.makeInventory(10), ammo: 0, flashlight: false, crouched: false, bike: null,
+      meleeCd: 0, meleeAnim: 0, hurtCd: 0, stepPhase: 0, climbT: 0, variant: 3 };
+  }
+  function openPointNear(x, y, r) {
+    if (L.isOpenPoint(world, x, y, r || 17, doors)) return { x, y };
+    for (let d = 30; d < 520; d += 30) for (let i = 0; i < 12; i++) {
+      const a = i / 12 * L.TAU, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
+      if (L.isOpenPoint(world, px, py, r || 17, doors)) return { x: px, y: py };
+    }
+    return { x, y };
   }
   function spawnZombies() {
     zombies = [];
     const r = L.mulberry(L.hashSeed(seed + '-z'));
-    for (let i = 0; i < 230; i++) {
-      const urban = r() < 0.78;
-      const x = urban ? 850 + r() * 3600 : 300 + r() * 4400;
-      const y = urban ? 900 + r() * 2500 : 250 + r() * 3200;
-      if (Math.hypot(x - player.x, y - player.y) < 520) continue;
+    for (let i = 0; i < 260; i++) {
+      let x, y;
+      if (r() < 0.2 && world.buildings.length) {
+        const b = world.buildings[Math.floor(r() * world.buildings.length)];
+        const room = b.layout.rooms[Math.floor(r() * b.layout.rooms.length)];
+        x = room.x + room.w / 2; y = room.y + room.h / 2;
+      } else {
+        const urban = r() < 0.78;
+        x = urban ? 1200 + r() * 5200 : 420 + r() * 6400;
+        y = urban ? 1300 + r() * 3600 : 350 + r() * 4600;
+      }
+      if (Math.hypot(x - player.x, y - player.y) < 760) continue;
+      const p = openPointNear(x, y, 17);
       const kind = r() < 0.07 ? 'rapido' : r() < 0.16 ? 'gordo' : r() < 0.24 ? 'casco' : 'normal';
-      zombies.push({ id: 'z' + i, x, y, vx: 0, vy: 0, angle: r() * L.TAU, speed: 0, r: kind === 'gordo' ? 24 : 17, kind,
-        state: 'wander', tx: x, ty: y, downed: 0, hp: kind === 'gordo' ? 5 : 3, attackCd: 0, wanderT: r() * 4, hue: Math.floor(r() * 360), stepPhase: r() * 6 });
+      zombies.push({ id: 'z' + i, x: p.x, y: p.y, vx: 0, vy: 0, angle: r() * L.TAU, speed: 0,
+        r: kind === 'gordo' ? 23 : 17, kind, state: 'wander', tx: p.x, ty: p.y, downed: 0,
+        hp: kind === 'gordo' ? 5 : 3, attackCd: 0, wanderT: r() * 4, hue: Math.floor(r() * 360),
+        stepPhase: r() * 6, variant: Math.floor(r() * 12), mark: '', markT: 0, reactionT: 0, climbT: 0, bangT: 0 });
     }
     zombies = zombies.filter(z => !deadZombies.has(z.id));
   }
   function spawnNPCs() {
     npcs = [];
-    const names = [['Lucía', 'enfermera', 'Busco antibióticos para mi hermano.'], ['Tomás', 'herrero', 'Perdí a mi perro cerca del industrial.'], ['Vera', 'globosista', 'Mi globo sigue en el campo de fiestas.'], ['Iker', 'capitán', 'Mi barco espera en el puerto.'], ['Sara', 'piloto', 'El helicóptero del hospital aún puede volar.'], ['Bruno', 'maquinista', 'El tren necesita una válvula y a mi hija.']];
+    const names = [['Lucía', 'enfermera', 'Busco antibióticos para mi hermano.'], ['Tomás', 'herrero', 'Perdí a mi perro cerca del industrial.'],
+      ['Vera', 'globosista', 'Mi globo sigue en el campo de fiestas.'], ['Iker', 'capitán', 'Mi barco espera en el puerto.'],
+      ['Sara', 'piloto', 'El helicóptero del hospital aún puede volar.'], ['Bruno', 'maquinista', 'El tren necesita una válvula y a mi hija.']];
     world.refuges.forEach((bid, ri) => {
       const b = world.buildings.find(x => x.id === bid); if (!b) return;
-      for (let i = 0; i < 3; i++) { const n = names[(ri * 3 + i) % names.length];
-        npcs.push({ id: 'npc' + ri + '-' + i, name: n[0], role: n[1], story: n[2], x: b.x + 50 + i * 55, y: b.y + b.h / 2, vx: 0, vy: 0, angle: 0, speed: 0, r: 16, home: bid, moral: 55 + i * 12, state: 'refuge', stepPhase: i }); }
+      for (let i = 0; i < 3; i++) {
+        const n = names[(ri * 3 + i) % names.length];
+        const room = b.layout.rooms[i % b.layout.rooms.length];
+        const p = openPointNear(room.x + room.w / 2 + (i - 1) * 54, room.y + room.h / 2, 16);
+        npcs.push({ id: 'npc' + ri + '-' + i, name: n[0], role: n[1], story: n[2], x: p.x, y: p.y,
+          vx: 0, vy: 0, angle: 0, speed: 0, r: 16, home: bid, moral: 55 + i * 12, state: 'refuge',
+          stepPhase: i, variant: ri * 3 + i, climbT: 0 });
+      }
     });
+  }
+  function currentObjective() { return objectives[Math.min(objectiveStage, objectives.length - 1)] || null; }
+  function refreshWeather(announce) {
+    const w = L.weatherAt(seed, day, timeH, player.x, player.y);
+    const key = w.kind + '-' + w.zone + '-' + w.period;
+    if (announce && weather && key !== weatherKey && w.kind !== 'clear') {
+      toast(w.kind === 'rain' ? '🌧️ Lluvia: tapa tus pasos, pero resbala y oscurece.' :
+        w.kind === 'snow' ? '❄️ Nieve: pasos lentos, mundo amortiguado.' :
+        w.kind === 'fog' ? '🌫️ Niebla espesa: no te ven… ni tú a ellos.' : '🍃 Viento: las hojas tapan y delatan a la vez.');
+    }
+    weather = w; weatherKey = key;
   }
   function startWorld(newSeed, keepWorld) {
     seed = newSeed || seed;
     world = L.generateWorld(seed);
-    if (!keepWorld) { looted = new Set(); deadZombies = new Set(); doors = {}; discovered = new Set(); partsFound = new Set(); day = 1; timeH = 9; kills = 0; survivorNo = 1; }
+    objectives = L.objectiveChain(world);
+    if (!keepWorld) {
+      looted = new Set(); deadZombies = new Set(); doors = {}; discovered = new Set(); partsFound = new Set();
+      day = 1; timeH = 9; kills = 0; survivorNo = 1; objectiveStage = 0;
+    }
     player = newPlayer(world.start.x, world.start.y);
-    companion = null; spawnZombies(); spawnNPCs();
+    const p = openPointNear(player.x, player.y, player.r); player.x = p.x; player.y = p.y;
+    companion = null; spawnZombies(); spawnNPCs(); refreshWeather(false);
     cam.x = player.x; cam.y = player.y;
-    toast('Despiertas en un piso abandonado. Escucha antes de salir.');
+    toast('💡 Has visto una luz encendida a lo lejos. Sigue la flecha, pero cruza cada calle como si te miraran.');
     updateHUD();
   }
   function save() {
-    if (!started) return;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed, looted: [...looted], deadZombies: [...deadZombies], doors, day, timeH, kills, survivorNo,
-      discovered: [...discovered], partsFound: [...partsFound],
-      player: { x: player.x, y: player.y, angle: player.angle, health: player.health, fatigue: player.fatigue, attrs: player.attrs, xp: player.xp, inv: player.inv.items, ammo: player.ammo } })); } catch (e) {}
+    if (!started || !player) return;
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 3, seed, looted: [...looted],
+        deadZombies: [...deadZombies], doors, day, timeH, kills, survivorNo, objectiveStage,
+        discovered: [...discovered], partsFound: [...partsFound],
+        player: { x: player.x, y: player.y, angle: player.angle, health: player.health, fatigue: player.fatigue,
+          attrs: player.attrs, xp: player.xp, inv: player.inv.items, ammo: player.ammo } }));
+    } catch (e) {}
   }
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (!s) return false;
-      seed = s.seed; world = L.generateWorld(seed); looted = new Set(s.looted); deadZombies = new Set(s.deadZombies); doors = s.doors || {};
-      day = s.day; timeH = s.timeH; kills = s.kills; survivorNo = s.survivorNo; discovered = new Set(s.discovered); partsFound = new Set(s.partsFound);
-      player = newPlayer(s.player.x, s.player.y); Object.assign(player, { angle: s.player.angle, health: s.player.health, fatigue: s.player.fatigue, attrs: s.player.attrs, xp: s.player.xp || {}, ammo: s.player.ammo });
-      player.inv.items = s.player.inv || []; spawnZombies(); spawnNPCs(); cam.x = player.x; cam.y = player.y; return true;
+    try {
+      const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (!s) return false;
+      seed = s.seed; world = L.generateWorld(seed); objectives = L.objectiveChain(world);
+      looted = new Set(s.looted); deadZombies = new Set(s.deadZombies); doors = s.doors || {};
+      day = s.day; timeH = s.timeH; kills = s.kills; survivorNo = s.survivorNo;
+      objectiveStage = s.objectiveStage || 0;
+      discovered = new Set(s.discovered); partsFound = new Set(s.partsFound);
+      let px = s.player.x, py = s.player.y;
+      if (!s.version || s.version < 3) { px *= L.WORLD.w / 5200; py *= L.WORLD.h / 3800; } // migración de escala
+      player = newPlayer(px, py);
+      Object.assign(player, { angle: s.player.angle, health: s.player.health, fatigue: s.player.fatigue,
+        attrs: s.player.attrs, xp: s.player.xp || {}, ammo: s.player.ammo });
+      player.inv.items = s.player.inv || [];
+      const p = openPointNear(player.x, player.y, player.r); player.x = p.x; player.y = p.y;
+      spawnZombies(); spawnNPCs(); refreshWeather(false); cam.x = player.x; cam.y = player.y;
+      return true;
     } catch (e) { return false; }
   }
   let toastTimer = null;
-  function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms || 3400); }
+  function toast(msg, ms) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms || 3600);
+  }
   function gainXP(attr, amount) {
     player.xp[attr] = (player.xp[attr] || 0) + amount;
     const need = 30 + player.attrs[attr] * 22;
-    if (player.xp[attr] >= need && player.attrs[attr] < 10) { player.xp[attr] -= need; player.attrs[attr]++; toast('⬆️ ' + attr + ' sube a ' + player.attrs[attr]); }
+    if (player.xp[attr] >= need && player.attrs[attr] < 10) {
+      player.xp[attr] -= need; player.attrs[attr]++;
+      toast('⬆️ ' + attr + ' sube a ' + player.attrs[attr]);
+    }
   }
   function emitNoise(kind, x, y) {
-    const radius = L.noiseRadius(kind); if (!radius) return;
+    let radius = L.noiseRadius(kind); if (!radius) return;
+    if (weather) radius *= kind === 'shot' ? Math.max(0.88, weather.noiseMul) : weather.noiseMul;
     noise = { x: x == null ? player.x : x, y: y == null ? player.y : y, radius, kind }; noiseT = 1.4;
-    for (const h of world.hordes) if (Math.hypot(h.x - noise.x, h.y - noise.y) < radius + 700) { h.interest = Math.min(1, h.interest + radius / 900); h.tx = noise.x; h.ty = noise.y; }
+    for (const h of world.hordes) if (Math.hypot(h.x - noise.x, h.y - noise.y) < radius + 900) {
+      h.interest = Math.min(1, h.interest + radius / 1100); h.tx = noise.x; h.ty = noise.y;
+    }
   }
   function isNight() { return timeH < 6.5 || timeH > 20; }
   function insideBuilding(e) { return L.buildingAt(world, e.x, e.y); }
-  function collide(e) {
-    e.x = L.clamp(e.x, 60, L.WORLD.w - 60); e.y = L.clamp(e.y, 60, L.WORLD.h - 60);
-    // Río: solo puentes
-    const r = world.river;
-    if (e.x > r.x && e.x < r.x + r.w && !world.bridges.some(b => e.y > b.y && e.y < b.y + b.h)) e.x = e.vx > 0 ? r.x - e.r : r.x + r.w + e.r;
-    // Muros de edificios con hueco de puerta
-    for (const b of world.buildings) {
-      if (e.x < b.x - 60 || e.x > b.x + b.w + 60 || e.y < b.y - 60 || e.y > b.y + b.h + 60) continue;
-      const door = L.doorPos(b); const doorOpen = doors[b.id] !== 'closed';
-      const nearDoor = Math.hypot(e.x - door.x, e.y - door.y) < 46;
-      const inside = e.x > b.x + 8 && e.x < b.x + b.w - 8 && e.y > b.y + 8 && e.y < b.y + b.h - 8;
-      if (inside || (nearDoor && doorOpen)) continue;
-      // Empuja fuera del rectángulo si está en el borde
-      const dxl = Math.abs(e.x - b.x), dxr = Math.abs(e.x - (b.x + b.w)), dyt = Math.abs(e.y - b.y), dyb = Math.abs(e.y - (b.y + b.h));
-      const m = Math.min(dxl, dxr, dyt, dyb);
-      if (e.x > b.x - e.r && e.x < b.x + b.w + e.r && e.y > b.y - e.r && e.y < b.y + b.h + e.r) {
-        if (m === dxl) e.x = b.x - e.r; else if (m === dxr) e.x = b.x + b.w + e.r; else if (m === dyt) e.y = b.y - e.r; else e.y = b.y + b.h + e.r;
-      }
+  function doorState(b) { return L.doorState(doors, b.id); }
+  function setDoor(b, state, hp) { doors[b.id] = { state, hp: hp == null ? 100 : hp }; doorAnim[b.id] = 1; }
+  function moveWithCollision(e, input, dt, opts) {
+    let hit = false;
+    const steps = e.speed > 260 ? 3 : 2;
+    for (let i = 0; i < steps; i++) {
+      L.stepBody(e, input, dt / steps, opts);
+      if (L.resolveCollisions(world, e, { doors })) hit = true;
     }
-    for (const t of world.trees) { const d = Math.hypot(e.x - t.x, e.y - t.y); if (d < 13 + e.r && d > 0.01) { e.x = t.x + (e.x - t.x) / d * (13 + e.r); e.y = t.y + (e.y - t.y) / d * (13 + e.r); } }
+    return hit;
   }
-  function weaponPower() { let best = 0; for (const i of player.inv.items) if (L.ITEMS[i] && L.ITEMS[i].weapon) best = Math.max(best, L.ITEMS[i].weapon); return best; }
+  function weaponPower() {
+    let best = 0;
+    for (const i of player.inv.items) if (L.ITEMS[i] && L.ITEMS[i].weapon) best = Math.max(best, L.ITEMS[i].weapon);
+    return best;
+  }
   function hasGun() { return player.inv.items.find(i => L.ITEMS[i] && L.ITEMS[i].gun); }
   function addFloater(x, y, text, color) { floaters.push({ x, y, text, color: color || '#fff8e7', t: 0 }); }
-  function burst(x, y, color, n) { if (quality > 1) n = Math.ceil(n / 3); for (let i = 0; i < n; i++) particles.push({ x, y, vx: (rnd() - .5) * 160, vy: (rnd() - .5) * 160, t: 0, life: .45 + rnd() * .5, color, r: 2 + rnd() * 4 }); }
+  function burst(x, y, color, n) {
+    if (quality > 1) n = Math.ceil(n / 3);
+    for (let i = 0; i < n; i++) particles.push({ x, y, vx: (rnd() - .5) * 170, vy: (rnd() - .5) * 170,
+      t: 0, life: .45 + rnd() * .5, color, r: 2 + rnd() * 4 });
+  }
+  function advanceObjective(reason) {
+    if (objectiveStage >= objectives.length - 1) return;
+    objectiveStage++; objectiveToasted = false;
+    const o = currentObjective();
+    toast('🎯 ' + (reason ? reason + ' ' : '') + o.label, 4600);
+    updateHUD(); save();
+  }
+  function updateObjective() {
+    const o = currentObjective(); if (!o) return;
+    const d = Math.hypot(o.x - player.x, o.y - player.y);
+    if (o.id === 'light' && (d < o.radius || (o.building && insideBuilding(player) && insideBuilding(player).id === o.building))) {
+      advanceObjective('Has llegado a la luz.');
+    } else if (o.id === 'escape' && d < o.radius) advanceObjective('Ahí está. No basta con mirarlo.');
+    else if (o.id === 'part' && (partsFound.has(o.item) || player.inv.items.includes(o.item))) advanceObjective('Pieza conseguida.');
+    else if (o.id === 'return' && d < o.radius && !objectiveToasted) { objectiveToasted = true; toast('🎯 Escape preparado en el mapa: reparar y convencer llega en la siguiente versión.'); }
+  }
 
   function autoLoot() {
     for (const item of world.loot) {
       if (looted.has(item.id)) continue;
-      if (Math.hypot(item.x - player.x, item.y - player.y) > 34) continue;
+      if (Math.hypot(item.x - player.x, item.y - player.y) > 38) continue;
+      if (!L.hasLineOfSight(world, player, item, doors)) continue;
       const def = L.ITEMS[item.item];
-      if (def.ammo) { player.ammo += def.ammo; looted.add(item.id); toast('🧨 Munición +' + def.ammo + ' (total ' + player.ammo + ')'); emitNoise('loot'); continue; }
+      if (def.ammo) {
+        player.ammo += def.ammo; looted.add(item.id);
+        toast('🧨 Munición +' + def.ammo + ' (total ' + player.ammo + ')'); emitNoise('loot'); continue;
+      }
       if (L.invAdd(player.inv, item.item)) {
         looted.add(item.id); emitNoise('loot');
         if (def.part) { partsFound.add(def.part); toast('⭐ Pieza de escape: ' + def.label + ' — busca a su especialista'); }
         else toast(def.icon + ' ' + def.label + ' → mochila (' + player.inv.items.length + '/' + player.inv.capacity + ')');
         burst(item.x, item.y, '#f2c14e', 8);
-      } else if (!item.warned) { item.warned = true; toast('🎒 Mochila llena: craftea algo o descarta para siempre (Mochila)'); showInventory(); }
+      } else if (!item.warned) {
+        item.warned = true;
+        toast('🎒 Mochila llena: craftea algo o descarta para siempre (Mochila)'); showInventory();
+      }
     }
   }
   function meleeAuto(dt) {
-    player.meleeCd -= dt;
-    let best = null, bd = 62;
-    for (const z of zombies) { if (z.hp <= 0) continue; const d = Math.hypot(z.x - player.x, z.y - player.y); if (d < bd) { bd = d; best = z; } }
+    player.meleeCd -= dt; player.meleeAnim = Math.max(0, player.meleeAnim - dt * 2.6);
+    let best = null, bd = 68;
+    for (const z of zombies) {
+      if (z.hp <= 0) continue;
+      const d = Math.hypot(z.x - player.x, z.y - player.y);
+      if (d < bd && L.hasLineOfSight(world, player, z, doors)) { bd = d; best = z; }
+    }
     if (!best || player.meleeCd > 0) return;
-    player.meleeCd = 0.72; emitNoise('melee'); gainXP('fuerza', 1.2);
+    player.meleeCd = 0.72; player.meleeAnim = 1; emitNoise('melee'); gainXP('fuerza', 1.2);
     const wp = weaponPower();
-    const push = 150 + player.attrs.fuerza * 22 + wp * 45;
+    const push = 165 + player.attrs.fuerza * 24 + wp * 48;
     best.vx += Math.cos(player.angle) * push; best.vy += Math.sin(player.angle) * push;
     const downed = best.downed > 0;
     if (rnd() < L.headChance(player.attrs, wp, downed, false)) {
-      best.hp = 0; kills++; deadZombies.add(best.id); burst(best.x, best.y, '#b3402e', 16); addFloater(best.x, best.y - 24, downed ? '¡REMATE!' : '¡A LA CABEZA!', '#f2c14e'); gainXP('fuerza', 3);
+      best.hp = 0; kills++; deadZombies.add(best.id); burst(best.x, best.y, '#b3402e', 16);
+      addFloater(best.x, best.y - 34, downed ? '¡REMATE!' : '¡A LA CABEZA!', '#f2c14e'); gainXP('fuerza', 3);
     } else {
       best.hp -= 0.55 + wp * 0.45 + player.attrs.fuerza * 0.08;
-      if (best.hp <= 1.15 && !downed) { best.downed = 3.2; addFloater(best.x, best.y - 24, '¡TUMBADO!', '#fff8e7'); }
-      else addFloater(best.x, best.y - 24, '¡POF!', '#fff8e7');
+      if (best.hp <= 1.15 && !downed) { best.downed = 3.2; addFloater(best.x, best.y - 34, '¡TUMBADO!', '#fff8e7'); }
+      else addFloater(best.x, best.y - 34, '¡POF!', '#fff8e7');
       burst(best.x, best.y, '#8a4a3a', 7);
     }
     save();
@@ -144,14 +245,24 @@
   function shoot(target) {
     if (!hasGun()) { toast('No tienes arma de fuego. Y mejor: disparar atrae a media ciudad.'); return; }
     if (player.ammo <= 0) { toast('Sin munición.'); return; }
-    let best = target || null, bd = 560;
-    if (!best) for (const z of zombies) { if (z.hp <= 0) continue; const d = Math.hypot(z.x - player.x, z.y - player.y); if (d < bd) { bd = d; best = z; } }
+    let best = target && L.hasLineOfSight(world, player, target, doors) ? target : null, bd = 640;
+    if (!best) for (const z of zombies) {
+      if (z.hp <= 0) continue;
+      const d = Math.hypot(z.x - player.x, z.y - player.y);
+      if (d < bd && L.hasLineOfSight(world, player, z, doors)) { bd = d; best = z; }
+    }
     if (!best) { toast('Ningún zombi a tiro.'); return; }
     player.ammo--; player.angle = Math.atan2(best.y - player.y, best.x - player.x);
     emitNoise('shot'); gainXP('punteria', 2);
-    particles.push({ x: player.x, y: player.y, vx: Math.cos(player.angle) * 900, vy: Math.sin(player.angle) * 900, t: 0, life: Math.hypot(best.x - player.x, best.y - player.y) / 900, color: '#ffd23f', r: 3, tracer: true });
-    if (rnd() < L.headChance(player.attrs, 0, best.downed > 0, true)) { best.hp = 0; kills++; deadZombies.add(best.id); addFloater(best.x, best.y - 26, '¡DISPARO A LA CABEZA!', '#f2c14e'); burst(best.x, best.y, '#b3402e', 18); }
-    else { best.hp -= 1.6; best.downed = Math.max(best.downed, 2); addFloater(best.x, best.y - 26, 'Herido… y toda la calle lo ha oído', '#fff8e7'); }
+    particles.push({ x: player.x, y: player.y, vx: Math.cos(player.angle) * 980, vy: Math.sin(player.angle) * 980,
+      t: 0, life: Math.hypot(best.x - player.x, best.y - player.y) / 980, color: '#ffd23f', r: 3, tracer: true });
+    if (rnd() < L.headChance(player.attrs, 0, best.downed > 0, true)) {
+      best.hp = 0; kills++; deadZombies.add(best.id);
+      addFloater(best.x, best.y - 36, '¡DISPARO A LA CABEZA!', '#f2c14e'); burst(best.x, best.y, '#b3402e', 18);
+    } else {
+      best.hp -= 1.6; best.downed = Math.max(best.downed, 2);
+      addFloater(best.x, best.y - 36, 'Herido… y toda la calle lo ha oído', '#fff8e7');
+    }
     updateHUD(); save();
   }
   function rest() {
@@ -159,96 +270,185 @@
     const nearRefuge = b && world.refuges.includes(b.id);
     const safe = b && (b.beds > 0 || nearRefuge);
     if (!safe) { toast('Aquí no puedes descansar: busca cama, cabaña, cueva o refugio.'); return; }
-    const doorClosed = doors[b.id] === 'closed';
-    const danger = zombies.some(z => z.hp > 0 && Math.hypot(z.x - player.x, z.y - player.y) < 260);
+    const doorClosed = doorState(b).state === 'closed';
+    const danger = zombies.some(z => z.hp > 0 && Math.hypot(z.x - player.x, z.y - player.y) < 300);
     const hours = doorClosed && !danger ? 8 : 5;
     timeH += hours; if (timeH >= 24) { timeH -= 24; day++; }
     player.fatigue = Math.max(0, player.fatigue - (doorClosed && !danger ? 92 : 55));
     player.health = Math.min(100, player.health + (nearRefuge ? 26 : 14));
     for (const a of Object.keys(player.attrs)) gainXP(a, 1.5);
-    toast((doorClosed && !danger ? '💤 Duermes bien, puerta atrancada. ' : '💤 Duermes mal, con un ojo abierto. ') + 'Día ' + day + ', ' + fmtTime());
+    refreshWeather(true);
+    toast((doorClosed && !danger ? '💤 Duermes bien, puerta atrancada. ' : '💤 Duermes mal, con un ojo abierto. ') +
+      'Día ' + day + ', ' + fmtTime() + ' · ' + weather.label);
     moveHordes(hours * 2); updateHUD(); save();
   }
-  function fmtTime() { const h = Math.floor(timeH), m = Math.floor((timeH - h) * 60); return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); }
+  function fmtTime() {
+    const h = Math.floor(timeH), m = Math.floor((timeH - h) * 60);
+    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+  }
   function moveHordes(steps) {
     for (const h of world.hordes) {
       for (let s = 0; s < (steps || 1); s++) {
         if (h.interest > 0.15) h.angle = Math.atan2(h.ty - h.y, h.tx - h.x) + (rnd() - .5) * .5;
         else if (rnd() < .08) h.angle += (rnd() - .5) * 1.2;
         const onRoad = world.roads.some(r => h.x > r.x && h.x < r.x + r.w && h.y > r.y && h.y < r.y + r.h);
-        const sp = (onRoad ? 42 : 20) * (isNight() ? 1.35 : 1);
-        h.x = L.clamp(h.x + Math.cos(h.angle) * sp, 200, L.WORLD.w - 200);
-        h.y = L.clamp(h.y + Math.sin(h.angle) * sp, 200, L.WORLD.h - 200);
+        const sp = (onRoad ? 52 : 25) * (isNight() ? 1.35 : 1);
+        h.x = clamp(h.x + Math.cos(h.angle) * sp, 260, L.WORLD.w - 260);
+        h.y = clamp(h.y + Math.sin(h.angle) * sp, 260, L.WORLD.h - 260);
         h.interest *= 0.94;
       }
-      // Si una horda llega cerca, materializa zombis
-      if (Math.hypot(h.x - player.x, h.y - player.y) < 850 && rnd() < .5) {
+      if (Math.hypot(h.x - player.x, h.y - player.y) < 980 && rnd() < .5) {
         for (let i = 0; i < Math.min(8, 2 + h.size / 12); i++) {
-          const a = rnd() * L.TAU, d = 620 + rnd() * 180;
-          zombies.push({ id: 'hz' + Date.now() + '-' + i, x: player.x + Math.cos(a) * d, y: player.y + Math.sin(a) * d, vx: 0, vy: 0, angle: a + Math.PI, speed: 0, r: 17, kind: 'normal', state: 'hunt', tx: player.x, ty: player.y, downed: 0, hp: 3, attackCd: 0, wanderT: 0, hue: Math.floor(rnd() * 360), stepPhase: rnd() * 6 });
+          const a = rnd() * L.TAU, d = 720 + rnd() * 220;
+          const p = openPointNear(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, 17);
+          zombies.push({ id: 'hz' + Date.now() + '-' + i, x: p.x, y: p.y, vx: 0, vy: 0, angle: a + Math.PI,
+            speed: 0, r: 17, kind: 'normal', state: 'investigate', tx: player.x, ty: player.y, downed: 0, hp: 3,
+            attackCd: 0, wanderT: 0, hue: Math.floor(rnd() * 360), stepPhase: rnd() * 6,
+            variant: Math.floor(rnd() * 12), mark: '?', markT: 1.4, reactionT: 0, climbT: 0, bangT: 0 });
         }
         toast('⚠️ ¡Que vienen! Una horda se acerca…');
       }
     }
   }
+  function bangDoor(z, opening, dt) {
+    const b = world.buildings.find(x => x.id === opening.building); if (!b) return;
+    z.bangT -= dt;
+    z.angle = Math.atan2(opening.cy - z.y, opening.cx - z.x);
+    if (z.bangT > 0) return;
+    z.bangT = z.kind === 'gordo' ? 0.75 : 1.15;
+    const st = doorState(b);
+    const hp = st.hp - (z.kind === 'gordo' ? 22 : 9);
+    emitNoise('break', opening.cx, opening.cy);
+    burst(opening.cx, opening.cy, '#a8794a', 7);
+    addFloater(opening.cx, opening.cy - 34, hp > 0 ? '¡PAM! ¡PAM!' : '¡PUERTA ROTA!', '#f2c14e');
+    if (hp <= 0) { setDoor(b, 'broken', 0); toast('🚪 Han roto una puerta atrancada.'); }
+    else doors[b.id] = { state: 'closed', hp };
+    save();
+  }
 
   function update(dt) {
     if (!started || paused) return;
-    timeH += dt * (24 / 600); // día completo en 10 min reales
+    timeH += dt * (24 / 600);
     if (timeH >= 24) { timeH -= 24; day++; toast('🌅 Día ' + day + '. La ciudad sigue ahí fuera.'); }
+    if (rnd() < dt * 0.2) refreshWeather(true);
     noiseT -= dt; if (noiseT <= 0) noise = null;
-    // Entrada
+    lightning = Math.max(0, lightning - dt * 5);
+    if (weather && weather.kind === 'rain' && rnd() < dt * 0.035) lightning = 1;
+    for (const id of Object.keys(doorAnim)) doorAnim[id] = Math.max(0, doorAnim[id] - dt * 1.8);
+
     let ix = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + joy.x;
     let iy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0) + joy.y;
     const run = keys.shift || touchRun;
     player.crouched = !!(keys.c || keys.control);
     const mag = Math.hypot(ix, iy); if (mag > 1) { ix /= mag; iy /= mag; }
     const onBike = !!player.bike;
-    const maxSpeed = onBike ? (player.bike.kind === 'bicicleta' ? 330 : 265) : player.crouched ? 72 : run ? 235 : 138;
-    L.stepBody(player, mag > .12 ? { x: ix, y: iy } : null, dt, {
-      maxSpeed, accel: onBike ? 95 : run ? 175 : 135, brake: onBike ? 120 : 230,
-      turnRate: (onBike ? 1.15 : 2.05) * (0.8 + player.attrs.agilidad * 0.06), drag: onBike ? 0.22 : 0.55 });
-    const prevX = player.x, prevY = player.y; collide(player);
-    if (onBike && player.speed > 240 && Math.hypot(player.x - prevX, player.y - prevY) < player.speed * dt * .25) {
-      player.health -= 8; player.vx *= .2; player.vy *= .2; toast('🚲 ¡Caída! La bici no perdona los muros.'); emitNoise('break');
+    const traversal = L.traversalAt(world, player.x, player.y, doors);
+    const outside = !insideBuilding(player);
+    const weatherSpeed = outside && weather ? weather.speedMul : 1;
+    let maxSpeed = onBike ? (player.bike.kind === 'bicicleta' ? 350 : 282) : player.crouched ? 80 : run ? 248 : 152;
+    maxSpeed *= traversal.factor * weatherSpeed;
+    player.climbT = traversal.kind === 'window' && mag > 0.12 ? Math.min(1, player.climbT + dt * 3) : Math.max(0, player.climbT - dt * 3);
+    if (traversal.kind === 'window' && mag > 0.12 && rnd() < dt * 1.5) {
+      emitNoise('window'); addFloater(player.x, player.y - 42, 'colándote por la ventana…', '#fff8e7');
+    }
+    if (traversal.kind === 'door' && mag > 0.12 && rnd() < dt * 0.8) emitNoise('door');
+    const hit = moveWithCollision(player, mag > .12 ? { x: ix, y: iy } : null, dt, {
+      maxSpeed, accel: onBike ? 125 : run ? 245 : 212, brake: onBike ? 155 : 345,
+      turnRate: (onBike ? 1.35 : 2.78) * (0.82 + player.attrs.agilidad * 0.055), drag: onBike ? 0.24 : 0.72 });
+    if (onBike && hit && player.speed > 230) {
+      player.health -= 8; player.vx *= .2; player.vy *= .2;
+      toast('🚲 ¡Caída! La bici no perdona los muros.'); emitNoise('break');
     }
     if (player.bike) { player.bike.x = player.x; player.bike.y = player.y; player.bike.angle = player.angle; }
-    player.stepPhase += player.speed * dt * .055;
-    player.fatigue = L.clamp(player.fatigue + dt * (0.16 + (run && player.speed > 150 ? .55 : 0) + player.inv.items.length * .008), 0, 100);
-    if (player.fatigue > 96) { player.health -= dt * 1.2; if (rnd() < dt * .2) toast('🥱 Te estás durmiendo de pie. Busca dónde descansar.'); }
-    if (player.speed > 185) emitNoise(onBike ? 'bike' : 'run');
-    else if (player.speed > 95 && rnd() < dt * 2) emitNoise('walk');
-    if (run && player.speed > 150) gainXP('agilidad', dt * .25);
-    autoLoot(); meleeAuto(dt);
-    // Zombis
+    player.stepPhase += player.speed * dt * .052;
+    player.fatigue = clamp(player.fatigue + dt * (0.16 + (run && player.speed > 160 ? .55 : 0) + player.inv.items.length * .008), 0, 100);
+    if (player.fatigue > 96) {
+      player.health -= dt * 1.2;
+      if (rnd() < dt * .2) toast('🥱 Te estás durmiendo de pie. Busca dónde descansar.');
+    }
+    if (player.speed > 198) emitNoise(onBike ? 'bike' : 'run');
+    else if (player.speed > 104 && rnd() < dt * 2) emitNoise('walk');
+    if (run && player.speed > 160) gainXP('agilidad', dt * .25);
+    autoLoot(); meleeAuto(dt); updateObjective();
+
+    const playerBuilding = insideBuilding(player);
+    const playerLit = player.flashlight || (playerBuilding && playerBuilding.lit);
     for (const z of zombies) {
       if (z.hp <= 0) continue;
-      z.attackCd -= dt; if (z.downed > 0) { z.downed -= dt; z.vx *= .9; z.vy *= .9; z.x += z.vx * dt; z.y += z.vy * dt; continue; }
-      const p = L.zombiePerceives(z, player, noise, { night: isNight(), flashlight: player.flashlight, crouched: player.crouched });
-      if (p.sees) { z.state = 'hunt'; z.tx = player.x; z.ty = player.y; }
-      else if (p.hears) { z.state = 'investigate'; z.tx = noise.x; z.ty = noise.y; }
-      let input = null;
+      z.attackCd -= dt; z.markT = Math.max(0, z.markT - dt); z.bangT = Math.max(0, (z.bangT || 0) - dt);
+      if (z.downed > 0) {
+        z.downed -= dt; z.vx *= .9; z.vy *= .9; z.x += z.vx * dt; z.y += z.vy * dt;
+        L.resolveCollisions(world, z, { doors }); continue;
+      }
+      const dz = Math.hypot(z.x - player.x, z.y - player.y);
+      let sees = false, hears = false;
+      if (dz < 1700) {
+        const los = dz < 520 ? L.hasLineOfSight(world, z, player, doors) : false;
+        const crossed = los ? L.openingCrossed(world, z, player) : null;
+        const p = L.zombiePerceives(z, player, noise, { night: isNight(), flashlight: player.flashlight,
+          crouched: player.crouched, los, weatherVision: weather ? weather.visionMul : 1,
+          targetLit: playerLit, throughWindow: !!(crossed && crossed.kind === 'window') });
+        sees = p.sees; hears = p.hears;
+      }
+      if (sees && z.state !== 'hunt' && z.state !== 'alert') {
+        z.state = 'alert'; z.reactionT = z.kind === 'rapido' ? 0.34 : 0.58;
+        z.mark = '¡!'; z.markT = 1.05; z.tx = player.x; z.ty = player.y;
+      } else if (hears && z.state !== 'hunt' && z.state !== 'alert') {
+        if (z.state !== 'investigate' || Math.hypot(z.tx - noise.x, z.ty - noise.y) > 90) {
+          z.mark = '?'; z.markT = 1.25; z.reactionT = Math.max(z.reactionT || 0, 0.26);
+        }
+        z.state = 'investigate'; z.tx = noise.x; z.ty = noise.y;
+      }
+      if (z.state === 'alert') {
+        z.reactionT -= dt;
+        z.angle += clamp(L.angDiff(Math.atan2(player.y - z.y, player.x - z.x), z.angle), -dt * 3.4, dt * 3.4);
+        z.tx = player.x; z.ty = player.y;
+        if (z.reactionT <= 0) z.state = sees || dz < 360 ? 'hunt' : 'investigate';
+        z.vx *= Math.exp(-dt * 5); z.vy *= Math.exp(-dt * 5);
+        z.x += z.vx * dt; z.y += z.vy * dt; L.resolveCollisions(world, z, { doors });
+        continue;
+      }
+      if (sees) { z.state = 'hunt'; z.tx = player.x; z.ty = player.y; }
+      let input = null, waypoint = null;
       if (z.state === 'hunt' || z.state === 'investigate') {
-        const d = Math.hypot(z.tx - z.x, z.ty - z.y);
-        if (d > 24) input = { x: (z.tx - z.x) / d, y: (z.ty - z.y) / d };
-        else if (z.state === 'investigate') z.state = 'wander';
-        if (z.state === 'hunt' && p.distance > 520 && !p.sees) z.state = 'investigate';
+        if (dz < 1150) waypoint = L.nextWaypoint(world, z, { x: z.tx, y: z.ty }, doors);
+        const wx = waypoint ? waypoint.x : z.tx, wy = waypoint ? waypoint.y : z.ty;
+        const d = Math.hypot(wx - z.x, wy - z.y);
+        if (waypoint && waypoint.opening && waypoint.opening.kind === 'door' && waypoint.state === 'closed' && d < 72) {
+          bangDoor(z, waypoint.opening, dt);
+        } else if (d > 24) input = { x: (wx - z.x) / d, y: (wy - z.y) / d };
+        else if (z.state === 'investigate' && (!waypoint || waypoint.final)) z.state = 'wander';
+        if (z.state === 'hunt' && dz > 620 && !sees) z.state = 'investigate';
       } else {
         z.wanderT -= dt;
-        if (z.wanderT <= 0) { z.wanderT = 2 + rnd() * 4; z.tx = z.x + (rnd() - .5) * 420; z.ty = z.y + (rnd() - .5) * 420; }
+        if (z.wanderT <= 0) { z.wanderT = 2 + rnd() * 4; z.tx = z.x + (rnd() - .5) * 520; z.ty = z.y + (rnd() - .5) * 520; }
         const d = Math.hypot(z.tx - z.x, z.ty - z.y);
-        if (d > 30) input = { x: (z.tx - z.x) / d, y: (z.ty - z.y) / d };
+        if (d > 34) input = { x: (z.tx - z.x) / d, y: (z.ty - z.y) / d };
       }
-      const zSpeed = z.kind === 'rapido' ? 205 : z.kind === 'gordo' ? 82 : z.state === 'hunt' ? 128 : 58;
-      if (Math.hypot(z.x - player.x, z.y - player.y) < 1500) {
-        L.stepBody(z, input, dt, { maxSpeed: zSpeed, accel: 82, brake: 150, turnRate: z.kind === 'rapido' ? 1.7 : 1.25, drag: .5 });
-        collide(z); z.stepPhase += z.speed * dt * .05;
+      const zTraversal = L.traversalAt(world, z.x, z.y, doors);
+      z.climbT = zTraversal.kind === 'window' && input ? Math.min(1, (z.climbT || 0) + dt * 2.4) : Math.max(0, (z.climbT || 0) - dt * 3);
+      if (zTraversal.kind === 'window' && input && rnd() < dt * 1.1) emitNoise('window', z.x, z.y);
+      const zSpeed = (z.kind === 'rapido' ? 218 : z.kind === 'gordo' ? 88 : z.state === 'hunt' ? 138 : 62) *
+        zTraversal.factor * (insideBuilding(z) ? 1 : (weather ? weather.speedMul : 1));
+      if (dz < 1750) {
+        let moveInput = input;
+        if (input && z.avoidT > 0) {
+          z.avoidT -= dt;
+          const side = z.avoidDir || 1;
+          moveInput = { x: input.x * .35 - input.y * side, y: input.y * .35 + input.x * side };
+          const m = Math.hypot(moveInput.x, moveInput.y); moveInput.x /= m; moveInput.y /= m;
+        }
+        const zHit = moveWithCollision(z, moveInput, dt, { maxSpeed: zSpeed, accel: 98, brake: 185,
+          turnRate: z.kind === 'rapido' ? 1.95 : 1.48, drag: .52 });
+        if (input && zHit && z.speed < 28 && !(z.avoidT > 0)) {
+          z.avoidT = .5; z.avoidDir = (z.variant % 2) ? 1 : -1;
+        }
+        z.stepPhase += z.speed * dt * .05;
       }
-      const d = Math.hypot(z.x - player.x, z.y - player.y);
-      if (d < 42 && z.attackCd <= 0 && player.hurtCd <= 0) {
+      if (dz < 44 && z.attackCd <= 0 && player.hurtCd <= 0 && L.hasLineOfSight(world, z, player, doors)) {
         z.attackCd = 1.05; player.hurtCd = .8;
-        const dmg = z.kind === 'gordo' ? 17 : 10;
-        player.health -= dmg; burst(player.x, player.y, '#b3402e', 10);
+        player.health -= z.kind === 'gordo' ? 17 : 10;
+        burst(player.x, player.y, '#b3402e', 10);
         if (rnd() < .16 && !player.infected) { player.infected = true; toast('🤒 Mordisco. Necesitas un antibiótico… pronto.'); }
         else toast('🧟 ¡Te ha alcanzado! Empuja, corre, cierra una puerta.');
         if (companion && rnd() < .5) companion.moral -= 14;
@@ -256,247 +456,941 @@
       }
     }
     player.hurtCd -= dt;
-    if (player.infected) { player.health -= dt * .55; if (player.inv.items.includes('antibiotico') && rnd() < dt * .1) toast('💊 Tienes antibiótico en la mochila: úsalo desde Mochila.'); }
+    if (player.infected) {
+      player.health -= dt * .55;
+      if (player.inv.items.includes('antibiotico') && rnd() < dt * .1) toast('💊 Tienes antibiótico en la mochila: úsalo desde Mochila.');
+    }
     if (player.health <= 0) { die(); return; }
-    // NPC y acompañante
+
     for (const n of npcs) {
       const isComp = companion === n;
       let tx = n.x, ty = n.y;
       if (isComp) {
         const d = Math.hypot(player.x - n.x, player.y - n.y);
-        const danger = zombies.filter(z => z.hp > 0 && Math.hypot(z.x - n.x, z.y - n.y) < 190).length;
-        if (danger >= 4 || n.moral < 22) { n.state = 'flee'; toast('🏃 ' + n.name + ' huye: «¡Esto es demasiado!»'); companion = null; }
-        else if (d > 86) { tx = player.x - Math.cos(player.angle) * 60; ty = player.y - Math.sin(player.angle) * 60; }
-        // Compañero empuja zombis cercanos
-        for (const z of zombies) if (z.hp > 0 && Math.hypot(z.x - n.x, z.y - n.y) < 52 && rnd() < dt * 1.4) { z.vx += (z.x - n.x) * 4; z.vy += (z.y - n.y) * 4; if (rnd() < .22) { z.downed = Math.max(z.downed, 2.4); } emitNoise('melee', n.x, n.y); }
+        const danger = zombies.filter(z => z.hp > 0 && Math.hypot(z.x - n.x, z.y - n.y) < 220).length;
+        if (danger >= 4 || n.moral < 22) {
+          n.state = 'flee'; toast('🏃 ' + n.name + ' huye: «¡Esto es demasiado!»'); companion = null;
+        } else if (d > 92) { tx = player.x - Math.cos(player.angle) * 66; ty = player.y - Math.sin(player.angle) * 66; }
+        for (const z of zombies) if (z.hp > 0 && Math.hypot(z.x - n.x, z.y - n.y) < 56 && L.hasLineOfSight(world, n, z, doors) && rnd() < dt * 1.4) {
+          z.vx += (z.x - n.x) * 4; z.vy += (z.y - n.y) * 4;
+          if (rnd() < .22) z.downed = Math.max(z.downed, 2.4);
+          emitNoise('melee', n.x, n.y);
+        }
       } else if (n.state === 'flee') {
-        const b = world.buildings.find(x => x.id === n.home); if (b) { tx = b.x + b.w / 2; ty = b.y + b.h / 2; if (Math.hypot(tx - n.x, ty - n.y) < 50) n.state = 'refuge'; }
+        const b = world.buildings.find(x => x.id === n.home);
+        if (b) { tx = b.x + b.w / 2; ty = b.y + b.h / 2; if (Math.hypot(tx - n.x, ty - n.y) < 60) n.state = 'refuge'; }
       }
-      const d = Math.hypot(tx - n.x, ty - n.y);
-      if (d > 18) { L.stepBody(n, { x: (tx - n.x) / d, y: (ty - n.y) / d }, dt, { maxSpeed: isComp ? 205 : 120, accel: 120, brake: 200, turnRate: 1.9, drag: .55 }); collide(n); n.stepPhase += n.speed * dt * .055; }
+      const waypoint = L.nextWaypoint(world, n, { x: tx, y: ty }, doors);
+      const wx = waypoint.x, wy = waypoint.y;
+      const d = Math.hypot(wx - n.x, wy - n.y);
+      const nTraversal = L.traversalAt(world, n.x, n.y, doors);
+      n.climbT = nTraversal.kind === 'window' && d > 20 ? Math.min(1, (n.climbT || 0) + dt * 3) : Math.max(0, (n.climbT || 0) - dt * 3);
+      if (d > 20 && !(waypoint.opening && waypoint.state === 'closed' && d < 66)) {
+        let input = { x: (wx - n.x) / d, y: (wy - n.y) / d };
+        if (n.avoidT > 0) {
+          n.avoidT -= dt; const side = n.avoidDir || 1;
+          input = { x: input.x * .35 - input.y * side, y: input.y * .35 + input.x * side };
+          const m = Math.hypot(input.x, input.y); input.x /= m; input.y /= m;
+        }
+        const nHit = moveWithCollision(n, input, dt,
+          { maxSpeed: (isComp ? 218 : 128) * nTraversal.factor, accel: 145, brake: 235, turnRate: 2.25, drag: .6 });
+        if (nHit && n.speed < 30 && !(n.avoidT > 0)) { n.avoidT = .45; n.avoidDir = (n.variant % 2) ? 1 : -1; }
+        n.stepPhase += n.speed * dt * .055;
+      }
     }
     if (rnd() < dt * .025) moveHordes(1);
-    // Descubrir lugares y escapes
-    for (const b of world.buildings) if (b.important && Math.hypot(b.x + b.w / 2 - player.x, b.y + b.h / 2 - player.y) < 620 && !discovered.has(b.id)) { discovered.add(b.id); toast('📍 ' + b.label + ' descubierto'); }
-    for (const e of world.escapes) if (Math.hypot(e.x - player.x, e.y - player.y) < 150 && !e.seen) { e.seen = true; toast(e.label + ': necesita ' + L.ITEMS[e.part].label + ' y a ' + e.specialist + '. (Huida final en la siguiente versión)'); }
+    for (const b of world.buildings) {
+      if (b.important && Math.hypot(b.x + b.w / 2 - player.x, b.y + b.h / 2 - player.y) < 760 && !discovered.has(b.id)) {
+        discovered.add(b.id); toast('📍 ' + b.label + ' descubierto');
+      }
+    }
+    for (const e of world.escapes) {
+      if (Math.hypot(e.x - player.x, e.y - player.y) < 175 && !e.seen) {
+        e.seen = true;
+        toast(e.label + ': necesita ' + L.ITEMS[e.part].label + ' y a ' + e.specialist + '.');
+      }
+    }
     for (const p of particles) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .94; p.vy *= .94; }
     particles = particles.filter(p => p.t < p.life);
-    for (const f of floaters) { f.t += dt; f.y -= dt * 28; } floaters = floaters.filter(f => f.t < 1.5);
-    cam.x = L.lerp(cam.x, player.x + player.vx * .35, 1 - Math.exp(-dt * 4));
-    cam.y = L.lerp(cam.y, player.y + player.vy * .35, 1 - Math.exp(-dt * 4));
+    for (const f of floaters) { f.t += dt; f.y -= dt * 30; }
+    floaters = floaters.filter(f => f.t < 1.5);
+    cam.x = L.lerp(cam.x, player.x + player.vx * .32, 1 - Math.exp(-dt * 4.2));
+    cam.y = L.lerp(cam.y, player.y + player.vy * .32, 1 - Math.exp(-dt * 4.2));
     if (rnd() < dt * .5) updateHUD();
     if (rnd() < dt * .12) save();
   }
   function die() {
     paused = true;
-    showPanel('<h2>💀 Has muerto</h2><p>Superviviente nº ' + survivorNo + ' · Día ' + day + ' · ' + kills + ' zombis rematados.</p><p>El mundo sigue: tus saqueos, tus muertos y tu cadáver con la mochila quedan donde cayeron. Otro superviviente despierta en la ciudad.</p><div class="row"><button onclick="window.__newSurvivor()">Despertar como otro superviviente</button><button onclick="window.__newWorld()">Ciudad nueva</button></div>');
-    // Cadáver saqueable con tu mochila
-    for (const item of player.inv.items) world.loot.push({ id: 'corpse' + Date.now() + item, item, x: player.x + (rnd() - .5) * 50, y: player.y + (rnd() - .5) * 50, building: null });
+    showPanel('<h2>💀 Has muerto</h2><p>Superviviente nº ' + survivorNo + ' · Día ' + day + ' · ' + kills +
+      ' zombis rematados.</p><p>El mundo sigue: tus saqueos, tus muertos y tu cadáver con la mochila quedan donde cayeron. Otro superviviente despierta en la ciudad.</p>' +
+      '<div class="row"><button onclick="window.__newSurvivor()">Despertar como otro superviviente</button>' +
+      '<button onclick="window.__newWorld()">Ciudad nueva</button></div>');
+    for (const item of player.inv.items) world.loot.push({ id: 'corpse' + Date.now() + item, item,
+      x: player.x + (rnd() - .5) * 56, y: player.y + (rnd() - .5) * 56, building: null });
   }
-  window.__newSurvivor = () => { survivorNo++; const keep = { looted, deadZombies, doors, discovered, partsFound, day, timeH, kills }; startWorld(seed, true); Object.assign(window, {}); looted = keep.looted; deadZombies = keep.deadZombies; doors = keep.doors; discovered = keep.discovered; partsFound = keep.partsFound; day = keep.day; timeH = keep.timeH; kills = keep.kills; spawnZombies(); paused = false; hidePanel(); save(); };
+  window.__newSurvivor = () => {
+    survivorNo++;
+    const keep = { looted, deadZombies, doors, discovered, partsFound, day, timeH, kills, objectiveStage };
+    startWorld(seed, true);
+    looted = keep.looted; deadZombies = keep.deadZombies; doors = keep.doors; discovered = keep.discovered;
+    partsFound = keep.partsFound; day = keep.day; timeH = keep.timeH; kills = keep.kills; objectiveStage = keep.objectiveStage;
+    spawnZombies(); paused = false; hidePanel(); save();
+  };
   window.__newWorld = () => { startWorld('ciudad-' + Math.floor(rnd() * 99999), false); paused = false; hidePanel(); save(); };
 
   function interact() {
-    // Puerta cercana
+    let bestDoor = null, bestBuilding = null, bd = 92;
     for (const b of world.buildings) {
-      const d = L.doorPos(b);
-      if (Math.hypot(d.x - player.x, d.y - player.y) < 64) {
-        doors[b.id] = doors[b.id] === 'closed' ? 'open' : 'closed';
-        emitNoise('loot'); gainXP('manitas', .6);
-        toast(doors[b.id] === 'closed' ? '🚪 Puerta atrancada. Dormir aquí será más seguro.' : '🚪 Puerta abierta.');
-        save(); return;
-      }
+      const d = L.doorPos(b), dist = Math.hypot(d.x - player.x, d.y - player.y);
+      if (dist < bd && (dist < 58 || L.hasLineOfSight(world, player, d, doors))) { bd = dist; bestDoor = d; bestBuilding = b; }
     }
-    // Bici/patines
+    if (bestBuilding) {
+      const st = doorState(bestBuilding).state;
+      if (st === 'broken') { toast('🚪 Esta puerta está rota. Ya no protege de nada.'); return; }
+      setDoor(bestBuilding, st === 'closed' ? 'open' : 'closed', 100);
+      emitNoise('door', bestDoor.x, bestDoor.y); gainXP('manitas', .6);
+      toast(st === 'closed' ? '🚪 Puerta abierta, despacio y con la mano en el pomo.' :
+        '🚪 Puerta atrancada. Dormir aquí será más seguro; también pueden golpearla.');
+      save(); return;
+    }
     if (player.bike) { player.bike = null; toast('Te bajas. A pie se gira mejor y se hace menos ruido.'); return; }
-    for (const bike of world.bikes) if (Math.hypot(bike.x - player.x, bike.y - player.y) < 58) {
+    for (const bike of world.bikes) if (Math.hypot(bike.x - player.x, bike.y - player.y) < 66 && L.hasLineOfSight(world, player, bike, doors)) {
       if (insideBuilding(player)) { toast('Dentro no.'); return; }
-      player.bike = bike; toast(bike.kind === 'bicicleta' ? '🚲 Bicicleta: rápida, giro amplio, ruido de ruedas.' : '🛼 Patines: rápidos y traicioneros al girar.'); return;
-    }
-    // NPC cercano: hablar / reclutar
-    for (const n of npcs) if (Math.hypot(n.x - player.x, n.y - player.y) < 76) {
-      if (companion === n) { companion = null; toast(n.name + ': «Te espero en el refugio.»'); }
-      else if (!companion) { companion = n; n.moral = Math.min(100, n.moral + player.attrs.carisma * 4); gainXP('carisma', 2); toast('🤝 ' + n.name + ' (' + n.role + ') te acompaña. «' + n.story + '»'); }
-      else toast(n.name + ' (' + n.role + '): «' + n.story + '»');
+      player.bike = bike;
+      toast(bike.kind === 'bicicleta' ? '🚲 Bicicleta: rápida, giro amplio, ruido de ruedas.' : '🛼 Patines: rápidos y traicioneros al girar.');
       return;
     }
-    toast('Nada que usar aquí. Puertas, bicis y gente se usan con E.');
+    for (const n of npcs) if (Math.hypot(n.x - player.x, n.y - player.y) < 88 && L.hasLineOfSight(world, player, n, doors)) {
+      if (companion === n) { companion = null; toast(n.name + ': «Te espero en el refugio.»'); }
+      else if (!companion) {
+        companion = n; n.moral = Math.min(100, n.moral + player.attrs.carisma * 4); gainXP('carisma', 2);
+        toast('🤝 ' + n.name + ' (' + n.role + ') te acompaña. «' + n.story + '»');
+      } else toast(n.name + ' (' + n.role + '): «' + n.story + '»');
+      const o = currentObjective();
+      if (o && o.id === 'refuge') advanceObjective(n.name + ' te pone al día.');
+      return;
+    }
+    toast('Nada que usar aquí. Puertas, bicis y gente se usan con E; las ventanas se cruzan colándose.');
   }
   function useItem(item) {
     const def = L.ITEMS[item];
-    if (def.fatigue) { player.fatigue = L.clamp(player.fatigue + def.fatigue, 0, 100); L.invRemove(player.inv, item); toast(def.icon + ' ' + def.label + ': cansancio ' + def.fatigue); }
-    else if (item === 'venda') { player.health = Math.min(100, player.health + 18); L.invRemove(player.inv, item); toast('🩹 Venda puesta.'); }
-    else if (item === 'antibiotico') { player.infected = false; player.health = Math.min(100, player.health + 8); L.invRemove(player.inv, item); toast('💊 Antibiótico tomado. La infección remite.'); }
-    else if (item === 'morfina') { player.health = Math.min(100, player.health + 30); L.invRemove(player.inv, item); toast('💉 Morfina. Todo duele menos un rato.'); }
-    else { toast(def.icon + ' ' + def.label + (def.weapon ? ' (arma automática al acercarte)' : def.gun ? ' (Q o clic para disparar)' : '')); return; }
+    if (def.fatigue) {
+      player.fatigue = clamp(player.fatigue + def.fatigue, 0, 100); L.invRemove(player.inv, item);
+      toast(def.icon + ' ' + def.label + ': cansancio ' + def.fatigue);
+    } else if (item === 'venda') {
+      player.health = Math.min(100, player.health + 18); L.invRemove(player.inv, item); toast('🩹 Venda puesta.');
+    } else if (item === 'antibiotico') {
+      player.infected = false; player.health = Math.min(100, player.health + 8); L.invRemove(player.inv, item);
+      toast('💊 Antibiótico tomado. La infección remite.');
+    } else if (item === 'morfina') {
+      player.health = Math.min(100, player.health + 30); L.invRemove(player.inv, item);
+      toast('💉 Morfina. Todo duele menos un rato.');
+    } else {
+      toast(def.icon + ' ' + def.label + (def.weapon ? ' (arma automática al acercarte)' : def.gun ? ' (Q o clic para disparar)' : ''));
+      return;
+    }
     updateHUD(); save(); showInventory();
   }
-  function showPanel(html) { const p = $('panel'); p.innerHTML = html + '<div class="row"><button onclick="window.__closePanel()">Cerrar</button></div>'; p.classList.remove('hidden'); paused = true; }
+  function showPanel(html) {
+    const p = $('panel');
+    p.innerHTML = html + '<div class="row"><button onclick="window.__closePanel()">Cerrar</button></div>';
+    p.classList.remove('hidden'); paused = true;
+  }
   function hidePanel() { $('panel').classList.add('hidden'); paused = false; }
   window.__closePanel = hidePanel;
   function showInventory() {
-    const items = player.inv.items.map((item, i) => '<span class="item">' + L.ITEMS[item].icon + ' ' + L.ITEMS[item].label + ' <button onclick="window.__useItem(\'' + item + '\')">Usar</button> <button onclick="window.__dropItem(' + i + ')">Descartar</button></span>').join(' ') || '<i>Mochila vacía. El loot se recoge solo al pasar.</i>';
-    const recipes = L.RECIPES.map(r => '<button ' + (L.canCraft(player.inv, r) ? '' : 'disabled') + ' onclick="window.__craft(\'' + r.id + '\')">🔨 ' + r.label + ' (' + r.needs.map(n => L.ITEMS[n].label).join(' + ') + ')</button>').join(' ');
+    const items = player.inv.items.map((item, i) => '<span class="item">' + L.ITEMS[item].icon + ' ' + L.ITEMS[item].label +
+      ' <button onclick="window.__useItem(\'' + item + '\')">Usar</button> <button onclick="window.__dropItem(' + i + ')">Descartar</button></span>').join(' ') ||
+      '<i>Mochila vacía. El loot se recoge solo al pasar.</i>';
+    const recipes = L.RECIPES.map(r => '<button ' + (L.canCraft(player.inv, r) ? '' : 'disabled') +
+      ' onclick="window.__craft(\'' + r.id + '\')">🔨 ' + r.label + ' (' + r.needs.map(n => L.ITEMS[n].label).join(' + ') + ')</button>').join(' ');
     const attrs = Object.entries(player.attrs).map(([k, v]) => k + ' ' + v).join(' · ');
-    showPanel('<h2>🎒 Mochila ' + player.inv.items.length + '/' + player.inv.capacity + '</h2><p>' + attrs + ' · Munición ' + player.ammo + (player.infected ? ' · 🤒 INFECTADO' : '') + '</p><div class="row">' + items + '</div><h3>Craftear en segundos</h3><div class="row">' + recipes + '</div><p>Descartar es para siempre. Craftear libera sitio y da algo útil.</p>');
+    showPanel('<h2>🎒 Mochila ' + player.inv.items.length + '/' + player.inv.capacity + '</h2><p>' + attrs +
+      ' · Munición ' + player.ammo + (player.infected ? ' · 🤒 INFECTADO' : '') + '</p><div class="row">' + items +
+      '</div><h3>Craftear en segundos</h3><div class="row">' + recipes + '</div><p>Descartar es para siempre. Craftear libera sitio y da algo útil.</p>');
   }
   window.__useItem = useItem;
-  window.__dropItem = i => { const item = player.inv.items.splice(i, 1)[0]; toast('Descartado para siempre: ' + L.ITEMS[item].label); showInventory(); save(); };
-  window.__craft = id => { const r = L.RECIPES.find(x => x.id === id); if (L.craft(player.inv, r)) { gainXP('manitas', 2.5); emitNoise('loot'); toast('🔨 Hecho: ' + r.label); } showInventory(); save(); };
+  window.__dropItem = i => {
+    const item = player.inv.items.splice(i, 1)[0];
+    toast('Descartado para siempre: ' + L.ITEMS[item].label); showInventory(); save();
+  };
+  window.__craft = id => {
+    const r = L.RECIPES.find(x => x.id === id);
+    if (L.craft(player.inv, r)) { gainXP('manitas', 2.5); emitNoise('loot'); toast('🔨 Hecho: ' + r.label); }
+    showInventory(); save();
+  };
   function showMap() {
-    showPanel('<h2>🗺️ Ciudad y alrededores</h2><canvas id="minimap" width="760" height="560" style="width:100%;border:3px solid #2e2622;background:#d8c9a8"></canvas><p>⭐ Tú · 🏥 lugares descubiertos · 🚁⛵🚂🎈 escapes · manchas rojas: hordas conocidas por el ruido</p>');
+    const o = currentObjective();
+    showPanel('<h2>🗺️ Ciudad y alrededores</h2><canvas id="minimap" width="760" height="560" style="width:100%;border:3px solid #2e2622;background:#d8c9a8"></canvas>' +
+      '<p>🎯 ' + (o ? o.label : '') + '<br>⭐ Tú · 💡 luz · 🏥 lugares descubiertos · 🚁⛵🚂🎈 escapes · manchas rojas: hordas conocidas por el ruido</p>');
     const c = document.getElementById('minimap'), g = c.getContext('2d');
     const sx = c.width / L.WORLD.w, sy = c.height / L.WORLD.h;
-    for (const d of world.districts) { g.fillStyle = d.color; g.globalAlpha = .55; g.fillRect(d.x * sx, d.y * sy, d.w * sx, d.h * sy); g.globalAlpha = 1; g.fillStyle = '#2e2622'; g.font = 'bold 13px Georgia'; g.fillText(d.name, d.x * sx + 6, d.y * sy + 18); }
+    for (const d of world.districts) {
+      g.fillStyle = d.color; g.globalAlpha = .55; g.fillRect(d.x * sx, d.y * sy, d.w * sx, d.h * sy);
+      g.globalAlpha = 1; g.fillStyle = '#2e2622'; g.font = 'bold 13px Georgia'; g.fillText(d.name, d.x * sx + 6, d.y * sy + 18);
+    }
     g.fillStyle = '#5b7d8a'; g.fillRect(world.river.x * sx, 0, world.river.w * sx, c.height);
-    g.strokeStyle = 'rgba(60,50,40,.5)'; for (const r of world.roads) { g.beginPath(); g.moveTo(r.x * sx, r.y * sy); g.lineTo((r.x + r.w) * sx, (r.y + r.h) * sy); g.stroke(); }
+    g.strokeStyle = 'rgba(60,50,40,.55)'; g.lineWidth = 2;
+    for (const r of world.roads) {
+      g.beginPath();
+      if (r.vertical) { g.moveTo((r.x + r.w / 2) * sx, r.y * sy); g.lineTo((r.x + r.w / 2) * sx, (r.y + r.h) * sy); }
+      else { g.moveTo(r.x * sx, (r.y + r.h / 2) * sy); g.lineTo((r.x + r.w) * sx, (r.y + r.h / 2) * sy); }
+      g.stroke();
+    }
     for (const b of world.buildings) if (b.important && discovered.has(b.id)) { g.font = '17px serif'; g.fillText('🏥', b.x * sx, b.y * sy); }
+    const lit = world.buildings.find(b => b.id === world.litBuilding);
+    if (lit) { g.font = '22px serif'; g.fillText('💡', (lit.x + lit.w / 2) * sx - 9, (lit.y + lit.h / 2) * sy + 7); }
     for (const e of world.escapes) { g.font = '20px serif'; g.fillText(e.label.split(' ')[0], e.x * sx - 8, e.y * sy); }
-    for (const h of world.hordes) if (h.interest > .12) { g.fillStyle = 'rgba(179,64,46,.55)'; g.beginPath(); g.arc(h.x * sx, h.y * sy, 8 + h.size / 4, 0, L.TAU); g.fill(); }
+    for (const h of world.hordes) if (h.interest > .12) {
+      g.fillStyle = 'rgba(179,64,46,.55)'; g.beginPath(); g.arc(h.x * sx, h.y * sy, 8 + h.size / 4, 0, L.TAU); g.fill();
+    }
+    if (o) {
+      g.strokeStyle = '#b3402e'; g.lineWidth = 3; g.setLineDash([7, 6]);
+      g.beginPath(); g.moveTo(player.x * sx, player.y * sy); g.lineTo(o.x * sx, o.y * sy); g.stroke(); g.setLineDash([]);
+      g.font = '24px serif'; g.fillText('🎯', o.x * sx - 10, o.y * sy + 8);
+    }
     g.font = '24px serif'; g.fillText('⭐', player.x * sx - 10, player.y * sy + 8);
   }
-  function showHelp() { showPanel('<h2>Cómo sobrevivir</h2><p><b>Huir es el juego.</b> Los zombis ven mal pero oyen muy bien: correr, saquear y disparar los atrae. El cuerpo a cuerpo es automático al acercarte: empujar es fácil, matar exige la cabeza.</p><p>El loot se recoge solo y hay poco. Si la mochila se llena, craftea o descarta. Duerme donde puedas antes de caer rendido; de noche, la linterna te delata.</p><p><b>PC:</b> WASD · Shift correr · C agacharse · E puerta/bici/gente · F linterna · Q o clic disparar · R descansar · M mapa.<br><b>Móvil:</b> joystick y botones; toca un zombi para dispararle.</p><p>Objetivo: reparar un escape con su pieza y convencer a su especialista. En esta versión los escapes están señalados en el mapa; la huida final llega en la siguiente.</p>'); }
+  function showHelp() {
+    showPanel('<h2>Cómo sobrevivir</h2><p><b>Huir es el juego.</b> Empiezas siguiendo una luz encendida; la flecha marca la dirección en línea recta, pero las calles anchas se cruzan expuesto y los muros obligan a rodear.</p>' +
+      '<p>Los zombis ven mal pero oyen muy bien. Si te ven aparece <b>¡!</b> y tardan un instante en lanzarse; si oyen algo sin verte, <b>?</b>. Las puertas frenan y hacen ruido; colarse por una ventana es lento y ruidoso. Una puerta atrancada puede acabar rota a golpes.</p>' +
+      '<p>El loot se recoge solo y hay poco. Duerme donde puedas; de noche, la linterna y las ventanas encendidas delatan. Lluvia, nieve, niebla y viento cambian visión, ruido y pasos.</p>' +
+      '<p><b>PC:</b> WASD · Shift correr · C agacharse · E puerta/bici/gente · F linterna · Q o clic disparar · R descansar · M mapa.<br><b>Móvil:</b> joystick y botones; toca un zombi para dispararle.</p>');
+  }
   function updateHUD() {
     if (!player) return;
     const d = L.districtAt(world, player.x, player.y);
     const b = insideBuilding(player);
-    $('stats').innerHTML = '<span>❤️ ' + Math.max(0, Math.round(player.health)) + '</span><span>🥱 ' + Math.round(player.fatigue) + '</span><span>' + (isNight() ? '🌙' : '☀️') + ' Día ' + day + ' ' + fmtTime() + '</span><span>🎒 ' + player.inv.items.length + '/' + player.inv.capacity + '</span><span>🧨 ' + player.ammo + '</span>' + (player.infected ? '<span>🤒 Infectado</span>' : '') + (companion ? '<span>🤝 ' + companion.name + '</span>' : '');
-    $('hint').textContent = (b ? '📍 ' + b.label + ' · ' : '📍 ' + (d ? d.name : 'Afueras') + ' · ') + (player.bike ? player.bike.kind + ' · ' : '') + 'Huir > pelear · el ruido delata · E usar · Q disparar · R descansar';
+    const room = b ? b.layout.rooms.find(r => player.x >= r.x && player.x <= r.x + r.w && player.y >= r.y && player.y <= r.y + r.h) : null;
+    const o = currentObjective();
+    const od = o ? Math.round(Math.hypot(o.x - player.x, o.y - player.y) / 10) : 0;
+    $('stats').innerHTML = '<span>❤️ ' + Math.max(0, Math.round(player.health)) + '</span><span>🥱 ' + Math.round(player.fatigue) +
+      '</span><span>' + (isNight() ? '🌙' : '☀️') + ' Día ' + day + ' ' + fmtTime() + '</span><span>' +
+      (weather ? weather.label : '') + '</span><span>🎒 ' + player.inv.items.length + '/' + player.inv.capacity +
+      '</span><span>🧨 ' + player.ammo + '</span>' + (player.infected ? '<span>🤒 Infectado</span>' : '') +
+      (companion ? '<span>🤝 ' + companion.name + '</span>' : '');
+    $('hint').textContent = (b ? '📍 ' + b.label + (room ? ' · ' + room.name : '') + ' · ' : '📍 ' + (d ? d.name : 'Afueras') + ' · ') +
+      (o ? '🎯 ' + o.short + ' · ' + od + ' m · ' : '') + 'cruzar una calle expone · E usar · Q disparar · R descansar';
   }
 
-  // ---------- Arte cenital novela gráfica pintada ----------
+  // ---------- Arte cenital: novela gráfica pintada, cuerpos de verdad ----------
+  function viewScale() { return Math.min(W / 900, H / 560) * 1.08; }
+  function prand(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
   function paperTexture(g, x, y, w, h, base, seed) {
     g.fillStyle = base; g.fillRect(x, y, w, h);
     const r = L.mulberry(L.hashSeed(seed));
-    g.globalAlpha = .10;
-    for (let i = 0; i < Math.min(90, w * h / 9000); i++) { g.fillStyle = r() < .5 ? '#fff8e7' : '#2e2622'; g.beginPath(); g.ellipse(x + r() * w, y + r() * h, 18 + r() * 70, 8 + r() * 30, r() * 3, 0, L.TAU); g.fill(); }
+    const count = quality > 1 ? 24 : Math.min(80, Math.max(14, w * h / 16000));
+    g.globalAlpha = .09;
+    for (let i = 0; i < count; i++) {
+      g.fillStyle = r() < .5 ? '#fff8e7' : '#2e2622';
+      g.beginPath(); g.ellipse(x + r() * w, y + r() * h, 20 + r() * 76, 8 + r() * 32, r() * 3, 0, L.TAU); g.fill();
+    }
     g.globalAlpha = 1;
   }
-  function drawPerson(g, e, kind) {
-    const bob = Math.sin(e.stepPhase) * Math.min(1, e.speed / 130) * 3;
-    g.save(); g.translate(e.x, e.y + bob * .3);
-    g.fillStyle = 'rgba(30,25,20,.35)'; g.beginPath(); g.ellipse(7, 12, 20, 10, .5, 0, L.TAU); g.fill();
-    g.rotate(e.angle + Math.PI / 2);
-    const lean = L.clamp((e.speed || 0) / 900, 0, .22);
-    g.transform(1, lean, 0, 1, 0, 0);
-    // Piernas que se plantan
-    const stride = Math.sin(e.stepPhase) * Math.min(1, e.speed / 120) * 13;
-    g.strokeStyle = kind === 'zombie' ? '#4a4238' : '#33404f'; g.lineWidth = 8; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(-7, 8); g.lineTo(-9, 22 + stride); g.moveTo(7, 8); g.lineTo(9, 22 - stride); g.stroke();
-    // Torso pintado
-    const torso = kind === 'player' ? '#b85c48' : kind === 'npc' ? '#2e5f5d' : 'hsl(' + (e.hue || 80) + ',28%,38%)';
-    g.fillStyle = torso; g.strokeStyle = 'rgba(46,38,34,.85)'; g.lineWidth = 2.4;
-    g.beginPath(); g.ellipse(0, 0, 16, 20, 0, 0, L.TAU); g.fill(); g.stroke();
-    g.globalAlpha = .22; g.fillStyle = '#fff8e7'; g.beginPath(); g.ellipse(-5, -6, 8, 12, -.5, 0, L.TAU); g.fill(); g.globalAlpha = 1;
-    if (kind === 'player') { g.fillStyle = '#6b4a2f'; g.fillRect(-11, 2, 22, 15); g.strokeRect(-11, 2, 22, 15); }
-    // Brazos: zombi alzados, jugador según arma
-    g.strokeStyle = kind === 'zombie' ? '#7d8a68' : '#c98d64'; g.lineWidth = 7;
-    const armSwing = Math.cos(e.stepPhase) * Math.min(1, e.speed / 120) * 8;
-    g.beginPath();
-    if (kind === 'zombie') { g.moveTo(-13, -6); g.lineTo(-20, -30); g.moveTo(13, -6); g.lineTo(19, -28); }
-    else { g.moveTo(-14, -4); g.lineTo(-20, 10 + armSwing); g.moveTo(14, -4); g.lineTo(20, 10 - armSwing); }
-    g.stroke();
-    if (kind === 'player' && weaponPower() > 0) { g.strokeStyle = '#7a5230'; g.lineWidth = 5; g.beginPath(); g.moveTo(18, 8); g.lineTo(30, -22); g.stroke(); }
-    // Cabeza
-    g.fillStyle = kind === 'zombie' ? '#93a07a' : '#d9a06b'; g.strokeStyle = 'rgba(46,38,34,.9)'; g.lineWidth = 2.2;
-    g.beginPath(); g.arc(0, -17, 11, 0, L.TAU); g.fill(); g.stroke();
-    g.fillStyle = kind === 'zombie' ? '#3d4433' : '#4a3226'; g.beginPath(); g.arc(0, -21, 10, Math.PI, L.TAU); g.fill();
-    if (kind === 'zombie' && e.kind === 'casco') { g.fillStyle = '#5b6b52'; g.beginPath(); g.arc(0, -18, 12, Math.PI, L.TAU); g.fill(); }
-    g.restore();
-    if (kind === 'zombie' && e.downed > 0) { g.save(); g.translate(e.x, e.y - 34); g.font = 'bold 15px Georgia'; g.textAlign = 'center'; g.fillStyle = '#fff8e7'; g.strokeStyle = '#2e2622'; g.lineWidth = 3; g.strokeText('¡remata!', 0, 0); g.fillText('¡remata!', 0, 0); g.restore(); }
+  function limb(g, x1, y1, x2, y2, x3, y3, color, width) {
+    g.strokeStyle = color; g.lineWidth = width; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.lineTo(x3, y3); g.stroke();
+    g.strokeStyle = 'rgba(46,38,34,.55)'; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.lineTo(x3, y3); g.stroke();
   }
+  function drawPerson(g, e, kind) {
+    const speedF = clamp(e.speed / 150, 0, 1.35);
+    const stride = Math.sin(e.stepPhase) * speedF;
+    const bob = Math.abs(Math.cos(e.stepPhase)) * speedF * 2.2;
+    const variant = e.variant || 0;
+    const palettes = [
+      ['#b85c48', '#33404f', '#4a3226'], ['#2e5f5d', '#4a3a2c', '#201812'], ['#c9a86a', '#3d4a3a', '#6b4a2f'],
+      ['#5b6b8a', '#2e2a26', '#8a8a7a'], ['#7a4a63', '#33404f', '#2c1e16'], ['#8a9455', '#4a4238', '#5a3a22'],
+    ];
+    const pal = palettes[variant % palettes.length];
+    const zombieCloth = 'hsl(' + (e.hue || 80) + ',26%,' + (30 + prand(variant + 4) * 14) + '%)';
+    const torsoColor = kind === 'zombie' ? zombieCloth : pal[0];
+    const legColor = kind === 'zombie' ? '#454033' : pal[1];
+    const skin = kind === 'zombie' ? '#93a07a' : ['#d9a06b', '#b8794e', '#e8b98a', '#8a5a3a'][variant % 4];
+    const hair = kind === 'zombie' ? '#3d4433' : pal[2];
+
+    // Sombra de contacto larga: nada flota.
+    g.save(); g.translate(e.x, e.y);
+    g.fillStyle = 'rgba(24,20,16,.38)';
+    g.beginPath(); g.ellipse(13, 17, 27, 13, .55, 0, L.TAU); g.fill();
+    g.fillStyle = 'rgba(24,20,16,.22)';
+    g.beginPath(); g.ellipse(24, 24, 34, 12, .55, 0, L.TAU); g.fill();
+    g.restore();
+
+    g.save(); g.translate(e.x, e.y - bob);
+    g.rotate(e.angle + Math.PI / 2);
+    const climb = e.climbT || 0;
+    const crouch = kind === 'player' && e.crouched ? 0.82 : 1;
+    g.scale(1 - climb * 0.12, crouch * (1 + climb * 0.1));
+    g.rotate(climb * 0.22 + (kind === 'zombie' ? Math.sin(e.stepPhase * .5) * .05 : 0));
+    const lean = clamp((e.speed || 0) / 1100, 0, .18);
+    g.transform(1, lean, 0, 1, 0, 0);
+
+    // Piernas con rodillas y pies que se plantan alternativamente.
+    const legSwing = stride * 17, legLift = Math.max(0, Math.cos(e.stepPhase)) * speedF * 5;
+    limb(g, -9, 10, -13, 24 + legSwing * .45, -11, 38 + legSwing, legColor, 11);
+    limb(g, 9, 10, 13, 24 - legSwing * .45, 11, 38 - legSwing, legColor, 11);
+    g.fillStyle = kind === 'zombie' ? '#2e2a24' : '#3a2c22';
+    g.beginPath(); g.ellipse(-11, 41 + legSwing, 7, 10, .15, 0, L.TAU); g.fill();
+    g.beginPath(); g.ellipse(11, 41 - legSwing, 7, 10, -.15, 0, L.TAU); g.fill();
+    if (legLift > 2) { g.globalAlpha = .25; g.fillStyle = '#fff8e7'; g.beginPath(); g.ellipse(-11, 42 + legSwing, 9, 4, 0, 0, L.TAU); g.fill(); g.globalAlpha = 1; }
+
+    // Torso con hombros, cintura, pliegues y textura de pincel.
+    g.beginPath();
+    g.moveTo(-20, -13); g.quadraticCurveTo(0, -21, 20, -13);
+    g.quadraticCurveTo(18, 6, 14, 19); g.quadraticCurveTo(0, 24, -14, 19);
+    g.quadraticCurveTo(-18, 6, -20, -13); g.closePath();
+    g.fillStyle = torsoColor; g.fill();
+    g.strokeStyle = 'rgba(46,38,34,.9)'; g.lineWidth = 2.6; g.stroke();
+    g.save(); g.clip();
+    g.globalAlpha = .2; g.fillStyle = '#fff8e7';
+    g.beginPath(); g.ellipse(-8, -7, 10, 17, -.45, 0, L.TAU); g.fill();
+    g.globalAlpha = .24; g.fillStyle = '#1d1a24';
+    g.beginPath(); g.ellipse(11, 7, 10, 18, -.35, 0, L.TAU); g.fill();
+    g.globalAlpha = .35; g.strokeStyle = '#2e2622'; g.lineWidth = 1.4;
+    for (let i = 0; i < 7; i++) {
+      const yy = -14 + i * 5 + prand(variant * 9 + i) * 3;
+      g.beginPath(); g.moveTo(-17 + prand(i + variant) * 8, yy);
+      g.quadraticCurveTo(0, yy + 3, 16 - prand(i * 3 + variant) * 7, yy - 1); g.stroke();
+    }
+    if (kind === 'zombie') {
+      g.globalAlpha = .55; g.fillStyle = '#5a2e26';
+      g.beginPath(); g.ellipse(6, 2, 8, 12, .5, 0, L.TAU); g.fill();
+      g.globalAlpha = .8; g.strokeStyle = '#d8c9a8'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(-14, 12); g.lineTo(-5, 17); g.moveTo(10, -10); g.lineTo(17, -3); g.stroke();
+    }
+    g.restore(); g.globalAlpha = 1;
+    // Cremallera / botones y bolsillos.
+    g.strokeStyle = 'rgba(46,38,34,.65)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, -15); g.lineTo(0, 18); g.stroke();
+    g.strokeRect(-15, 8, 9, 8); g.strokeRect(6, 8, 9, 8);
+    if (kind === 'player') {
+      // Mochila a la espalda (lado contrario a la mirada).
+      g.fillStyle = '#6b4a2f'; g.strokeStyle = '#2e2622'; g.lineWidth = 2.4;
+      g.beginPath(); g.roundRect(-15, 3, 30, 24, 7); g.fill(); g.stroke();
+      g.fillStyle = '#8a6a42'; g.fillRect(-15, 3, 30, 9);
+      g.strokeStyle = 'rgba(46,38,34,.7)'; g.beginPath(); g.moveTo(-10, 3); g.lineTo(-10, 27); g.moveTo(10, 3); g.lineTo(10, 27); g.stroke();
+      g.fillStyle = '#f2c14e'; g.beginPath(); g.arc(0, 17, 4, 0, L.TAU); g.fill();
+    }
+
+    // Brazos con codo y mano; zombi caídos/alzados hacia delante.
+    const armSwing = Math.cos(e.stepPhase) * speedF * 11;
+    const attack = kind === 'player' ? (e.meleeAnim || 0) : 0;
+    if (kind === 'zombie') {
+      const reach = e.state === 'hunt' || e.state === 'alert' ? 1 : 0.55;
+      limb(g, -18, -9, -27, -24 * reach + armSwing * .25, -23, -43 * reach + armSwing * .35, torsoColor, 10);
+      limb(g, 18, -9, 27, -22 * reach - armSwing * .25, 24, -40 * reach - armSwing * .35, torsoColor, 10);
+      g.strokeStyle = skin; g.lineWidth = 4; g.lineCap = 'round';
+      for (const sx of [-23, 24]) for (let f = -1; f <= 1; f++) {
+        g.beginPath(); g.moveTo(sx, -43 * reach); g.lineTo(sx + f * 5, -52 * reach); g.stroke();
+      }
+    } else {
+      limb(g, -19, -9, -27, 5 + armSwing * .5, -24, 19 + armSwing, torsoColor, 10);
+      if (attack > 0) {
+        const a = -2.25 + (1 - attack) * 2.5;
+        limb(g, 19, -9, 19 + Math.cos(a) * 17, -9 + Math.sin(a) * 17, 19 + Math.cos(a) * 31, -9 + Math.sin(a) * 31, torsoColor, 10);
+        g.strokeStyle = '#7a5230'; g.lineWidth = 6; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(19 + Math.cos(a) * 28, -9 + Math.sin(a) * 28);
+        g.lineTo(19 + Math.cos(a) * 58, -9 + Math.sin(a) * 58); g.stroke();
+      } else {
+        limb(g, 19, -9, 27, 5 - armSwing * .5, 24, 19 - armSwing, torsoColor, 10);
+        if (kind === 'player' && weaponPower() > 0) {
+          g.strokeStyle = '#7a5230'; g.lineWidth = 5; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(24, 19 - armSwing); g.lineTo(38, -8 - armSwing * .4); g.stroke();
+        }
+      }
+      g.fillStyle = skin;
+      g.beginPath(); g.arc(-24, 20 + armSwing, 6, 0, L.TAU); g.fill();
+      if (!attack) { g.beginPath(); g.arc(24, 20 - armSwing, 6, 0, L.TAU); g.fill(); }
+    }
+
+    // Cuello, cabeza, orejas, pelo y rostro orientado.
+    g.fillStyle = skin; g.fillRect(-5, -22, 10, 9);
+    g.save(); g.translate(0, -27); g.rotate(kind === 'zombie' ? .28 + Math.sin(e.stepPhase * .7) * .08 : 0);
+    g.fillStyle = skin; g.strokeStyle = 'rgba(46,38,34,.9)'; g.lineWidth = 2.4;
+    g.beginPath(); g.arc(-13, 1, 4.5, 0, L.TAU); g.arc(13, 1, 4.5, 0, L.TAU); g.fill();
+    g.beginPath(); g.arc(0, 0, 14, 0, L.TAU); g.fill(); g.stroke();
+    g.globalAlpha = .18; g.fillStyle = '#fff8e7'; g.beginPath(); g.ellipse(-5, -5, 7, 9, -.5, 0, L.TAU); g.fill(); g.globalAlpha = 1;
+    // Pelo: casquete trasero, mechones y variantes.
+    g.fillStyle = hair;
+    g.beginPath(); g.arc(0, 2, 14, Math.PI * .08, Math.PI * .92); g.quadraticCurveTo(0, 8, -14, 2); g.closePath(); g.fill();
+    for (let i = 0; i < 5; i++) {
+      const x = -10 + i * 5;
+      g.beginPath(); g.ellipse(x, 8 + prand(variant + i) * 4, 3.4, 6, (i - 2) * .22, 0, L.TAU); g.fill();
+    }
+    if (variant % 4 === 1 && kind !== 'zombie') { g.beginPath(); g.ellipse(0, 17, 5, 11, 0, 0, L.TAU); g.fill(); }
+    if (kind === 'zombie' && e.kind === 'casco') {
+      g.fillStyle = '#5b6b52'; g.strokeStyle = '#2e2622';
+      g.beginPath(); g.arc(0, -1, 16, Math.PI, L.TAU); g.fill(); g.stroke();
+      g.fillRect(-16, -2, 32, 5);
+    }
+    // Ojos/nariz/boca en el frente (-y).
+    g.fillStyle = kind === 'zombie' ? '#e8e2c8' : '#241d18';
+    g.beginPath(); g.arc(-5, -7, kind === 'zombie' ? 3 : 2, 0, L.TAU); g.arc(5, -7, kind === 'zombie' ? 3 : 2, 0, L.TAU); g.fill();
+    if (kind === 'zombie') {
+      g.fillStyle = '#8a2e26'; g.beginPath(); g.arc(-5, -7, 1.3, 0, L.TAU); g.arc(5, -7, 1.3, 0, L.TAU); g.fill();
+      g.strokeStyle = '#4a3226'; g.lineWidth = 2.4;
+      g.beginPath(); g.moveTo(-5, 3); g.quadraticCurveTo(2, 8, 8, 2); g.stroke();
+      g.strokeStyle = '#d8c9a8'; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(-2 + i * 4, 5); g.lineTo(-2 + i * 4, 9); g.stroke(); }
+    } else {
+      g.strokeStyle = 'rgba(74,50,38,.8)'; g.lineWidth = 1.8;
+      g.beginPath(); g.moveTo(0, -6); g.lineTo(-1.5, -1); g.lineTo(1.5, -1); g.stroke();
+      g.beginPath(); g.moveTo(-4, 4); g.quadraticCurveTo(0, 6, 4, 4); g.stroke();
+    }
+    g.restore();
+    g.restore();
+
+    if (kind === 'zombie' && e.markT > 0 && e.mark) {
+      const pop = 1 + Math.sin(Math.min(1, e.markT) * Math.PI) * .18;
+      g.save(); g.translate(e.x + 24, e.y - 58); g.scale(pop, pop);
+      g.fillStyle = e.mark === '?' ? '#f2c14e' : '#fff8e7';
+      g.strokeStyle = '#2e2622'; g.lineWidth = 3;
+      g.beginPath(); g.roundRect(-17, -22, 34, 34, 10); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(-5, 11); g.lineTo(-13, 24); g.lineTo(5, 11); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = e.mark === '?' ? '#2e2622' : '#b3402e';
+      g.font = '900 27px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(e.mark, 0, -4); g.restore();
+    }
+    if (kind === 'zombie' && e.downed > 0) {
+      g.save(); g.translate(e.x, e.y - 48); g.font = 'bold italic 17px Georgia'; g.textAlign = 'center';
+      g.fillStyle = '#fff8e7'; g.strokeStyle = '#2e2622'; g.lineWidth = 4;
+      g.strokeText('¡remata!', 0, 0); g.fillText('¡remata!', 0, 0); g.restore();
+    }
+  }
+  function drawDownedZombie(g, z) {
+    g.save(); g.translate(z.x, z.y);
+    g.fillStyle = 'rgba(24,20,16,.36)'; g.beginPath(); g.ellipse(10, 13, 42, 16, .35, 0, L.TAU); g.fill();
+    g.rotate(z.angle);
+    g.strokeStyle = '#454033'; g.lineWidth = 11; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-8, 7); g.lineTo(-38, 18); g.moveTo(8, 7); g.lineTo(-34, -12); g.stroke();
+    g.fillStyle = 'hsl(' + (z.hue || 80) + ',26%,36%)'; g.strokeStyle = '#2e2622'; g.lineWidth = 2.6;
+    g.beginPath(); g.ellipse(2, 0, 30, 19, 0, 0, L.TAU); g.fill(); g.stroke();
+    g.strokeStyle = '#7d8a68'; g.lineWidth = 9;
+    g.beginPath(); g.moveTo(18, -12); g.lineTo(44, -24); g.moveTo(18, 12); g.lineTo(42, 22); g.stroke();
+    g.fillStyle = '#93a07a'; g.beginPath(); g.arc(34, 0, 14, 0, L.TAU); g.fill(); g.stroke();
+    g.strokeStyle = '#2e2622'; g.lineWidth = 2.4;
+    for (const [x, y] of [[30, -6], [39, 5]]) {
+      g.beginPath(); g.moveTo(x - 4, y - 4); g.lineTo(x + 4, y + 4); g.moveTo(x + 4, y - 4); g.lineTo(x - 4, y + 4); g.stroke();
+    }
+    g.restore();
+    drawPersonMarkOnly(g, z);
+  }
+  function drawPersonMarkOnly(g, z) {
+    if (z.downed <= 0) return;
+    g.save(); g.translate(z.x, z.y - 48); g.font = 'bold italic 17px Georgia'; g.textAlign = 'center';
+    g.fillStyle = '#fff8e7'; g.strokeStyle = '#2e2622'; g.lineWidth = 4;
+    g.strokeText('¡remata!', 0, 0); g.fillText('¡remata!', 0, 0); g.restore();
+  }
+
+  function drawFurniture(g, f) {
+    const colors = { sofa: '#5f6b52', mesa: '#7a5230', silla: '#8a6a42', cama: '#7d94a8', armario: '#6b4a2f',
+      mesilla: '#7a5230', encimera: '#9a8a72', nevera: '#c9cfc9', fogones: '#4a4a4a', banera: '#d8e2e2',
+      inodoro: '#e8ece8', lavabo: '#d8e2e2', estanteria: '#6b4a2f', mostrador: '#8a6a42', escritorio: '#7a5230',
+      cajas: '#a8794a', banco: '#7a5230', altar: '#e9dfc9', camilla: '#b8c9c9', archivador: '#6b7a72',
+      roca: '#6b6258', hoguera: '#4a3426', despensa: '#8a6a42' };
+    g.save(); g.translate(f.x, f.y);
+    g.fillStyle = 'rgba(30,25,20,.28)'; g.fillRect(6, 8, f.w, f.h);
+    g.fillStyle = colors[f.kind] || '#7a5230';
+    g.strokeStyle = 'rgba(46,38,34,.88)'; g.lineWidth = 2.4;
+    g.beginPath(); g.roundRect(0, 0, f.w, f.h, f.kind === 'banera' ? 18 : 5); g.fill(); g.stroke();
+    g.globalAlpha = .18; g.fillStyle = '#fff8e7'; g.fillRect(4, 4, f.w - 8, Math.max(5, f.h * .28)); g.globalAlpha = 1;
+    if (f.kind === 'cama' || f.kind === 'camilla') {
+      g.fillStyle = '#fff8e7'; g.fillRect(6, 6, Math.min(30, f.w * .3), f.h - 12);
+      g.strokeStyle = 'rgba(46,38,34,.55)'; g.strokeRect(6, 6, Math.min(30, f.w * .3), f.h - 12);
+      g.beginPath(); g.moveTo(f.w * .42, 4); g.lineTo(f.w * .42, f.h - 4); g.stroke();
+    } else if (f.kind === 'sofa') {
+      g.strokeStyle = 'rgba(46,38,34,.6)';
+      g.strokeRect(7, 7, f.w - 14, f.h - 14);
+      g.beginPath(); g.moveTo(f.w / 2, 7); g.lineTo(f.w / 2, f.h - 7); g.stroke();
+    } else if (f.kind === 'estanteria' || f.kind === 'despensa') {
+      const horizontal = f.w >= f.h;
+      for (let i = 0; i < 12; i++) {
+        g.fillStyle = ['#b3402e', '#2e5f5d', '#c9a86a', '#5b6b8a', '#8a9455'][i % 5];
+        if (horizontal) g.fillRect(6 + i * (f.w - 12) / 12, 7, Math.max(5, (f.w - 18) / 14), f.h - 14);
+        else g.fillRect(7, 6 + i * (f.h - 12) / 12, f.w - 14, Math.max(5, (f.h - 18) / 14));
+      }
+    } else if (f.kind === 'encimera' || f.kind === 'fogones') {
+      g.fillStyle = '#2e2a26';
+      for (const [x, y] of [[.28, .35], [.68, .35], [.28, .72], [.68, .72]]) {
+        g.beginPath(); g.arc(f.w * x, f.h * y, Math.min(11, f.h * .22), 0, L.TAU); g.fill();
+      }
+    } else if (f.kind === 'banera' || f.kind === 'lavabo' || f.kind === 'inodoro') {
+      g.strokeStyle = 'rgba(90,120,130,.8)'; g.lineWidth = 3;
+      g.beginPath(); g.ellipse(f.w / 2, f.h / 2, f.w * .36, f.h * .32, 0, 0, L.TAU); g.stroke();
+      g.fillStyle = 'rgba(150,190,200,.45)'; g.beginPath(); g.ellipse(f.w / 2, f.h / 2, f.w * .3, f.h * .25, 0, 0, L.TAU); g.fill();
+    } else if (f.kind === 'hoguera') {
+      g.fillStyle = '#e8873a'; g.beginPath(); g.ellipse(f.w / 2, f.h / 2, 17, 23, .3, 0, L.TAU); g.fill();
+      g.fillStyle = '#f2c14e'; g.beginPath(); g.ellipse(f.w / 2, f.h / 2 + 4, 9, 14, -.2, 0, L.TAU); g.fill();
+    } else if (f.kind === 'cajas') {
+      g.strokeStyle = 'rgba(46,38,34,.65)';
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(f.w, f.h); g.moveTo(f.w, 0); g.lineTo(0, f.h); g.stroke();
+      g.strokeRect(f.w * .18, f.h * .18, f.w * .64, f.h * .64);
+    } else {
+      g.strokeStyle = 'rgba(46,38,34,.5)'; g.lineWidth = 1.8;
+      for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(5, f.h * i / 4); g.lineTo(f.w - 5, f.h * i / 4); g.stroke(); }
+    }
+    g.restore();
+  }
+  function roomFloorColor(name, type) {
+    if (type === 'cueva') return '#5a5148';
+    if (/baño|cocina/.test(name)) return '#b8c0b4';
+    if (/dormitorio|descanso/.test(name)) return '#a88a68';
+    if (/tienda|pasillos|urgencias|recepción/.test(name)) return '#c2b294';
+    if (/almacén|carga|taller|armero/.test(name)) return '#8d8272';
+    if (/nave|coro|sacristía/.test(name)) return '#9a7a5c';
+    return '#c9b18c';
+  }
+  function drawOpening(g, b, o, interior) {
+    const st = o.kind === 'door' ? doorState(b).state : 'open';
+    g.save(); g.translate(o.cx, o.cy);
+    const horizontal = o.side === 0 || o.side === 2 || o.side === 'h';
+    if (!horizontal) g.rotate(Math.PI / 2);
+    if (o.kind === 'window') {
+      const lit = b.lit || (isNight() && prand(L.hashSeed(b.id + o.id)) > .72);
+      g.fillStyle = lit ? '#ffd98a' : isNight() ? '#26324a' : '#a8c8d2';
+      g.strokeStyle = '#3a2c22'; g.lineWidth = 5;
+      g.fillRect(-o.width / 2, -11, o.width, 22); g.strokeRect(-o.width / 2, -11, o.width, 22);
+      g.lineWidth = 3; g.beginPath(); g.moveTo(0, -11); g.lineTo(0, 11);
+      g.moveTo(-o.width / 2, 0); g.lineTo(o.width / 2, 0); g.stroke();
+      g.globalAlpha = .35; g.fillStyle = '#fff8e7';
+      g.beginPath(); g.moveTo(-o.width / 2 + 5, 9); g.lineTo(-o.width / 6, -9); g.lineTo(2, -9); g.lineTo(-o.width / 4, 9); g.fill();
+      g.globalAlpha = 1;
+      if (interior) { g.fillStyle = 'rgba(122,74,99,.75)'; g.fillRect(-o.width / 2 - 4, -15, 9, 30); g.fillRect(o.width / 2 - 5, -15, 9, 30); }
+    } else {
+      // Marco y hoja: cerrada bloquea; abierta se ve girada; rota, astillada.
+      g.fillStyle = '#4a3426'; g.fillRect(-o.width / 2 - 4, -13, 8, 26); g.fillRect(o.width / 2 - 4, -13, 8, 26);
+      const swing = doorAnim[b.id] || 0;
+      if (st === 'closed') {
+        g.fillStyle = '#7c4a2e'; g.strokeStyle = '#2e2622'; g.lineWidth = 3;
+        g.fillRect(-o.width / 2, -10, o.width, 20); g.strokeRect(-o.width / 2, -10, o.width, 20);
+        g.strokeStyle = 'rgba(46,38,34,.6)'; g.beginPath(); g.moveTo(-o.width / 6, -10); g.lineTo(-o.width / 6, 10);
+        g.moveTo(o.width / 6, -10); g.lineTo(o.width / 6, 10); g.stroke();
+        g.fillStyle = '#f2c14e'; g.beginPath(); g.arc(o.width / 2 - 11, 0, 4, 0, L.TAU); g.fill();
+        const hp = doorState(b).hp;
+        if (hp < 100) {
+          g.strokeStyle = '#2e2622'; g.lineWidth = 2;
+          g.beginPath(); g.moveTo(-18, -9); g.lineTo(-4, 0); g.lineTo(-14, 9); g.moveTo(8, -9); g.lineTo(18, 2); g.stroke();
+        }
+      } else if (st === 'broken') {
+        g.fillStyle = '#6b422a'; g.strokeStyle = '#2e2622'; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(-o.width / 2, -10); g.lineTo(-8, -4); g.lineTo(-18, 4); g.lineTo(-o.width / 2, 10); g.closePath(); g.fill(); g.stroke();
+        g.beginPath(); g.moveTo(o.width / 2, -10); g.lineTo(14, -2); g.lineTo(o.width / 2, 8); g.closePath(); g.fill(); g.stroke();
+      } else {
+        const angle = -0.95 - swing * 0.35;
+        g.save(); g.translate(-o.width / 2, 0); g.rotate(angle);
+        g.fillStyle = o.kind === 'internal' ? '#9a6a42' : '#7c4a2e'; g.strokeStyle = '#2e2622'; g.lineWidth = 3;
+        g.fillRect(0, -7, o.width, 14); g.strokeRect(0, -7, o.width, 14);
+        g.fillStyle = '#f2c14e'; g.beginPath(); g.arc(o.width - 10, 0, 4, 0, L.TAU); g.fill();
+        g.restore();
+      }
+    }
+    g.restore();
+  }
+  function buildingRevealed(b) {
+    const inside = insideBuilding(player);
+    if (inside && inside.id === b.id) return true;
+    // Mirar por una ventana o puerta cercana revela el interior sin atravesar muros.
+    return b.layout.openings.some(o => o.kind !== 'internal' &&
+      Math.hypot(o.cx - player.x, o.cy - player.y) < 150);
+  }
+  function drawBuilding(g, b) {
+    const revealed = buildingRevealed(b);
+    g.fillStyle = 'rgba(28,22,18,.38)'; g.fillRect(b.x + 20, b.y + 24, b.w, b.h);
+    if (revealed) {
+      for (const room of b.layout.rooms) {
+        paperTexture(g, room.x, room.y, room.w, room.h, roomFloorColor(room.name, b.type), b.id + room.name);
+        // Tablones / baldosas según estancia.
+        g.strokeStyle = 'rgba(74,56,40,.22)'; g.lineWidth = 2;
+        const step = /baño|cocina/.test(room.name) ? 42 : 58;
+        if (quality < 2) {
+          for (let x = room.x + step; x < room.x + room.w; x += step) { g.beginPath(); g.moveTo(x, room.y); g.lineTo(x, room.y + room.h); g.stroke(); }
+          for (let y = room.y + step; y < room.y + room.h; y += step) { g.beginPath(); g.moveTo(room.x, y); g.lineTo(room.x + room.w, y); g.stroke(); }
+        }
+        if (/salón|sala común|dormitorio/.test(room.name)) {
+          g.fillStyle = 'rgba(140,62,50,.5)';
+          g.beginPath(); g.roundRect(room.x + room.w * .28, room.y + room.h * .3, room.w * .44, room.h * .4, 14); g.fill();
+          g.strokeStyle = 'rgba(233,223,201,.55)'; g.stroke();
+        }
+        g.font = 'italic 16px Georgia'; g.textAlign = 'left';
+        g.fillStyle = 'rgba(46,38,34,.48)'; g.fillText(room.name, room.x + 18, room.y + 28);
+      }
+      for (const f of b.layout.furniture) drawFurniture(g, f);
+      // Muros gruesos con cara superior iluminada: se leen como muros, no líneas.
+      for (const wall of b.layout.walls) {
+        g.fillStyle = wall.kind === 'exterior' ? '#6e5540' : '#8a7358';
+        g.fillRect(wall.x, wall.y, wall.w, wall.h);
+        g.fillStyle = 'rgba(255,248,231,.38)';
+        if (wall.w >= wall.h) g.fillRect(wall.x, wall.y, wall.w, 4); else g.fillRect(wall.x, wall.y, 4, wall.h);
+        g.strokeStyle = 'rgba(46,38,34,.85)'; g.lineWidth = 2; g.strokeRect(wall.x, wall.y, wall.w, wall.h);
+      }
+      for (const o of b.layout.openings) drawOpening(g, b, o, true);
+      if (b.beds) {
+        const bed = b.layout.furniture.find(f => f.kind === 'cama');
+        if (bed) { g.font = '22px serif'; g.textAlign = 'center'; g.fillText('💤', bed.x + bed.w / 2, bed.y + bed.h / 2 + 7); }
+      }
+    } else {
+      const roof = b.type === 'cueva' ? '#6b6258' : 'hsl(' + b.hue + ',32%,' + (b.important ? 42 : 36) + '%)';
+      paperTexture(g, b.x, b.y, b.w, b.h, roof, b.id + 'roof');
+      g.strokeStyle = 'rgba(46,38,34,.5)'; g.lineWidth = 2;
+      if (quality < 2) for (let x = b.x + 34; x < b.x + b.w; x += 42) {
+        g.beginPath(); g.moveTo(x, b.y + 8); g.lineTo(x, b.y + b.h - 8); g.stroke();
+      }
+      g.strokeStyle = 'rgba(46,38,34,.75)'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(b.x + 18, b.y + b.h / 2); g.lineTo(b.x + b.w - 18, b.y + b.h / 2); g.stroke();
+      // Chimenea / claraboya / rocas.
+      const r = L.mulberry(L.hashSeed(b.id + 'roof-detail'));
+      for (let i = 0; i < 3; i++) {
+        const x = b.x + 40 + r() * (b.w - 90), y = b.y + 36 + r() * (b.h - 80);
+        g.fillStyle = b.type === 'cueva' ? '#7d7468' : '#8a6a58'; g.strokeStyle = '#2e2622'; g.lineWidth = 2.4;
+        g.fillRect(x, y, 34, 30); g.strokeRect(x, y, 34, 30);
+      }
+      g.strokeStyle = '#2e2622'; g.lineWidth = 7; g.strokeRect(b.x, b.y, b.w, b.h);
+      for (const o of b.layout.openings) if (o.kind !== 'internal') drawOpening(g, b, o, false);
+      if (b.lit) {
+        g.font = '30px serif'; g.textAlign = 'center';
+        g.fillText('💡', b.x + b.w / 2, b.y + 42);
+      }
+      if (b.important && discovered.has(b.id)) {
+        g.font = 'bold 21px Georgia'; g.textAlign = 'center';
+        g.fillStyle = '#fff8e7'; g.strokeStyle = '#2e2622'; g.lineWidth = 4;
+        g.strokeText(b.label, b.x + b.w / 2, b.y + 34); g.fillText(b.label, b.x + b.w / 2, b.y + 34);
+      }
+    }
+  }
+
+  function drawWeatherAndLight(left, top, scale, vw, vh) {
+    const now = performance.now() / 1000;
+    // Clima en pantalla.
+    if (weather && weather.kind === 'rain') {
+      const n = quality === 0 ? 170 : quality === 1 ? 105 : 55;
+      ctx.strokeStyle = 'rgba(190,215,230,.55)'; ctx.lineWidth = 1.6; ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = (prand(i * 3.1) * (W + 240) + now * 260) % (W + 240) - 120;
+        const y = (prand(i * 7.7) * (H + 160) + now * 760) % (H + 160) - 80;
+        ctx.moveTo(x, y); ctx.lineTo(x - 9, y + 30);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(220,238,245,.5)';
+      for (let i = 0; i < (quality === 0 ? 34 : 18); i++) {
+        const x = prand(i * 11.3) * W, y = prand(i * 5.9) * H;
+        const phase = (now * 1.7 + prand(i)) % 1;
+        ctx.beginPath(); ctx.ellipse(x, y, 4 + phase * 15, 2 + phase * 5, 0, 0, L.TAU); ctx.stroke();
+      }
+    } else if (weather && weather.kind === 'snow') {
+      const n = quality === 0 ? 150 : quality === 1 ? 90 : 48;
+      ctx.fillStyle = 'rgba(250,252,255,.88)';
+      for (let i = 0; i < n; i++) {
+        const x = (prand(i * 4.3) * (W + 120) + Math.sin(now + i) * 34 + now * 42) % (W + 120) - 60;
+        const y = (prand(i * 8.1) * (H + 100) + now * (58 + prand(i) * 55)) % (H + 100) - 50;
+        ctx.beginPath(); ctx.arc(x, y, 1.6 + prand(i * 2) * 3.2, 0, L.TAU); ctx.fill();
+      }
+    } else if (weather && (weather.kind === 'fog' || weather.kind === 'wind')) {
+      const n = weather.kind === 'fog' ? 22 : 42;
+      for (let i = 0; i < n; i++) {
+        const speed = weather.kind === 'fog' ? 18 : 150;
+        const x = (prand(i * 6.7) * (W + 420) + now * speed) % (W + 420) - 210;
+        const y = prand(i * 9.2) * H + Math.sin(now * .7 + i) * 24;
+        if (weather.kind === 'fog') {
+          ctx.fillStyle = 'rgba(226,230,226,.13)';
+          ctx.beginPath(); ctx.ellipse(x, y, 150 + prand(i) * 170, 34 + prand(i * 2) * 42, 0, 0, L.TAU); ctx.fill();
+        } else {
+          ctx.save(); ctx.translate(x, y); ctx.rotate(now * 2 + i);
+          ctx.fillStyle = ['rgba(154,116,62,.8)', 'rgba(122,140,72,.8)', 'rgba(176,92,58,.8)'][i % 3];
+          ctx.beginPath(); ctx.ellipse(0, 0, 8, 4, 0, 0, L.TAU); ctx.fill(); ctx.restore();
+        }
+      }
+    }
+    if (lightning > 0) { ctx.fillStyle = 'rgba(235,242,255,' + lightning * .5 + ')'; ctx.fillRect(0, 0, W, H); }
+
+    // Iluminación dinámica en lienzo aparte: oscuridad con huecos de luz reales.
+    let darkness = isNight() ? .8 : timeH < 8 || timeH > 18.5 ? .38 : .045;
+    if (weather && weather.kind === 'fog') darkness += .17;
+    if (weather && weather.kind === 'rain') darkness += .11;
+    if (weather && weather.kind === 'snow' && isNight()) darkness -= .07;
+    const inside = insideBuilding(player);
+    if (inside) darkness += inside.lit ? .02 : .13;
+    darkness = clamp(darkness, .03, .9);
+    const lights = [];
+    const px = (player.x - left) * scale, py = (player.y - top) * scale;
+    lights.push({ x: px, y: py, r: player.flashlight ? 470 : 215, warm: player.flashlight });
+    const lampOn = isNight() || timeH < 8 || timeH > 18.5 || (weather && weather.kind !== 'clear');
+    if (lampOn) for (const lamp of world.lamps) {
+      if (lamp.x < left - 180 || lamp.x > left + vw + 180 || lamp.y < top - 180 || lamp.y > top + vh + 180) continue;
+      lights.push({ x: (lamp.x - left) * scale, y: (lamp.y - top) * scale,
+        r: 165 + Math.sin(now * 7 + lamp.x) * 7, warm: true });
+      if (quality > 1 && lights.length > 14) break;
+    }
+    for (const b of world.buildings) {
+      if (b.x + b.w < left - 220 || b.x > left + vw + 220 || b.y + b.h < top - 220 || b.y > top + vh + 220) continue;
+      for (const o of b.layout.openings) {
+        if (o.kind !== 'window') continue;
+        const lit = b.lit || (isNight() && prand(L.hashSeed(b.id + o.id)) > .72);
+        if (lit) lights.push({ x: (o.cx - left) * scale, y: (o.cy - top) * scale, r: b.lit ? 230 : 145, warm: true });
+      }
+      for (const f of b.layout.furniture) if (f.kind === 'hoguera') {
+        lights.push({ x: (f.x + f.w / 2 - left) * scale, y: (f.y + f.h / 2 - top) * scale,
+          r: 190 + Math.sin(now * 9 + f.x) * 16, warm: true });
+      }
+      if (quality > 1 && lights.length > 26) break;
+    }
+    if (darkness > .06) {
+      lightCtx.clearRect(0, 0, W, H);
+      lightCtx.globalCompositeOperation = 'source-over';
+      lightCtx.fillStyle = 'rgba(16,20,42,' + darkness + ')';
+      lightCtx.fillRect(0, 0, W, H);
+      lightCtx.globalCompositeOperation = 'destination-out';
+      for (const light of lights) {
+        const grad = lightCtx.createRadialGradient(light.x, light.y, 18, light.x, light.y, light.r);
+        grad.addColorStop(0, 'rgba(0,0,0,.94)');
+        grad.addColorStop(.62, 'rgba(0,0,0,.58)');
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        lightCtx.fillStyle = grad;
+        lightCtx.beginPath(); lightCtx.arc(light.x, light.y, light.r, 0, L.TAU); lightCtx.fill();
+      }
+      if (player.flashlight) {
+        lightCtx.save(); lightCtx.translate(px, py); lightCtx.rotate(player.angle);
+        const cone = lightCtx.createLinearGradient(0, 0, 610, 0);
+        cone.addColorStop(0, 'rgba(0,0,0,.96)'); cone.addColorStop(1, 'rgba(0,0,0,0)');
+        lightCtx.fillStyle = cone;
+        lightCtx.beginPath(); lightCtx.moveTo(0, 0); lightCtx.lineTo(610, -165); lightCtx.lineTo(610, 165);
+        lightCtx.closePath(); lightCtx.fill(); lightCtx.restore();
+      }
+      lightCtx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(lightCanvas, 0, 0);
+    }
+    // Resplandor cálido aditivo, limitado por calidad.
+    if (darkness > .12 && quality < 2) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (const light of lights.slice(0, quality === 0 ? 24 : 12)) {
+        if (!light.warm) continue;
+        const grad = ctx.createRadialGradient(light.x, light.y, 8, light.x, light.y, light.r * .82);
+        grad.addColorStop(0, 'rgba(255,190,90,.17)'); grad.addColorStop(1, 'rgba(255,190,90,0)');
+        ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(light.x, light.y, light.r * .82, 0, L.TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+  function drawObjectiveArrow(left, top, scale) {
+    const o = currentObjective(); if (!o) return;
+    const px = (player.x - left) * scale, py = (player.y - top) * scale;
+    const tx = (o.x - left) * scale, ty = (o.y - top) * scale;
+    const angle = Math.atan2(ty - py, tx - px);
+    const distance = Math.round(Math.hypot(o.x - player.x, o.y - player.y) / 10);
+    const pulse = 1 + Math.sin(performance.now() / 260) * .08;
+    ctx.save(); ctx.translate(px + Math.cos(angle) * 76, py + Math.sin(angle) * 76);
+    ctx.rotate(angle); ctx.scale(pulse, pulse);
+    ctx.fillStyle = '#f2c14e'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-12, -13); ctx.lineTo(-5, 0); ctx.lineTo(-12, 13);
+    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.font = 'bold 14px Georgia'; ctx.textAlign = 'center';
+    const label = '🎯 ' + distance + ' m';
+    const lx = px + Math.cos(angle) * 112, ly = py + Math.sin(angle) * 112;
+    ctx.fillStyle = 'rgba(255,248,231,.94)'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 2.4;
+    const tw = ctx.measureText(label).width + 18;
+    ctx.beginPath(); ctx.roundRect(lx - tw / 2, ly - 15, tw, 30, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#2e2622'; ctx.fillText(label, lx, ly + 5); ctx.restore();
+    if (tx < 34 || tx > W - 34 || ty < 34 || ty > H - 34) {
+      const ex = clamp(tx, 42, W - 42), ey = clamp(ty, 42, H - 42);
+      ctx.save(); ctx.translate(ex, ey); ctx.rotate(angle);
+      ctx.fillStyle = '#b3402e'; ctx.strokeStyle = '#fff8e7'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(24, 0); ctx.lineTo(-14, -15); ctx.lineTo(-7, 0); ctx.lineTo(-14, 15);
+      ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+  }
+
   function render() {
-    const scale = Math.min(W / 980, H / 620) * 1.12;
+    const scale = viewScale();
     const vw = W / scale, vh = H / scale;
     const left = cam.x - vw / 2, top = cam.y - vh / 2;
-    const hourTint = timeH < 6.5 || timeH > 20 ? '#232a3d' : timeH < 8 || timeH > 18.5 ? '#c98a5a' : '#9db38a';
+    const hourTint = isNight() ? '#232a3d' : timeH < 8 || timeH > 18.5 ? '#c98a5a' : '#9db38a';
     ctx.fillStyle = hourTint; ctx.fillRect(0, 0, W, H);
     ctx.save(); ctx.scale(scale, scale); ctx.translate(-left, -top);
-    // Distritos y suelo pintado
-    for (const d of world.districts) if (d.x + d.w > left && d.x < left + vw && d.y + d.h > top && d.y < top + vh) paperTexture(ctx, d.x, d.y, d.w, d.h, d.color, d.id + seed);
-    ctx.fillStyle = '#5b7d8a'; ctx.fillRect(world.river.x, top - 50, world.river.w, vh + 100);
-    ctx.fillStyle = '#7fa3ad'; for (let i = 0; i < 24; i++) { const y = top + ((i * 173) % Math.max(1, vh)); ctx.fillRect(world.river.x + 18 + (i * 37) % 130, y, 42, 3); }
-    // Calles
-    for (const r of world.roads) { if (r.x + r.w < left || r.x > left + vw || r.y + r.h < top || r.y > top + vh) continue;
-      ctx.fillStyle = '#57504a'; ctx.fillRect(r.x, r.y, r.w, r.h);
-      ctx.strokeStyle = 'rgba(244,234,213,.65)'; ctx.lineWidth = 3; ctx.setLineDash([26, 22]); ctx.beginPath();
-      if (r.vertical) { ctx.moveTo(r.x + r.w / 2, r.y); ctx.lineTo(r.x + r.w / 2, r.y + r.h); } else { ctx.moveTo(r.x, r.y + r.h / 2); ctx.lineTo(r.x + r.w, r.y + r.h / 2); } ctx.stroke(); ctx.setLineDash([]); }
-    for (const b of world.bridges) { ctx.fillStyle = '#8a7358'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = '#2e2622'; ctx.strokeRect(b.x, b.y, b.w, b.h); }
-    // Edificios: tejado o interior
-    const inside = insideBuilding(player);
-    for (const b of world.buildings) {
-      if (b.x + b.w < left || b.x > left + vw || b.y + b.h < top || b.y > top + vh) continue;
-      const isInside = inside && inside.id === b.id;
-      ctx.fillStyle = 'rgba(30,25,20,.35)'; ctx.fillRect(b.x + 14, b.y + 16, b.w, b.h);
-      if (isInside) {
-        paperTexture(ctx, b.x, b.y, b.w, b.h, b.type === 'cueva' ? '#5a5148' : '#c9b18c', b.id);
-        ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 9; ctx.strokeRect(b.x, b.y, b.w, b.h);
-        // Muebles y camas
-        const r = L.mulberry(L.hashSeed(b.id));
-        for (let i = 0; i < 7; i++) { const fx = b.x + 26 + r() * (b.w - 90), fy = b.y + 26 + r() * (b.h - 80);
-          ctx.fillStyle = ['#7a5230', '#5f6b52', '#8a4a3a', '#4a5a6b'][i % 4]; ctx.fillRect(fx, fy, 44 + r() * 36, 26 + r() * 22); ctx.strokeStyle = 'rgba(46,38,34,.7)'; ctx.lineWidth = 2; ctx.strokeRect(fx, fy, 44, 26); }
-        if (b.beds) { ctx.fillStyle = '#7d94a8'; ctx.fillRect(b.x + 24, b.y + b.h - 58, 74, 38); ctx.fillStyle = '#fff8e7'; ctx.fillRect(b.x + 28, b.y + b.h - 54, 24, 30); ctx.font = '20px serif'; ctx.fillText('💤', b.x + 62, b.y + b.h - 30); }
-      } else {
-        const roof = b.type === 'cueva' ? '#6b6258' : 'hsl(' + b.hue + ',32%,' + (b.important ? 42 : 36) + '%)';
-        paperTexture(ctx, b.x, b.y, b.w, b.h, roof, b.id + 'roof');
-        ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 4; ctx.strokeRect(b.x, b.y, b.w, b.h);
-        ctx.strokeStyle = 'rgba(46,38,34,.45)'; ctx.lineWidth = 2;
-        for (let x = b.x + 28; x < b.x + b.w; x += 34) { ctx.beginPath(); ctx.moveTo(x, b.y + 6); ctx.lineTo(x, b.y + b.h - 6); ctx.stroke(); }
-        if (b.important && discovered.has(b.id)) { ctx.font = 'bold 19px Georgia'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff8e7'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 4; ctx.strokeText(b.label, b.x + b.w / 2, b.y + 28); ctx.fillText(b.label, b.x + b.w / 2, b.y + 28); }
+    for (const d of world.districts) {
+      if (d.x + d.w > left && d.x < left + vw && d.y + d.h > top && d.y < top + vh) {
+        paperTexture(ctx, d.x, d.y, d.w, d.h, d.color, d.id + seed);
       }
-      const door = L.doorPos(b);
-      ctx.fillStyle = doors[b.id] === 'closed' ? '#7c2d20' : '#f2c14e';
-      ctx.beginPath(); ctx.arc(door.x, door.y, 11, 0, L.TAU); ctx.fill(); ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 3; ctx.stroke();
     }
-    // Árboles, coches, bicis, loot, escapes
-    for (const t of world.trees) { if (t.x < left - 70 || t.x > left + vw + 70 || t.y < top - 70 || t.y > top + vh + 70) continue;
-      ctx.fillStyle = 'rgba(30,25,20,.3)'; ctx.beginPath(); ctx.ellipse(t.x + 10, t.y + 13, t.r, t.r * .55, .4, 0, L.TAU); ctx.fill();
-      ctx.fillStyle = 'hsl(' + (95 + t.s * 45) + ',38%,' + (26 + t.s * 16) + '%)'; ctx.strokeStyle = 'rgba(46,38,34,.65)'; ctx.lineWidth = 2.4;
-      for (let i = 0; i < 5; i++) { const a = i / 5 * L.TAU + t.s * 4; ctx.beginPath(); ctx.arc(t.x + Math.cos(a) * t.r * .42, t.y + Math.sin(a) * t.r * .42, t.r * .58, 0, L.TAU); ctx.fill(); ctx.stroke(); } }
-    for (const car of world.cars) { if (car.x < left - 100 || car.x > left + vw + 100 || car.y < top - 100 || car.y > top + vh + 100) continue;
+    // Briznas, tierra y nieve acumulada en el suelo visible.
+    if (quality < 2) {
+      const step = quality === 0 ? 92 : 132;
+      for (let gx = Math.floor(left / step) * step; gx < left + vw; gx += step) {
+        for (let gy = Math.floor(top / step) * step; gy < top + vh; gy += step) {
+          const h = prand(gx * .013 + gy * .017);
+          if (h < .42) continue;
+          const x = gx + h * 58, y = gy + prand(gx + gy) * 58;
+          if (weather && weather.kind === 'snow') {
+            ctx.fillStyle = 'rgba(250,252,255,.5)';
+            ctx.beginPath(); ctx.ellipse(x, y, 24 + h * 30, 8 + h * 9, h, 0, L.TAU); ctx.fill();
+          } else {
+            ctx.strokeStyle = 'rgba(52,76,42,.55)'; ctx.lineWidth = 2;
+            for (let i = -1; i <= 1; i++) {
+              ctx.beginPath(); ctx.moveTo(x + i * 5, y); ctx.quadraticCurveTo(x + i * 8, y - 12, x + i * 12, y - 20 - h * 8); ctx.stroke();
+            }
+          }
+        }
+      }
+    }
+    ctx.fillStyle = '#5b7d8a'; ctx.fillRect(world.river.x, top - 60, world.river.w, vh + 120);
+    ctx.fillStyle = 'rgba(190,220,228,.65)';
+    for (let i = 0; i < 26; i++) {
+      const y = top + ((i * 173 + performance.now() / 55) % Math.max(1, vh));
+      ctx.fillRect(world.river.x + 24 + (i * 43) % 210, y, 58, 4);
+    }
+    // Calles anchas con aceras: cruzarlas lleva tiempo y te deja a la vista.
+    for (const r of world.roads) {
+      if (r.x + r.w < left || r.x > left + vw || r.y + r.h < top || r.y > top + vh) continue;
+      ctx.fillStyle = '#9a8f7a'; ctx.fillRect(r.x - 22, r.y - 22, r.w + 44, r.h + 44);
+      ctx.strokeStyle = 'rgba(74,62,50,.5)'; ctx.lineWidth = 2;
+      if (quality < 2) {
+        if (r.vertical) for (let y = Math.floor(top / 92) * 92; y < top + vh; y += 92) {
+          ctx.beginPath(); ctx.moveTo(r.x - 22, y); ctx.lineTo(r.x, y); ctx.moveTo(r.x + r.w, y); ctx.lineTo(r.x + r.w + 22, y); ctx.stroke();
+        } else for (let x = Math.floor(left / 92) * 92; x < left + vw; x += 92) {
+          ctx.beginPath(); ctx.moveTo(x, r.y - 22); ctx.lineTo(x, r.y); ctx.moveTo(x, r.y + r.h); ctx.lineTo(x, r.y + r.h + 22); ctx.stroke();
+        }
+      }
+      ctx.fillStyle = r.rural ? '#6b6258' : '#57504a'; ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.strokeStyle = 'rgba(244,234,213,.72)'; ctx.lineWidth = 4; ctx.setLineDash([34, 28]); ctx.beginPath();
+      if (r.vertical) { ctx.moveTo(r.x + r.w / 2, r.y); ctx.lineTo(r.x + r.w / 2, r.y + r.h); }
+      else { ctx.moveTo(r.x, r.y + r.h / 2); ctx.lineTo(r.x + r.w, r.y + r.h / 2); }
+      ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(244,234,213,.38)'; ctx.lineWidth = 3;
+      ctx.beginPath();
+      if (r.vertical) { ctx.moveTo(r.x + 8, r.y); ctx.lineTo(r.x + 8, r.y + r.h); ctx.moveTo(r.x + r.w - 8, r.y); ctx.lineTo(r.x + r.w - 8, r.y + r.h); }
+      else { ctx.moveTo(r.x, r.y + 8); ctx.lineTo(r.x + r.w, r.y + 8); ctx.moveTo(r.x, r.y + r.h - 8); ctx.lineTo(r.x + r.w, r.y + r.h - 8); }
+      ctx.stroke();
+    }
+    // Pasos de cebra en cruces.
+    for (const v of world.roads.filter(r => r.vertical && !r.rural)) {
+      for (const h of world.roads.filter(r => !r.vertical && !r.rural)) {
+        const x = v.x, y = h.y;
+        if (x + v.w < left || x > left + vw || y + h.h < top || y > top + vh) continue;
+        ctx.fillStyle = 'rgba(244,234,213,.58)';
+        for (let i = 0; i < 5; i++) ctx.fillRect(x + 10 + i * 22, y - 24, 13, 18);
+        for (let i = 0; i < 5; i++) ctx.fillRect(x + 10 + i * 22, y + h.h + 6, 13, 18);
+      }
+    }
+    for (const p of world.puddles) {
+      if (p.x < left - 90 || p.x > left + vw + 90 || p.y < top - 60 || p.y > top + vh + 60) continue;
+      const alpha = weather && weather.kind === 'rain' ? .62 : .34;
+      ctx.fillStyle = 'rgba(126,164,178,' + alpha + ')';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.rx, p.ry, .08, 0, L.TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(230,242,245,.5)'; ctx.lineWidth = 2; ctx.stroke();
+      if (weather && weather.kind === 'rain' && quality < 2) {
+        const phase = (performance.now() / 620 + prand(p.x)) % 1;
+        ctx.beginPath(); ctx.ellipse(p.x, p.y, p.rx * phase, p.ry * phase, .08, 0, L.TAU); ctx.stroke();
+      }
+    }
+    for (const b of world.bridges) {
+      ctx.fillStyle = '#8a7358'; ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 4; ctx.strokeRect(b.x, b.y, b.w, b.h);
+      ctx.strokeStyle = 'rgba(46,38,34,.55)';
+      for (let x = b.x + 36; x < b.x + b.w; x += 44) { ctx.beginPath(); ctx.moveTo(x, b.y); ctx.lineTo(x, b.y + b.h); ctx.stroke(); }
+    }
+    for (const b of world.buildings) {
+      if (b.x + b.w < left - 40 || b.x > left + vw + 40 || b.y + b.h < top - 40 || b.y > top + vh + 40) continue;
+      drawBuilding(ctx, b);
+    }
+    // Farolas.
+    for (const lamp of world.lamps) {
+      if (lamp.x < left - 70 || lamp.x > left + vw + 70 || lamp.y < top - 70 || lamp.y > top + vh + 70) continue;
+      ctx.fillStyle = 'rgba(30,25,20,.32)'; ctx.beginPath(); ctx.ellipse(lamp.x + 10, lamp.y + 13, 18, 8, .5, 0, L.TAU); ctx.fill();
+      ctx.strokeStyle = '#2e3438'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(lamp.x, lamp.y + 18); ctx.lineTo(lamp.x, lamp.y - 18); ctx.stroke();
+      const on = isNight() || timeH < 8 || timeH > 18.5 || (weather && weather.kind !== 'clear');
+      ctx.fillStyle = on ? '#ffd98a' : '#c9cfc9'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(lamp.x, lamp.y - 22, 11, 0, L.TAU); ctx.fill(); ctx.stroke();
+    }
+    for (const t of world.trees) {
+      if (t.x < left - 90 || t.x > left + vw + 90 || t.y < top - 90 || t.y > top + vh + 90) continue;
+      ctx.fillStyle = 'rgba(30,25,20,.32)'; ctx.beginPath(); ctx.ellipse(t.x + 14, t.y + 17, t.r, t.r * .55, .4, 0, L.TAU); ctx.fill();
+      ctx.fillStyle = '#5a4230'; ctx.beginPath(); ctx.arc(t.x, t.y, 9, 0, L.TAU); ctx.fill();
+      ctx.fillStyle = weather && weather.kind === 'snow' ? 'hsl(110,24%,58%)' : 'hsl(' + (95 + t.s * 45) + ',38%,' + (26 + t.s * 16) + '%)';
+      ctx.strokeStyle = 'rgba(46,38,34,.65)'; ctx.lineWidth = 2.6;
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * L.TAU + t.s * 4;
+        ctx.beginPath(); ctx.arc(t.x + Math.cos(a) * t.r * .42, t.y + Math.sin(a) * t.r * .42, t.r * .58, 0, L.TAU); ctx.fill(); ctx.stroke();
+      }
+      if (weather && weather.kind === 'snow') {
+        ctx.fillStyle = 'rgba(250,252,255,.72)';
+        ctx.beginPath(); ctx.ellipse(t.x - 8, t.y - 14, t.r * .55, t.r * .28, -.4, 0, L.TAU); ctx.fill();
+      }
+    }
+    for (const car of world.cars) {
+      if (car.x < left - 130 || car.x > left + vw + 130 || car.y < top - 130 || car.y > top + vh + 130) continue;
       ctx.save(); ctx.translate(car.x, car.y); ctx.rotate(car.angle);
-      ctx.fillStyle = 'rgba(30,25,20,.35)'; ctx.fillRect(-34, -12, 76, 38);
-      ctx.fillStyle = 'hsl(' + car.hue + ',34%,42%)'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 3;
-      const len = car.kind === 'furgoneta' ? 92 : 76; ctx.beginPath(); ctx.roundRect(-len / 2, -19, len, 38, 10); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#b8c9c9'; ctx.fillRect(-16, -14, 30, 28); ctx.strokeRect(-16, -14, 30, 28);
-      ctx.fillStyle = '#222'; [[-len / 2 + 12, -20], [len / 2 - 12, -20], [-len / 2 + 12, 20], [len / 2 - 12, 20]].forEach(p => { ctx.beginPath(); ctx.arc(p[0], p[1], 8, 0, L.TAU); ctx.fill(); });
-      ctx.restore(); }
-    for (const bike of world.bikes) { if (player.bike === bike) continue; ctx.save(); ctx.translate(bike.x, bike.y); ctx.rotate(bike.angle); ctx.font = '30px serif'; ctx.textAlign = 'center'; ctx.fillText(bike.kind === 'bicicleta' ? '🚲' : '🛼', 0, 10); ctx.restore(); }
-    for (const item of world.loot) { if (looted.has(item.id) || item.x < left - 50 || item.x > left + vw + 50 || item.y < top - 50 || item.y > top + vh + 50) continue;
-      const pulse = 1 + Math.sin(performance.now() / 280 + item.x) * .12;
-      ctx.save(); ctx.translate(item.x, item.y); ctx.scale(pulse, pulse);
-      ctx.fillStyle = 'rgba(242,193,78,.9)'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(0, 0, 17, 0, L.TAU); ctx.fill(); ctx.stroke();
-      ctx.font = '19px serif'; ctx.textAlign = 'center'; ctx.fillText(L.ITEMS[item.item].icon, 0, 7); ctx.restore(); }
-    for (const e of world.escapes) { ctx.font = '42px serif'; ctx.textAlign = 'center'; ctx.fillText(e.label.split(' ')[0], e.x, e.y); }
-    // Hordas conocidas
-    for (const h of world.hordes) if (h.interest > .12) { ctx.fillStyle = 'rgba(179,64,46,.20)'; ctx.beginPath(); ctx.arc(h.x, h.y, 70 + h.size * 2, 0, L.TAU); ctx.fill(); }
-    for (const n of npcs) { drawPerson(ctx, n, 'npc'); ctx.font = 'bold 15px Georgia'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff8e7'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 3; ctx.strokeText(n.name, n.x, n.y - 36); ctx.fillText(n.name, n.x, n.y - 36); }
-    for (const z of zombies) { if (z.hp <= 0 || z.x < left - 80 || z.x > left + vw + 80 || z.y < top - 80 || z.y > top + vh + 80) continue;
-      if (z.downed > 0) { ctx.save(); ctx.translate(z.x, z.y); ctx.rotate(z.angle); ctx.fillStyle = '#6b7a58'; ctx.strokeStyle = '#2e2622'; ctx.beginPath(); ctx.ellipse(0, 0, 30, 15, 0, 0, L.TAU); ctx.fill(); ctx.stroke(); ctx.restore(); }
-      else drawPerson(ctx, z, 'zombie'); }
-    if (player.bike) { ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(player.angle); ctx.font = '38px serif'; ctx.textAlign = 'center'; ctx.fillText(player.bike.kind === 'bicicleta' ? '🚲' : '🛼', 0, 13); ctx.restore(); }
-    drawPerson(ctx, player, 'player');
-    for (const p of particles) { ctx.globalAlpha = 1 - p.t / p.life; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, L.TAU); ctx.fill(); }
-    ctx.globalAlpha = 1;
-    for (const f of floaters) { ctx.font = 'bold italic 21px Georgia'; ctx.textAlign = 'center'; ctx.fillStyle = f.color; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 4; ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y); }
-    ctx.restore();
-    // Noche / linterna / viñeta
-    const darkness = isNight() ? .78 : timeH < 8 || timeH > 18.5 ? .34 : .05;
-    if (darkness > .06) {
-      ctx.save(); ctx.fillStyle = 'rgba(18,22,42,' + darkness + ')'; ctx.fillRect(0, 0, W, H);
-      ctx.globalCompositeOperation = 'destination-out';
-      const px = (player.x - left) * scale, py = (player.y - top) * scale;
-      const radius = player.flashlight ? 430 : 190;
-      const grad = ctx.createRadialGradient(px, py, 30, px, py, radius);
-      grad.addColorStop(0, 'rgba(0,0,0,.92)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(px, py, radius, 0, L.TAU); ctx.fill();
-      if (player.flashlight) { ctx.save(); ctx.translate(px, py); ctx.rotate(player.angle); const cone = ctx.createLinearGradient(0, 0, 560, 0); cone.addColorStop(0, 'rgba(0,0,0,.95)'); cone.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = cone; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(560, -150); ctx.lineTo(560, 150); ctx.closePath(); ctx.fill(); ctx.restore(); }
+      const len = car.kind === 'furgoneta' ? 132 : 112;
+      ctx.fillStyle = 'rgba(30,25,20,.36)'; ctx.beginPath(); ctx.roundRect(-len / 2 + 8, -20, len, 58, 14); ctx.fill();
+      ctx.fillStyle = 'hsl(' + car.hue + ',34%,42%)'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 3.4;
+      ctx.beginPath(); ctx.roundRect(-len / 2, -28, len, 56, 14); ctx.fill(); ctx.stroke();
+      ctx.globalAlpha = .2; ctx.fillStyle = '#fff8e7'; ctx.fillRect(-len / 2 + 8, -24, len - 16, 15); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#b8c9c9'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 2.6;
+      ctx.fillRect(-22, -21, 42, 42); ctx.strokeRect(-22, -21, 42, 42);
+      ctx.beginPath(); ctx.moveTo(-1, -21); ctx.lineTo(-1, 21); ctx.stroke();
+      ctx.fillStyle = '#222';
+      [[-len / 2 + 18, -29], [len / 2 - 18, -29], [-len / 2 + 18, 29], [len / 2 - 18, 29]].forEach(p => {
+        ctx.beginPath(); ctx.ellipse(p[0], p[1], 13, 8, 0, 0, L.TAU); ctx.fill();
+      });
+      ctx.fillStyle = '#f2e2a8'; ctx.beginPath(); ctx.arc(len / 2 - 4, -17, 5, 0, L.TAU); ctx.arc(len / 2 - 4, 17, 5, 0, L.TAU); ctx.fill();
       ctx.restore();
-      if (player.flashlight) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const px2 = (player.x - left) * scale, py2 = (player.y - top) * scale; const warm = ctx.createRadialGradient(px2, py2, 10, px2, py2, 300); warm.addColorStop(0, 'rgba(255,190,90,.20)'); warm.addColorStop(1, 'rgba(255,190,90,0)'); ctx.fillStyle = warm; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     }
-    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .36, W / 2, H / 2, Math.max(W, H) * .72);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(20,14,10,.42)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-    if (player.fatigue > 82) { ctx.fillStyle = 'rgba(10,10,18,' + (0.18 + Math.sin(performance.now() / 420) * .10) + ')'; ctx.fillRect(0, 0, W, H); }
+    for (const bike of world.bikes) {
+      if (player.bike === bike) continue;
+      ctx.save(); ctx.translate(bike.x, bike.y); ctx.rotate(bike.angle);
+      ctx.font = '38px serif'; ctx.textAlign = 'center'; ctx.fillText(bike.kind === 'bicicleta' ? '🚲' : '🛼', 0, 13); ctx.restore();
+    }
+    for (const item of world.loot) {
+      if (looted.has(item.id) || item.x < left - 60 || item.x > left + vw + 60 || item.y < top - 60 || item.y > top + vh + 60) continue;
+      const pulse = 1 + Math.sin(performance.now() / 280 + item.x) * .1;
+      ctx.save(); ctx.translate(item.x, item.y); ctx.scale(pulse, pulse);
+      ctx.fillStyle = 'rgba(30,25,20,.3)'; ctx.beginPath(); ctx.ellipse(5, 8, 19, 9, .4, 0, L.TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(242,193,78,.94)'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(0, 0, 19, 0, L.TAU); ctx.fill(); ctx.stroke();
+      ctx.font = '21px serif'; ctx.textAlign = 'center'; ctx.fillText(L.ITEMS[item.item].icon, 0, 8); ctx.restore();
+    }
+    for (const e of world.escapes) { ctx.font = '52px serif'; ctx.textAlign = 'center'; ctx.fillText(e.label.split(' ')[0], e.x, e.y); }
+    for (const h of world.hordes) if (h.interest > .12) {
+      ctx.fillStyle = 'rgba(179,64,46,.18)'; ctx.beginPath(); ctx.arc(h.x, h.y, 85 + h.size * 2.2, 0, L.TAU); ctx.fill();
+    }
+    const entities = [];
+    for (const n of npcs) entities.push({ e: n, kind: 'npc' });
+    for (const z of zombies) if (z.hp > 0 && z.x > left - 100 && z.x < left + vw + 100 && z.y > top - 100 && z.y < top + vh + 100) entities.push({ e: z, kind: 'zombie' });
+    entities.push({ e: player, kind: 'player' });
+    entities.sort((a, b) => a.e.y - b.e.y);
+    for (const item of entities) {
+      if (item.kind === 'zombie' && item.e.downed > 0) drawDownedZombie(ctx, item.e);
+      else drawPerson(ctx, item.e, item.kind);
+      if (item.kind === 'npc') {
+        ctx.font = 'bold 16px Georgia'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#fff8e7'; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 3.4;
+        ctx.strokeText(item.e.name, item.e.x, item.e.y - 52); ctx.fillText(item.e.name, item.e.x, item.e.y - 52);
+      }
+      if (item.kind === 'player' && player.bike) {
+        ctx.save(); ctx.translate(player.x, player.y + 18); ctx.rotate(player.angle);
+        ctx.font = '42px serif'; ctx.textAlign = 'center';
+        ctx.fillText(player.bike.kind === 'bicicleta' ? '🚲' : '🛼', 0, 14); ctx.restore();
+      }
+    }
+    for (const p of particles) {
+      ctx.globalAlpha = 1 - p.t / p.life; ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, L.TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (const f of floaters) {
+      ctx.font = 'bold italic 22px Georgia'; ctx.textAlign = 'center';
+      ctx.fillStyle = f.color; ctx.strokeStyle = '#2e2622'; ctx.lineWidth = 4;
+      ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.restore();
+
+    drawWeatherAndLight(left, top, scale, vw, vh);
+    drawObjectiveArrow(left, top, scale);
+    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .36, W / 2, H / 2, Math.max(W, H) * .74);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(20,14,10,.42)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    if (player.fatigue > 82) {
+      ctx.fillStyle = 'rgba(10,10,18,' + (0.18 + Math.sin(performance.now() / 420) * .1) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
   }
   let last = performance.now();
   function frame(now) {
@@ -508,7 +1402,6 @@
   }
   requestAnimationFrame(frame);
 
-  // ---------- Entrada ----------
   window.addEventListener('keydown', e => {
     const k = e.key.toLowerCase(); keys[k] = true;
     if (!started) return;
@@ -524,33 +1417,57 @@
   canvas.addEventListener('pointerdown', e => {
     if (!started || paused) return;
     const rect = canvas.getBoundingClientRect();
-    const scale = Math.min(W / 980, H / 620) * 1.12;
+    const scale = viewScale();
     const wx = cam.x + ((e.clientX - rect.left) * (W / rect.width) - W / 2) / scale;
     const wy = cam.y + ((e.clientY - rect.top) * (H / rect.height) - H / 2) / scale;
-    let best = null, bd = 90;
-    for (const z of zombies) { if (z.hp <= 0) continue; const d = Math.hypot(z.x - wx, z.y - wy); if (d < bd) { bd = d; best = z; } }
+    let best = null, bd = 100;
+    for (const z of zombies) {
+      if (z.hp <= 0) continue;
+      const d = Math.hypot(z.x - wx, z.y - wy);
+      if (d < bd) { bd = d; best = z; }
+    }
     if (best) shoot(best);
   });
   const joyEl = $('joy'), knob = $('joy-knob'); let joyId = null;
-  function joyMove(e) { const r = joyEl.getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const m = Math.hypot(dx, dy), max = 48; if (m > max) { dx *= max / m; dy *= max / m; } joy.x = dx / max; joy.y = dy / max; knob.style.left = (36 + dx) + 'px'; knob.style.top = (36 + dy) + 'px'; }
+  function joyMove(e) {
+    const r = joyEl.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const m = Math.hypot(dx, dy), max = 48;
+    if (m > max) { dx *= max / m; dy *= max / m; }
+    joy.x = dx / max; joy.y = dy / max;
+    knob.style.left = (36 + dx) + 'px'; knob.style.top = (36 + dy) + 'px';
+  }
   joyEl.addEventListener('pointerdown', e => { joyId = e.pointerId; joyEl.setPointerCapture(joyId); joyMove(e); });
   joyEl.addEventListener('pointermove', e => { if (e.pointerId === joyId) joyMove(e); });
   const joyEnd = () => { joyId = null; joy.x = joy.y = 0; knob.style.left = '36px'; knob.style.top = '36px'; };
   joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
   document.querySelectorAll('#touchbtns button').forEach(btn => {
     const act = btn.dataset.act;
-    btn.addEventListener('pointerdown', e => { e.preventDefault();
-      if (act === 'shoot') shoot(null); if (act === 'interact') interact(); if (act === 'run') touchRun = true;
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (act === 'shoot') shoot(null);
+      if (act === 'interact') interact();
+      if (act === 'run') touchRun = true;
       if (act === 'light') { player.flashlight = !player.flashlight; toast(player.flashlight ? '🔦 Linterna encendida: te delata.' : 'Linterna apagada.'); }
-      if (act === 'rest') rest(); });
+      if (act === 'rest') rest();
+    });
     btn.addEventListener('pointerup', () => { if (act === 'run') touchRun = false; });
   });
   if ('ontouchstart' in window) $('touch').classList.remove('hidden');
-  $('btn-play').onclick = () => { $('cover').classList.add('hidden'); started = true; if (!load()) startWorld(seed, false); updateHUD(); toast('Escucha. Muévete despacio. Huye si vienen.'); };
+  $('btn-play').onclick = () => {
+    $('cover').classList.add('hidden'); started = true;
+    if (!load()) startWorld(seed, false);
+    updateHUD();
+    const o = currentObjective();
+    if (o) toast('🎯 ' + o.label, 4600);
+  };
   $('btn-map').onclick = () => started && showMap();
   $('btn-inv').onclick = () => started && showInventory();
   $('btn-help').onclick = showHelp;
-  $('btn-new').onclick = () => { const s = prompt('Semilla de la ciudad (vacío = aleatoria):', ''); startWorld(s || 'ciudad-' + Math.floor(rnd() * 99999), false); started = true; $('cover').classList.add('hidden'); hidePanel(); save(); };
-  // Arranque tras portada: mundo listo para el primer frame
+  $('btn-new').onclick = () => {
+    const s = prompt('Semilla de la ciudad (vacío = aleatoria):', '');
+    startWorld(s || 'ciudad-' + Math.floor(rnd() * 99999), false);
+    started = true; $('cover').classList.add('hidden'); hidePanel(); save();
+  };
   startWorld(seed, false);
 })();
