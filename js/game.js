@@ -206,17 +206,50 @@
   }
   function drawMinimap() {
     const c = $('minimap'), g = c.getContext('2d');
-    g.fillStyle = '#1d1611'; g.fillRect(0, 0, c.width, c.height);
+    const W = c.width, H = c.height, sx = W / 21, sy = H / 18, bw = sx * 3, bh = sy * 3;
+    g.fillStyle = '#2a2019'; g.fillRect(0, 0, W, H);
     if (!state) return;
-    const sx = c.width / 21, sy = c.height / 18;
-    Object.values(state.world.zones).forEach(function (z) {
-      if (!state.known[z.id] && z.id !== state.player.zone) return;
-      g.fillStyle = z.escape ? '#f2c14e' : z.outdoor ? '#6d5a43' : '#a98d68';
-      g.fillRect(z.x * sx, z.y * sy, Math.max(2, sx - 1), Math.max(2, sy - 1));
+    const zones = Object.values(state.world.zones);
+    // Red de calles en niebla: la silueta de la ciudad se lee siempre,
+    // aunque no hayas pisado esa manzana.
+    g.fillStyle = '#54432f';
+    for (let by = 0; by < 6; by++) g.fillRect(0, by * bh + sy * 2 + 1, W, sy - 2);
+    for (let bx = 0; bx < 7; bx++) g.fillRect(bx * bw + sx + 1, 0, sx - 2, H);
+    // Manzanas: edificio en penumbra si no lo conoces, claro si has entrado.
+    state.world.buildings.forEach(function (b) {
+      const known = b.rooms.some(id => state.known[id]);
+      g.fillStyle = known ? '#a98d68' : '#6e5a44';
+      g.fillRect(b.x * bw + 2, b.y * bh + 2, bw - 4, sy * 2 - 3);
+      if (!known) { g.fillStyle = 'rgba(12,9,7,.45)'; g.fillRect(b.x * bw + 2, b.y * bh + 2, bw - 4, sy * 2 - 3); }
+      g.strokeStyle = 'rgba(20,14,10,.8)'; g.lineWidth = 1;
+      g.strokeRect(b.x * bw + 2.5, b.y * bh + 2.5, bw - 5, sy * 2 - 4);
+    });
+    // Calles exploradas en claro sobre la red en niebla.
+    zones.forEach(function (z) {
+      if (!state.known[z.id]) return;
+      if (z.kind === 'calle' || z.kind === 'plaza') {
+        g.fillStyle = '#c9a86a';
+        g.fillRect(Math.floor(z.x / 3) * bw + 1, z.y * sy + 1, bw - 2, sy - 2);
+      }
+    });
+    // Zonas conocidas una a una: habitaciones, callejones, azoteas, escapes.
+    zones.forEach(function (z) {
+      if (!state.known[z.id] || z.kind === 'calle' || z.kind === 'plaza') return;
+      g.fillStyle = z.escape ? '#f2c14e' : z.outdoor ? '#8f9a6d' : '#e9dfc9';
+      g.fillRect(z.x * sx + 1, z.y * sy + 1, sx - 2, sy - 2);
+    });
+    // Salidas de tu zona, para orientarte sin revelar el resto.
+    g.strokeStyle = 'rgba(242,193,78,.9)'; g.lineWidth = 1.6;
+    L.neighbors(state.world, state.player.zone).forEach(function (link) {
+      const z = state.world.zones[link.to];
+      g.strokeRect(z.x * sx + 1.5, z.y * sy + 1.5, sx - 3, sy - 3);
     });
     const pz = state.world.zones[state.player.zone];
-    g.fillStyle = '#b3402e'; g.beginPath(); g.arc(pz.x * sx + sx / 2, pz.y * sy + sy / 2, 4, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = 'rgba(179,64,46,.35)';
+    g.beginPath(); g.arc(pz.x * sx + sx / 2, pz.y * sy + sy / 2, 9, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#b3402e';
+    g.beginPath(); g.arc(pz.x * sx + sx / 2, pz.y * sy + sy / 2, 5, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
   }
   function loop(now) {
     if (now - lastFrame > 66) { lastFrame = now; drawScene(now); }
@@ -240,8 +273,11 @@
     $('zone-title').textContent = L.zoneLabel(state, p.zone);
     const danger = L.zombiesIn(state, p.zone).some(z => !z.downed);
     $('danger').classList.toggle('hidden', !danger);
-    if (message) $('message').textContent = message;
-    $('log').innerHTML = state.log.slice(-9).map(e =>
+    // El recuadro descriptivo muestra siempre la zona actual; un mensaje
+    // puntual (combate, error) va delante, nunca sustituye a la descripción.
+    const desc = L.describeZone(state, p.zone);
+    $('message').textContent = message && desc.indexOf(message) === -1 ? message + ' ' + desc : desc;
+    $('log').innerHTML = state.log.slice(-4).map(e =>
       '<div><b>Día ' + e.day + ' ' + e.clock + '</b> ' + escapeHtml(e.text) + '</div>').join('');
     $('log').scrollTop = $('log').scrollHeight;
     drawMinimap();
