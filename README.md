@@ -66,7 +66,8 @@ público, `assets/audio/`, créditos en [CREDITOS.md](CREDITOS.md)).
 ## Tests
 
 ```bash
-node --check js/logic.js && node --check js/audio.js && node --check js/game.js
+node --check js/logic.js && node --check js/audio.js && node --check js/plan.js && node --check js/game.js
 node test/logic.test.js   # plantillas, BFS todas las zonas, día 0, costes, barricadas, rutinas, infección, interacciones, combate/miedo, ítems, guardado v3, permadeath
 node test/audio.test.js   # WebAudio simulado: eventos, gemidos presentes, silencio/volumen
+node test/plan.test.js    # toque en el centro de cada zona adyacente dibujada: mueve y cuesta turno (varias semillas/posiciones/tamaños); tonos de visibilidad
 ```

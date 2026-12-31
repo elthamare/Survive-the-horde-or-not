@@ -7,12 +7,11 @@
 // acciones siguen siendo botones abajo. Sin cambios de mecánicas.
 (function () {
   'use strict';
-  const L = window.QueVienenLogic, Sound = window.QueVienenAudio;
+  const L = window.QueVienenLogic, P = window.QueVienenPlan, Sound = window.QueVienenAudio;
   const SAVE_KEY = 'que-vienen-3-save';
   const $ = id => document.getElementById(id);
   let state = null, combat = null, particles = [], lastFrame = 0;
-  let planHits = [];            // rectángulos del plano en px CSS, para tocar
-  let camera = { x: null, y: null }; // centro de cámara en unidades de plano
+  let lastLayout = null;        // último layout del plano (px CSS), para tocar
 
   // El guardado 2.0 se retira explícitamente: el mundo continuo ya no existe.
   try { localStorage.removeItem('que-vienen-2-save'); } catch (e) {}
@@ -23,7 +22,6 @@
   }
   function newGame() {
     state = L.createGame('ciudad-' + Math.floor(Math.random() * 999999));
-    camera = { x: null, y: null };
     save(); enterGame();
   }
   function enterGame() {
@@ -47,14 +45,22 @@
     entrada:['#97836a','#6d5a43','#443627'], escape:['#93a3ad','#667684','#3f4c57'],
   };
   function seededRand(str) { return L.rngFrom(str); }
+  // El canvas se sincroniza con su tamaño CSS real en cada frame y en
+  // cada toque. Antes solo se medía al entrar: al rellenarse mensaje y
+  // acciones la escena se encogía, el dibujo se estiraba y los
+  // rectángulos de toque quedaban desalineados con lo que se veía
+  // («Esa zona no es adyacente» al tocar la habitación dorada).
   function resizeCanvas() {
     const wrap = $('scene-wrap');
     const r = wrap.getBoundingClientRect();
-    if (r.width < 10 || r.height < 10) return;
+    if (r.width < 10 || r.height < 10) return false;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (canvas._cssW === r.width && canvas._cssH === r.height && canvas._dpr === dpr)
+      return true;
     canvas.width = Math.round(r.width * dpr);
     canvas.height = Math.round(r.height * dpr);
     canvas._dpr = dpr; canvas._cssW = r.width; canvas._cssH = r.height;
+    return true;
   }
   window.addEventListener('resize', resizeCanvas);
   window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
@@ -113,98 +119,167 @@
     }
     g.restore();
   }
+  const SHORT_LABELS = {
+    'Dormitorio principal': 'Dormitorio', 'Dormitorio niño': 'Dorm. niño',
+    'Dormitorio invitados': 'Dorm. invitados', 'Salón-cocina': 'Salón-cocina',
+    'Cocina-comedor': 'Cocina', 'Pasillo de alimentación': 'Alimentación',
+    'Pasillo de bebidas': 'Bebidas', 'Pasillo de herramientas': 'Herramientas',
+    'Zona de ropa': 'Ropa', 'Zona de calzado': 'Calzado', 'Zona de hogar': 'Hogar',
+    'Sala de trabajo': 'Trabajo', 'Sala de reuniones': 'Reuniones',
+    'Sala de espera': 'Espera', 'Sala abierta': 'Sala abierta',
+    'Almacén de piezas': 'Piezas', 'Almacén de carteles': 'Carteles',
+    'Foso y elevadores': 'Foso', 'Taller de maquetas': 'Maquetas',
+    'Farmacia interna': 'Farmacia', 'Callejón trasero': 'Callejón',
+    'Patio interior': 'Patio', 'Placita de la fuente': 'Placita',
+  };
+  function shortLabel(zone) {
+    if (SHORT_LABELS[zone.name]) return SHORT_LABELS[zone.name];
+    if (zone.kind === 'calle') return zone.name.replace(/^Calle \d+ · tramo \d+$/, 'Calle');
+    if (zone.kind === 'azotea' && zone.name.indexOf('Azotea de ') === 0) return 'Azotea';
+    return zone.name;
+  }
+  // Etiqueta de zona legible: hasta dos líneas, abreviada con criterio,
+  // en una pastilla al pie de la celda que no se sale de ella.
+  function drawZoneLabel(g, zone, r, vis) {
+    const tone = P.toneFor(vis);
+    if (!tone.label) return;
+    const label = shortLabel(zone);
+    g.save();
+    if (r.w < 52 && r.h > r.w * 1.6) { // callejón: rótulo vertical
+      g.translate(r.x + r.w / 2, r.y + r.h / 2); g.rotate(-Math.PI / 2);
+      g.font = 'bold 11px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const tw = Math.min(r.h - 10, g.measureText(label).width + 14);
+      g.fillStyle = 'rgba(0,0,0,.5)';
+      g.beginPath(); g.roundRect(-tw / 2, -9, tw, 18, 6); g.fill();
+      g.fillStyle = 'rgba(247,236,210,' + tone.label + ')';
+      g.fillText(label, 0, 1, tw - 8);
+      g.restore(); return;
+    }
+    let fontSize = r.w >= 120 ? 13 : 11.5;
+    g.font = 'bold ' + fontSize + 'px Georgia';
+    const maxW = r.w - 14;
+    let lines = [label];
+    if (g.measureText(label).width > maxW) {
+      const words = label.split(' ');
+      lines = ['', ''];
+      words.forEach(w => {
+        const i = lines[0] && g.measureText(lines[0] + ' ' + w).width > maxW ? 1 : 0;
+        lines[i] = lines[i] ? lines[i] + ' ' + w : w;
+      });
+      lines = lines.filter(Boolean);
+      if (lines.some(l => g.measureText(l).width > maxW)) {
+        fontSize = 10.5; g.font = 'bold ' + fontSize + 'px Georgia';
+      }
+    }
+    const lineH = fontSize + 2.5;
+    const tw = Math.min(r.w - 6, Math.max.apply(null, lines.map(l => g.measureText(l).width)) + 14);
+    const th = lines.length * lineH + 5;
+    const tx = r.x + (r.w - tw) / 2, ty = r.y + r.h - th - 3;
+    g.fillStyle = vis.level === 'actual' ? 'rgba(0,0,0,.58)' : 'rgba(0,0,0,.46)';
+    g.beginPath(); g.roundRect(tx, ty, tw, th, 6); g.fill();
+    g.fillStyle = 'rgba(247,236,210,' + tone.label + ')';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    lines.forEach((l, i) => g.fillText(l, r.x + r.w / 2, ty + th / 2 + (i - (lines.length - 1) / 2) * lineH + 0.5, tw - 8));
+    g.restore();
+  }
   function drawZone(g, zone, r, vis, scale, now) {
     const pal = PALETTES[zone.kind] || PALETTES.entrada;
     const rnd = seededRand(state.seed + zone.id);
     const day = L.daylight(state);
+    const tone = P.toneFor(vis);
     g.save();
     g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip();
     if (vis.level === 'oculta') {
-      // Totalmente a oscuras: solo la silueta del tejado/planta, sin nombre.
-      g.fillStyle = '#171310'; g.fillRect(r.x, r.y, r.w, r.h);
-      g.strokeStyle = 'rgba(233,223,201,.06)'; g.lineWidth = 5;
+      // Totalmente a oscuras: solo la silueta de la planta, sin nombre.
+      g.fillStyle = '#14100d'; g.fillRect(r.x, r.y, r.w, r.h);
+      g.strokeStyle = 'rgba(233,223,201,.05)'; g.lineWidth = 5;
       for (let i = -2; i < 6; i++) {
         g.beginPath(); g.moveTo(r.x + i * 18, r.y + r.h); g.lineTo(r.x + i * 18 + r.h, r.y); g.stroke();
       }
       g.restore();
-      g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineWidth = 3; g.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+      g.strokeStyle = 'rgba(0,0,0,.9)'; g.lineWidth = 3; g.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
       return;
     }
     // suelo pintado
     const grad = g.createLinearGradient(r.x, r.y, r.x, r.y + r.h);
     grad.addColorStop(0, pal[0]); grad.addColorStop(1, pal[1]);
     g.fillStyle = grad; g.fillRect(r.x, r.y, r.w, r.h);
-    if (zone.kind === 'calle' || zone.kind === 'plaza' || zone.kind === 'callejon') {
-      g.fillStyle = 'rgba(34,31,29,.55)'; g.fillRect(r.x, r.y + r.h * 0.22, r.w, r.h * 0.56);
-      g.strokeStyle = 'rgba(233,223,201,.55)'; g.lineWidth = Math.max(2, scale * 0.06);
-      g.setLineDash([scale * 0.32, scale * 0.26]);
-      g.beginPath(); g.moveTo(r.x, r.y + r.h / 2); g.lineTo(r.x + r.w, r.y + r.h / 2); g.stroke();
-      g.setLineDash([]);
-      // reflejo de suelo mojado
+    if (zone.kind === 'calle' || zone.kind === 'plaza' || zone.kind === 'callejon' || r.exit) {
+      g.fillStyle = 'rgba(34,31,29,.6)';
+      if (r.w >= r.h) g.fillRect(r.x, r.y + r.h * 0.2, r.w, r.h * 0.6);
+      else g.fillRect(r.x + r.w * 0.2, r.y, r.w * 0.6, r.h);
+      g.strokeStyle = 'rgba(233,223,201,.5)'; g.lineWidth = Math.max(2, scale * 0.05);
+      g.setLineDash([scale * 0.3, scale * 0.24]);
+      g.beginPath();
+      if (r.w >= r.h) { g.moveTo(r.x, r.y + r.h / 2); g.lineTo(r.x + r.w, r.y + r.h / 2); }
+      else { g.moveTo(r.x + r.w / 2, r.y); g.lineTo(r.x + r.w / 2, r.y + r.h); }
+      g.stroke(); g.setLineDash([]);
+      // reflejo de suelo mojado, solo dentro de esta zona
       const refl = g.createLinearGradient(r.x, r.y, r.x, r.y + r.h);
-      refl.addColorStop(0, 'rgba(190,210,225,' + (0.05 + day * 0.13) + ')');
+      refl.addColorStop(0, 'rgba(190,210,225,' + (0.04 + day * 0.1) + ')');
       refl.addColorStop(1, 'rgba(190,210,225,0)');
       g.fillStyle = refl; g.fillRect(r.x, r.y, r.w, r.h);
       if (zone.kind === 'plaza') {
         g.strokeStyle = 'rgba(160,190,205,.8)'; g.lineWidth = 3;
-        g.beginPath(); g.arc(r.x + r.w / 2, r.y + r.h / 2, scale * 0.3, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.arc(r.x + r.w / 2, r.y + r.h / 2, Math.min(r.w, r.h) * 0.3, 0, Math.PI * 2); g.stroke();
       }
     } else if (zone.outdoor) { // patio / azotea / escape
       brushStrokes(g, rnd, r.x, r.y, r.w, r.h, ['#ffffff', pal[2]], 10);
       if (zone.escape) {
         g.strokeStyle = 'rgba(242,193,78,.9)'; g.lineWidth = 3;
-        g.beginPath(); g.arc(r.x + r.w / 2, r.y + r.h / 2, Math.min(r.w, r.h) * 0.32, 0, Math.PI * 2); g.stroke();
-        g.font = Math.round(scale * 0.42) + 'px serif'; g.textAlign = 'center';
-        g.fillText('⭐', r.x + r.w / 2, r.y + r.h / 2 + scale * 0.15);
+        g.beginPath(); g.ellipse(r.x + r.w / 2, r.y + r.h / 2,
+          Math.min(r.w * 0.4, scale * 0.55), Math.min(r.h * 0.36, scale * 0.3), 0, 0, Math.PI * 2); g.stroke();
+        g.font = Math.round(Math.min(scale * 0.4, r.h * 0.55)) + 'px serif'; g.textAlign = 'center';
+        g.fillText('⭐', r.x + r.w / 2, r.y + r.h / 2 + scale * 0.13);
       }
     } else {
-      // tarima / baldosas y ventana con luz radial en la zona actual
-      g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 1.4;
+      g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = 1.4;
       for (let i = 1; i < 4; i++) {
         g.beginPath(); g.moveTo(r.x + (r.w / 4) * i, r.y); g.lineTo(r.x + (r.w / 4) * i, r.y + r.h); g.stroke();
       }
       if (vis.level === 'actual' && day > 0.08) {
-        const wx = r.x + r.w * 0.78, wy = r.y + 4;
-        g.fillStyle = 'rgba(215,232,240,.9)'; g.fillRect(wx - scale * 0.22, wy, scale * 0.44, 5);
-        const light = g.createRadialGradient(wx, wy, 6, wx, wy, scale * 2.4);
-        light.addColorStop(0, 'rgba(255,238,190,' + (0.10 + day * 0.30) + ')');
+        // ventana y su luz radial, recortadas a tu zona: no aclaran vecinas
+        const wx = r.x + r.w * 0.8, wy = r.y + 3;
+        g.fillStyle = 'rgba(215,232,240,.9)'; g.fillRect(wx - scale * 0.2, wy, scale * 0.4, 5);
+        const light = g.createRadialGradient(wx, wy, 6, wx, wy, scale * 1.5);
+        light.addColorStop(0, 'rgba(255,238,190,' + (0.08 + day * 0.24) + ')');
         light.addColorStop(1, 'rgba(255,238,190,0)');
         g.fillStyle = light; g.fillRect(r.x, r.y, r.w, r.h);
-        // reflejo diagonal del cristal
-        g.fillStyle = 'rgba(255,255,255,.20)';
-        g.beginPath(); g.moveTo(wx - scale * 0.2, wy + scale * 0.7); g.lineTo(wx + scale * 0.05, wy);
-        g.lineTo(wx + scale * 0.22, wy); g.lineTo(wx - scale * 0.03, wy + scale * 0.7); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.18)';
+        g.beginPath(); g.moveTo(wx - scale * 0.18, wy + scale * 0.55); g.lineTo(wx + scale * 0.04, wy);
+        g.lineTo(wx + scale * 0.2, wy); g.lineTo(wx - scale * 0.02, wy + scale * 0.55); g.closePath(); g.fill();
       }
     }
-    brushStrokes(g, rnd, r.x, r.y, r.w, r.h, ['#ffffff', '#000000', pal[2]], 14);
-    // muebles fijos de la planta: piezas contra la pared norte
-    if (vis.level !== 'memoria' || true) {
-      zone.furniture.slice(0, 4).forEach(function (f, i) {
-        const fw = Math.min(scale * 0.62, (r.w - 12) / Math.max(1, Math.min(4, zone.furniture.length)) - 4);
-        const fx = r.x + 6 + i * (fw + 4), fy = r.y + 5, fh = scale * 0.34;
-        if (fx + fw > r.x + r.w - 4) return;
-        g.fillStyle = f.searched ? 'rgba(70,56,42,.8)' : 'rgba(96,70,45,.96)';
-        g.beginPath(); g.roundRect(fx, fy, fw, fh, 4); g.fill();
-        g.strokeStyle = f.searched ? 'rgba(0,0,0,.35)' : 'rgba(242,193,78,.9)';
-        g.lineWidth = f.searched ? 1.4 : 2.2; g.stroke();
-        if (vis.level === 'actual' && !f.searched && scale >= 30) {
-          g.font = Math.round(scale * 0.3) + 'px serif'; g.textAlign = 'center';
-          g.fillText('🔎', fx + fw / 2, fy + fh * 0.78);
-        }
-      });
-    }
+    brushStrokes(g, rnd, r.x, r.y, r.w, r.h, ['#ffffff', '#000000', pal[2]], 12);
+    // muebles fijos de la planta, contra la pared norte
+    if (!r.exit) zone.furniture.slice(0, 4).forEach(function (f, i) {
+      const count = Math.max(1, Math.min(4, zone.furniture.length));
+      const fw = Math.min(scale * 0.6, (r.w - 10) / count - 3);
+      if (fw < 10) return;
+      const fx = r.x + 5 + i * (fw + 3), fy = r.y + 4, fh = Math.min(scale * 0.3, r.h * 0.3);
+      if (fx + fw > r.x + r.w - 3) return;
+      g.fillStyle = f.searched ? 'rgba(70,56,42,.85)' : 'rgba(96,70,45,.96)';
+      g.beginPath(); g.roundRect(fx, fy, fw, fh, 4); g.fill();
+      g.strokeStyle = f.searched ? 'rgba(0,0,0,.35)' : 'rgba(242,193,78,.85)';
+      g.lineWidth = f.searched ? 1.3 : 2; g.stroke();
+      if (vis.level === 'actual' && !f.searched && fw >= 22) {
+        g.font = Math.round(Math.min(scale * 0.26, fh * 0.85)) + 'px serif'; g.textAlign = 'center';
+        g.fillText('🔎', fx + fw / 2, fy + fh * 0.8);
+      }
+    });
     if (zone.ground.length && vis.level === 'actual') {
-      g.font = Math.round(scale * 0.36) + 'px serif'; g.textAlign = 'center';
-      g.fillText(zone.ground.map(i => L.ITEMS[i].icon).join(' '), r.x + r.w / 2, r.y + r.h - 6);
+      g.font = Math.round(scale * 0.3) + 'px serif'; g.textAlign = 'center';
+      g.fillText(zone.ground.map(i => L.ITEMS[i].icon).join(' '), r.x + r.w / 2, r.y + r.h - 24);
     }
     // actores: en claro en tu zona, siluetas en la adyacente, ninguno en memoria
-    const cx = r.x + r.w / 2, cy = r.y + r.h * 0.58, fs = Math.max(0.62, scale / 52);
-    const bob = Math.sin(now / 620) * 1.6;
-    if (vis.level === 'actual' || (vis.level === 'adyacente' && vis.openness >= 0.4)) {
+    const cx = r.x + r.w / 2, cy = r.y + r.h * 0.54, fs = Math.max(0.6, scale / 56);
+    const bob = Math.sin(now / 620) * 1.4;
+    if (!r.exit && (vis.level === 'actual' || (vis.level === 'adyacente' && vis.openness >= 0.4))) {
       const sil = vis.level !== 'actual';
       L.npcsIn(state, zone.id).slice(0, 3).forEach(function (npc, i) {
         const rr = seededRand(npc.id);
-        drawFigure(g, cx - scale * 0.55 + i * scale * 0.5, cy - scale * 0.12, fs * 0.92,
+        const nx = Math.max(r.x + 16, Math.min(r.x + r.w - 16, cx - scale * 0.5 + i * scale * 0.46));
+        drawFigure(g, nx, cy - scale * 0.14, fs * 0.9,
           { torso: ['#7a5c8f','#4f7a6d','#a86a3c','#5c6f9e'][Math.floor(rr() * 4)],
             skin: npc.infectedIn > 0 ? '#c9b18a' : '#e0b48f',
             hair: ['#2c2018','#5a3d22','#8a8a8a','#191919'][Math.floor(rr() * 4)] },
@@ -212,205 +287,168 @@
             bob: npc.state === 'duerme' ? 0 : bob });
       });
       L.zombiesIn(state, zone.id).slice(0, 4).forEach(function (z, i) {
-        drawFigure(g, cx + scale * 0.42 - i * scale * 0.42, cy + scale * 0.16, fs,
+        const zx = Math.max(r.x + 16, Math.min(r.x + r.w - 16, cx + scale * 0.4 - i * scale * 0.4));
+        drawFigure(g, zx, cy + scale * 0.14, fs,
           { torso: ['#5d6650','#6b5a4a','#4e5a66','#71624f'][z.variant % 4], skin: '#a9b18c', hair: '#22201c' },
-          { silhouette: sil, zombie: true, label: sil ? null : (z.downed ? 'caído' : (z.was || 'zombi')) });
+          { silhouette: sil, zombie: true, label: (!sil && z.downed) ? 'caído' : null });
         if (z.downed && !sil) {
           g.fillStyle = 'rgba(120,20,16,.5)';
-          g.beginPath(); g.ellipse(cx + scale * 0.42 - i * scale * 0.42, cy + scale * 0.3, scale * 0.34, scale * 0.09, 0, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.ellipse(zx, cy + scale * 0.28, scale * 0.3, scale * 0.08, 0, 0, Math.PI * 2); g.fill();
         }
       });
-    } else if (vis.level === 'adyacente') {
-      // tras puerta cerrada o barricada solo se intuyen ojos en la penumbra
+    } else if (!r.exit && vis.level === 'adyacente') {
       L.zombiesIn(state, zone.id).filter(z => !z.downed).slice(0, 3).forEach(function (z, i) {
-        drawFigure(g, cx + (i - 1) * scale * 0.4, cy, fs, {}, { silhouette: true, zombie: true });
+        drawFigure(g, cx + (i - 1) * scale * 0.36, cy, fs, {}, { silhouette: true, zombie: true });
       });
     }
     if (vis.level === 'actual') {
-      drawFigure(g, cx, cy, fs * 1.08, { torso: '#b3402e', skin: '#e8bd96', hair: '#241a12' },
-        { label: 'Tú', bob });
-      g.strokeStyle = 'rgba(242,193,78,.85)'; g.lineWidth = 2.4;
-      g.beginPath(); g.ellipse(cx, cy + scale * 0.24, scale * 0.3, scale * 0.11, 0, 0, Math.PI * 2); g.stroke();
+      drawFigure(g, cx, cy, fs * 1.08, { torso: '#b3402e', skin: '#e8bd96', hair: '#241a12' }, { bob });
+      g.strokeStyle = 'rgba(242,193,78,.9)'; g.lineWidth = 2.4;
+      g.beginPath(); g.ellipse(cx, cy + scale * 0.22, scale * 0.28, scale * 0.1, 0, 0, Math.PI * 2); g.stroke();
+      // «Tú» junto a los pies, sin pastilla flotante que tape la habitación
+      g.font = 'bold 11px Georgia'; g.textAlign = 'left';
+      g.fillStyle = 'rgba(0,0,0,.65)';
+      g.fillText('Tú', cx + scale * 0.3 + 1, cy + scale * 0.3 + 1);
+      g.fillStyle = '#f2c14e';
+      g.fillText('Tú', cx + scale * 0.3, cy + scale * 0.3);
     }
-    // tono de visibilidad: adyacente parcial / memoria atenuada con blur suave
-    if (vis.level === 'adyacente') {
-      g.fillStyle = 'rgba(10,10,20,' + (0.82 - 0.52 * vis.openness).toFixed(3) + ')';
+    // tono de visibilidad por zona, nítido: velo oscuro + desaturado.
+    // De noche, las zonas que no son la tuya se oscurecen un poco más;
+    // la luz (ventana/linterna) solo aclara dentro de tu zona.
+    let dark = tone.dark;
+    if (vis.level !== 'actual') dark = Math.min(0.94, dark + (1 - day) * 0.14);
+    if (dark > 0) {
+      g.fillStyle = 'rgba(9,10,20,' + dark.toFixed(3) + ')';
       g.fillRect(r.x, r.y, r.w, r.h);
-      g.fillStyle = 'rgba(120,130,150,.10)'; g.fillRect(r.x, r.y, r.w, r.h);
-    } else if (vis.level === 'memoria') {
-      g.fillStyle = 'rgba(26,30,48,.60)'; g.fillRect(r.x, r.y, r.w, r.h);
-      g.fillStyle = 'rgba(150,150,160,.12)'; g.fillRect(r.x, r.y, r.w, r.h);
+      if (vis.level === 'memoria') {
+        g.fillStyle = 'rgba(140,150,175,.10)'; g.fillRect(r.x, r.y, r.w, r.h);
+      }
     }
-    // nombre de la zona (en memoria, atenuado; en oculta ya se salió arriba)
-    if (scale >= 26) {
-      const label = zone.name;
-      g.font = 'bold ' + Math.max(10, Math.min(14, scale * 0.3)) + 'px Georgia'; g.textAlign = 'center';
-      const tw = Math.min(r.w - 6, g.measureText(label).width + 12);
-      g.fillStyle = vis.level === 'actual' ? 'rgba(0,0,0,.55)' : 'rgba(0,0,0,.42)';
-      g.beginPath(); g.roundRect(cx - tw / 2, r.y + r.h - Math.max(17, scale * 0.42), tw, Math.max(15, scale * 0.38), 6); g.fill();
-      g.fillStyle = vis.level === 'actual' ? '#f7ecd2' : vis.level === 'adyacente' ? 'rgba(240,228,200,.92)' : 'rgba(205,205,215,.62)';
-      g.fillText(label, cx, r.y + r.h - Math.max(17, scale * 0.42) + Math.max(12, scale * 0.3), r.w - 10);
+    if (vis.level === 'actual' && (day < 0.35 || state.player.torchOn)) {
+      const rad = scale * (state.player.torchOn ? 1.15 : 0.8);
+      const tg = g.createRadialGradient(cx, cy, 8, cx, cy, rad);
+      tg.addColorStop(0, 'rgba(255,230,170,' + (state.player.torchOn ? 0.34 : 0.16) + ')');
+      tg.addColorStop(1, 'rgba(255,230,170,0)');
+      g.globalCompositeOperation = 'lighter'; g.fillStyle = tg;
+      g.fillRect(r.x, r.y, r.w, r.h);
+      g.globalCompositeOperation = 'source-over';
     }
     g.restore();
     // muros
-    g.strokeStyle = vis.level === 'actual' ? 'rgba(30,20,14,.95)' : 'rgba(16,12,9,.9)';
+    g.strokeStyle = vis.level === 'actual' ? 'rgba(30,20,14,.95)' : 'rgba(14,11,8,.92)';
     g.lineWidth = vis.level === 'actual' ? 4 : 3;
     g.strokeRect(r.x + 1.5, r.y + 1.5, r.w - 3, r.h - 3);
     if (vis.level === 'actual') {
-      g.strokeStyle = 'rgba(242,193,78,.55)'; g.lineWidth = 1.8;
+      g.strokeStyle = 'rgba(242,193,78,.6)'; g.lineWidth = 1.8;
       g.strokeRect(r.x + 5, r.y + 5, r.w - 10, r.h - 10);
     }
+    drawZoneLabel(g, zone, r, vis);
   }
   function closestPoint(r, px, py) {
     return { x: Math.max(r.x, Math.min(r.x + r.w, px)), y: Math.max(r.y, Math.min(r.y + r.h, py)) };
   }
   function drawDoorMarker(g, a, b, edge, scale) {
-    // marcador en el punto medio entre las dos zonas: puerta, ventana,
-    // escalera o barricada, para que las salidas se lean en el dibujo
     const ac = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, bc = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
     const pa = closestPoint(a, bc.x, bc.y), pb = closestPoint(b, ac.x, ac.y);
     const mx = (pa.x + pb.x) / 2, my = (pa.y + pb.y) / 2;
     const gap = Math.hypot(pb.x - pa.x, pb.y - pa.y);
     g.save();
-    if (gap > 6) { // salida no pegada (entrada→calle, ventana al callejón…)
-      g.strokeStyle = 'rgba(242,193,78,.5)'; g.lineWidth = 2.4; g.setLineDash([5, 5]);
+    if (gap > 8) {
+      g.strokeStyle = 'rgba(242,193,78,.45)'; g.lineWidth = 2.2; g.setLineDash([5, 5]);
       g.beginPath(); g.moveTo(pa.x, pa.y); g.lineTo(pb.x, pb.y); g.stroke(); g.setLineDash([]);
     }
-    const s = Math.max(15, scale * 0.42);
-    g.fillStyle = 'rgba(24,17,12,.88)';
-    g.beginPath(); g.arc(mx, my, s * 0.62, 0, Math.PI * 2); g.fill();
+    const rad = Math.max(10, Math.min(14, scale * 0.19));
+    g.fillStyle = 'rgba(24,17,12,.9)';
+    g.beginPath(); g.arc(mx, my, rad, 0, Math.PI * 2); g.fill();
     g.strokeStyle = edge.barricade > 0 ? '#b3402e' : 'rgba(242,193,78,.9)'; g.lineWidth = 2; g.stroke();
-    g.font = Math.round(s * 0.82) + 'px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = Math.round(rad * 1.25) + 'px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(edge.barricade > 0 ? '🪵' : { puerta: '🚪', ventana: '🪟', escalera: '🪜' }[edge.kind] || '🚪', mx, my + 1);
     g.textBaseline = 'alphabetic';
     g.restore();
   }
   function drawPlan(now) {
     if (!state) return;
-    if (!canvas._cssW) resizeCanvas();
-    const g = ctx, W = canvas._cssW || 360, H = canvas._cssH || 360, dpr = canvas._dpr || 1;
+    if (!resizeCanvas()) return;
+    const g = ctx, W = canvas._cssW, H = canvas._cssH, dpr = canvas._dpr || 1;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const plan = L.planLayout(state.world);
+    const layout = P.sceneLayout(state, W, H);
+    lastLayout = layout;
+    const scale = layout.scale;
     const pz = state.world.zones[state.player.zone];
-    const pr = plan.rects[pz.id];
-    // cámara: centrada en ti y, si estás dentro, en la planta completa
-    let tx = pr.x + pr.w / 2, ty = pr.y + pr.h / 2;
-    if (pz.buildingId) {
-      const b = state.world.buildings.find(x => x.id === pz.buildingId);
-      if (b) {
-        const rs = b.rooms.map(id => plan.rects[id]);
-        const bx = (Math.min.apply(null, rs.map(r => r.x)) + Math.max.apply(null, rs.map(r => r.x + r.w))) / 2;
-        const by = (Math.min.apply(null, rs.map(r => r.y)) + Math.max.apply(null, rs.map(r => r.y + r.h))) / 2;
-        tx = tx * 0.45 + bx * 0.55; ty = ty * 0.45 + by * 0.55;
-      }
-    }
-    if (camera.x === null) { camera.x = tx; camera.y = ty; }
-    camera.x += (tx - camera.x) * 0.16; camera.y += (ty - camera.y) * 0.16;
-    const scale = Math.min(W / 9, H / 8.6);
-    const viewW = W / scale, viewH = H / scale;
-    const left = Math.max(-1.2, Math.min(plan.width + 1.2 - viewW, camera.x - viewW / 2));
-    const top = Math.max(-1.2, Math.min(plan.height + 1.2 - viewH, camera.y - viewH / 2));
-    const toPx = r => ({ x: (r.x - left) * scale, y: (r.y - top) * scale, w: r.w * scale, h: r.h * scale });
-    // fondo: papel oscuro con la retícula de manzanas en penumbra
-    g.fillStyle = '#211913'; g.fillRect(0, 0, W, H);
-    g.strokeStyle = 'rgba(233,223,201,.05)'; g.lineWidth = 1;
-    for (let x = Math.floor(left); x < left + viewW + 1; x++) {
-      g.beginPath(); g.moveTo((x - left) * scale, 0); g.lineTo((x - left) * scale, H); g.stroke();
-    }
-    for (let y = Math.floor(top); y < top + viewH + 1; y++) {
-      g.beginPath(); g.moveTo(0, (y - top) * scale); g.lineTo(W, (y - top) * scale); g.stroke();
-    }
-    const danger = L.zombiesIn(state, pz.id).some(z => !z.downed);
+    // fondo: papel oscuro; la manzana manda, no la retícula de la ciudad
+    g.fillStyle = '#1d1611'; g.fillRect(0, 0, W, H);
     const order = { oculta: 0, memoria: 1, adyacente: 2, actual: 3 };
-    const visible = Object.values(state.world.zones)
-      .map(z => ({ z, r: toPx(plan.rects[z.id]), vis: L.zoneVisibility(state, z.id) }))
-      .filter(v => v.r.x + v.r.w > -8 && v.r.y + v.r.h > -8 && v.r.x < W + 8 && v.r.y < H + 8)
+    const visible = Object.values(layout.rects)
+      .map(r => ({ r, z: state.world.zones[r.id], vis: { level: r.level, openness: r.openness } }))
       .sort((a, b) => order[a.vis.level] - order[b.vis.level]);
-    planHits = visible.map(v => ({ id: v.z.id, x: v.r.x, y: v.r.y, w: v.r.w, h: v.r.h, level: v.vis.level }));
     visible.forEach(v => drawZone(g, v.z, v.r, v.vis, scale, now));
-    // nombre del edificio actual sobre su planta
-    if (pz.buildingId) {
-      const b = state.world.buildings.find(x => x.id === pz.buildingId);
-      if (b) {
-        const rs = b.rooms.map(id => toPx(plan.rects[id]));
-        const bx = Math.min.apply(null, rs.map(r => r.x)), by = Math.min.apply(null, rs.map(r => r.y));
-        g.font = 'bold 15px Georgia'; g.textAlign = 'left';
-        const label = '🏠 ' + b.name;
-        const tw = g.measureText(label).width + 16;
-        g.fillStyle = 'rgba(0,0,0,.6)';
-        g.beginPath(); g.roundRect(bx, Math.max(4, by - 26), tw, 22, 7); g.fill();
-        g.fillStyle = '#f2c14e'; g.fillText(label, bx + 8, Math.max(4, by - 26) + 16);
-      }
+    // nombre del edificio en la franja superior, sin flotar sobre habitaciones
+    if (layout.building) {
+      g.font = 'bold 14px Georgia'; g.textAlign = 'left'; g.textBaseline = 'middle';
+      const label = '🏠 ' + layout.building.name;
+      const tw = Math.min(W - 16, g.measureText(label).width + 18);
+      const ty = layout.oy + 4, th = Math.max(20, P.TOP * scale - 8);
+      g.fillStyle = 'rgba(0,0,0,.62)';
+      g.beginPath(); g.roundRect(layout.ox + 6, ty, tw, th, 7); g.fill();
+      g.fillStyle = '#f2c14e';
+      g.fillText(label, layout.ox + 15, ty + th / 2 + 0.5, tw - 14);
+      g.textBaseline = 'alphabetic';
     }
-    // puertas/ventanas entre zonas que se ven (no entre dos oscuras)
-    const rectById = {};
-    visible.forEach(v => { rectById[v.z.id] = v; });
+    // puertas/ventanas: las de tus salidas y las internas visibles
     Object.values(state.world.edges).forEach(function (e) {
       if (e.kind === 'calle') return;
-      const a = rectById[e.a], b = rectById[e.b];
+      const a = layout.rects[e.a], b = layout.rects[e.b];
       if (!a || !b) return;
-      if (a.vis.level === 'oculta' && b.vis.level === 'oculta') return;
-      if (a.vis.level === 'oculta' || b.vis.level === 'oculta') {
-        if (a.vis.level !== 'actual' && b.vis.level !== 'actual' &&
-            a.vis.level !== 'adyacente' && b.vis.level !== 'adyacente') return;
-      }
-      drawDoorMarker(g, a.r, b.r, e, scale);
+      const mine = e.a === pz.id || e.b === pz.id;
+      if (!mine && (a.level === 'oculta' || b.level === 'oculta')) return;
+      if (!mine && a.level === 'memoria' && b.level === 'memoria') return;
+      drawDoorMarker(g, a, b, e, scale);
     });
-    // salidas alcanzables: contorno dorado pulsante, invita al toque
-    const pulse = 0.55 + 0.4 * Math.sin(now / (danger ? 170 : 300));
+    // salidas alcanzables: contorno dorado pulsante, invita al toque.
+    // El tono ya distingue; el contorno solo marca «puedes ir aquí».
+    const danger = L.zombiesIn(state, pz.id).some(z => !z.downed);
+    const pulse = 0.6 + 0.35 * Math.sin(now / (danger ? 170 : 300));
+    const from = layout.rects[pz.id];
     L.neighbors(state.world, pz.id).forEach(function (link) {
-      const v = rectById[link.to];
-      if (!v) return;
+      const r = layout.rects[link.to];
+      if (!r) return;
       const blocked = link.edge.barricade > 0;
-      g.strokeStyle = blocked ? 'rgba(179,64,46,.9)'
-        : 'rgba(242,193,78,' + pulse.toFixed(3) + ')';
+      g.strokeStyle = blocked ? 'rgba(200,70,50,.95)' : 'rgba(242,193,78,' + pulse.toFixed(3) + ')';
       g.lineWidth = danger && !blocked ? 4.5 : 3.5;
-      g.beginPath(); g.roundRect(v.r.x + 2, v.r.y + 2, v.r.w - 4, v.r.h - 4, 8); g.stroke();
-      if (!blocked) { // flecha desde tu zona hacia la salida
-        const from = toPx(pr);
+      g.beginPath(); g.roundRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4, 8); g.stroke();
+      if (!blocked && from) {
         const fx = from.x + from.w / 2, fy = from.y + from.h / 2;
-        const txp = v.r.x + v.r.w / 2, typ = v.r.y + v.r.h / 2;
+        const txp = r.x + r.w / 2, typ = r.y + r.h / 2;
         const ang = Math.atan2(typ - fy, txp - fx);
-        const mx = fx + Math.cos(ang) * scale * 0.62, my = fy + Math.sin(ang) * scale * 0.62;
+        const dist = Math.min(scale * 0.62, Math.hypot(txp - fx, typ - fy) * 0.42);
+        const mx = fx + Math.cos(ang) * dist, my = fy + Math.sin(ang) * dist;
         g.fillStyle = 'rgba(242,193,78,' + pulse.toFixed(3) + ')';
         g.save(); g.translate(mx, my); g.rotate(ang);
         g.beginPath(); g.moveTo(9, 0); g.lineTo(-6, -6); g.lineTo(-6, 6); g.closePath(); g.fill();
         g.restore();
       }
     });
-    // noche + luz radial (ventana/linterna) sobre el plano
-    const day = L.daylight(state);
-    const dark = 0.5 * (1 - day);
-    if (dark > 0.03) {
-      g.fillStyle = 'rgba(8,10,24,' + dark.toFixed(3) + ')'; g.fillRect(0, 0, W, H);
-      const prPx = toPx(pr);
-      const lx = prPx.x + prPx.w / 2, ly = prPx.y + prPx.h / 2;
-      const rad = scale * (state.player.torchOn ? 4.2 : 2.1);
-      const tg = g.createRadialGradient(lx, ly, 10, lx, ly, rad);
-      tg.addColorStop(0, 'rgba(255,230,170,' + (state.player.torchOn ? 0.42 : 0.20) + ')');
-      tg.addColorStop(1, 'rgba(255,230,170,0)');
-      g.globalCompositeOperation = 'lighter'; g.fillStyle = tg; g.fillRect(0, 0, W, H);
-      g.globalCompositeOperation = 'source-over';
+    // partículas dentro de tu zona: polvo, o lluvia si estás fuera
+    if (from) {
+      g.save();
+      g.beginPath(); g.rect(from.x, from.y, from.w, from.h); g.clip();
+      if (particles.length < 42 && Math.random() < 0.6)
+        particles.push({ x: from.x + Math.random() * from.w, y: from.y - 6,
+          vx: (Math.random() - 0.5) * 12, vy: 20 + Math.random() * 36, r: 1 + Math.random() * 2 });
+      const raining = pz.outdoor && (state.day % 3 === 1);
+      particles = particles.filter(p => p.y < from.y + from.h + 8);
+      particles.forEach(function (p) {
+        p.x += p.vx / 60; p.y += p.vy / 60 * (raining ? 7 : 1);
+        if (raining) {
+          g.strokeStyle = 'rgba(190,215,235,.5)'; g.lineWidth = 1.5;
+          g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - 3, p.y + 15); g.stroke();
+        } else {
+          g.fillStyle = 'rgba(255,244,210,.4)';
+          g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
+        }
+      });
+      g.restore();
     }
-    // partículas: polvo de día, lluvia en la calle si toca
-    if (particles.length < 60 && Math.random() < 0.6)
-      particles.push({ x: Math.random() * W, y: -6, vx: (Math.random() - 0.5) * 14, vy: 22 + Math.random() * 42, r: 1 + Math.random() * 2.2 });
-    const raining = pz.outdoor && (state.day % 3 === 1);
-    particles = particles.filter(p => p.y < H + 8);
-    particles.forEach(function (p) {
-      p.x += p.vx / 60; p.y += p.vy / 60 * (raining ? 7 : 1);
-      if (raining) {
-        g.strokeStyle = 'rgba(190,215,235,.55)'; g.lineWidth = 1.6;
-        g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - 3, p.y + 17); g.stroke();
-      } else {
-        g.fillStyle = 'rgba(255,244,210,.45)';
-        g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
-      }
-    });
-    // viñeta de novela gráfica
-    const vig = g.createRadialGradient(W / 2, H / 2, H * 0.44, W / 2, H / 2, H * 0.92);
-    vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.40)');
-    g.fillStyle = vig; g.fillRect(0, 0, W, H);
   }
   function loop(now) {
     if (now - lastFrame > 66) { lastFrame = now; drawPlan(now); }
@@ -419,35 +457,30 @@
   requestAnimationFrame(loop);
 
   // Tocar la habitación o salida destino en el plano = moverse a ella.
+  // El layout se recalcula en el momento del toque con el tamaño CSS
+  // real: el rectángulo tocado es el rectángulo dibujado.
   canvas.addEventListener('pointerdown', function (ev) {
     if (!state || combat) return;
+    if (!resizeCanvas()) return;
     const r = canvas.getBoundingClientRect();
     const px = ev.clientX - r.left, py = ev.clientY - r.top;
-    let hit = planHits.filter(h => px >= h.x && px <= h.x + h.w && py >= h.y && py <= h.y + h.h)
-      .sort((a, b) => (a.level === 'adyacente' ? 0 : 1) - (b.level === 'adyacente' ? 0 : 1))[0];
-    if (!hit) { // dedo gordo: la adyacente más cercana a menos de 16 px
-      let bestD = 16;
-      planHits.filter(h => h.level === 'adyacente').forEach(function (h) {
-        const dx = Math.max(h.x - px, 0, px - (h.x + h.w));
-        const dy = Math.max(h.y - py, 0, py - (h.y + h.h));
-        const d = Math.hypot(dx, dy);
-        if (d < bestD) { bestD = d; hit = h; }
-      });
-    }
-    if (!hit || hit.id === state.player.zone) return;
-    const link = L.neighbors(state.world, state.player.zone).find(n => n.to === hit.id);
+    const layout = P.sceneLayout(state, canvas._cssW, canvas._cssH);
+    lastLayout = layout;
+    const hitId = P.hitTest(layout, px, py);
+    if (!hitId || hitId === state.player.zone) return;
+    const link = L.neighbors(state.world, state.player.zone).find(n => n.to === hitId);
     if (!link) {
       render('Esa zona no es adyacente. Toca una habitación o salida vecina, con el contorno dorado, para moverte paso a paso.');
       return;
     }
     if (link.edge.barricade > 0) {
-      render('Hay una barricada cerrando el paso a ' + L.zoneLabel(state, hit.id) + ' (resistencia ' + link.edge.barricade + ').');
+      render('Hay una barricada cerrando el paso a ' + L.zoneLabel(state, hitId) + ' (resistencia ' + link.edge.barricade + ').');
       Sound.event('martillo');
       return;
     }
     const danger = L.zombiesIn(state, state.player.zone).some(z => !z.downed);
-    const dest = state.world.zones[hit.id];
-    afterAction(L.move(state, hit.id, { flee: danger }),
+    const dest = state.world.zones[hitId];
+    afterAction(L.move(state, hitId, { flee: danger }),
       link.edge.kind === 'ventana' ? 'ventana' : dest.outdoor ? 'paso' : 'puerta');
   });
 
@@ -473,12 +506,13 @@
     // puntual (combate, error) va delante, nunca sustituye a la descripción.
     const desc = L.describeZone(state, p.zone);
     $('message').textContent = message && desc.indexOf(message) === -1 ? message + ' ' + desc : desc;
-    $('log').innerHTML = state.log.slice(-4).map(e =>
+    $('log').innerHTML = state.log.slice(-2).map(e =>
       '<div><b>Día ' + e.day + ' ' + e.clock + '</b> ' + escapeHtml(e.text) + '</div>').join('');
     $('log').scrollTop = $('log').scrollHeight;
     Sound.ambience({ daylight: L.daylight(state), inside: !zone.outdoor,
       danger: danger ? 0 : nearestZombieDist() });
     buildActions(danger);
+    resizeCanvas(); // el alto de acciones/mensaje cambia el de la escena
     save();
   }
   function nearestZombieDist() {
@@ -515,36 +549,26 @@
     downed.forEach(z => box.appendChild(btn('🪓 Rematar al zombi caído', '1 turno', () =>
       afterAction(L.finishZombie(state, z.id), 'golpe'), 'wide primary')));
     if (!danger) {
-      if (zone.furniture.some(f => !f.searched)) {
-        box.appendChild(sectionLabel('Registrar (2 turnos)'));
-        zone.furniture.forEach(function (f, i) {
-          if (f.searched) return;
-          box.appendChild(btn('🔎 ' + f.name, 'loot por categoría, escaso', () =>
-            afterAction(L.searchFurniture(state, i), 'registrar')));
-        });
-      }
-      if (zone.ground.length) {
-        box.appendChild(sectionLabel('En el suelo'));
-        [...new Set(zone.ground)].forEach(item => box.appendChild(
-          btn(L.ITEMS[item].icon + ' Recoger ' + L.ITEMS[item].cat, 'se desvela al cogerlo', () =>
-            afterAction(L.pickup(state, item), 'recoger'))));
-      }
-      const people = L.npcsIn(state, p.zone);
-      if (people.length) {
-        box.appendChild(sectionLabel('Gente aquí'));
-        people.forEach(npc => box.appendChild(btn('💬 ' + npc.name, npc.job + ' · ' + npc.state + (npc.warned ? ' · avisado/a' : '') + (npc.infectedIn > 0 ? ' · ¡mordido/a!' : ''),
+      zone.furniture.forEach(function (f, i) {
+        if (f.searched) return;
+        box.appendChild(btn('🔎 ' + f.name, 'registrar · 2 turnos', () =>
+          afterAction(L.searchFurniture(state, i), 'registrar')));
+      });
+      [...new Set(zone.ground)].forEach(item => box.appendChild(
+        btn(L.ITEMS[item].icon + ' ' + L.ITEMS[item].cat, 'recoger del suelo', () =>
+          afterAction(L.pickup(state, item), 'recoger'))));
+      L.npcsIn(state, p.zone).forEach(npc => box.appendChild(
+        btn('💬 ' + npc.name, npc.job + ' · ' + npc.state + (npc.warned ? ' · avisado/a' : '') + (npc.infectedIn > 0 ? ' · ¡mordido/a!' : ''),
           () => talkPanel(npc))));
-      }
-      box.appendChild(sectionLabel('Defensa y descanso'));
-      box.appendChild(btn('🪵 Barricar una salida', '6 turnos · madera (+clavos)', () => barricadePanel()));
-      box.appendChild(btn('🚪 Cerrar una puerta', '1 turno · aguanta unos turnos', () => closePanel()));
-      box.appendChild(btn('😴 Descansar', '12 turnos · baja cansancio y miedo', () => afterAction(L.rest(state, false), 'comer')));
-      box.appendChild(btn('🛏️ Dormir', '72 turnos · 6 horas, si te dejan', () => afterAction(L.rest(state, true), 'amanecer')));
+      box.appendChild(btn('🪵 Barricar', '6 turnos · madera', () => barricadePanel()));
+      box.appendChild(btn('🚪 Cerrar puerta', '1 turno', () => closePanel()));
+      box.appendChild(btn('😴 Descansar', '12 turnos', () => afterAction(L.rest(state, false), 'comer')));
+      box.appendChild(btn('🛏️ Dormir', '72 turnos · 6 h', () => afterAction(L.rest(state, true), 'amanecer')));
       box.appendChild(btn('🎒 Mochila', p.inventory.length + '/' + p.capacity + ' objetos', () => inventoryPanel()));
       if (p.inventory.includes('linterna'))
-        box.appendChild(btn('🔦 Linterna ' + (p.torchOn ? 'apagar' : 'encender'), 'pilas: ' + p.battery, () =>
+        box.appendChild(btn('🔦 Linterna', (p.torchOn ? 'apagar' : 'encender') + ' · pilas ' + p.battery, () =>
           afterAction(L.useItem(state, 'linterna'), 'linterna')));
-      box.appendChild(btn('⏭️ Esperar un turno', '5 minutos', () => { L.advance(state, 1); afterAction({ ok: true }, 'paso'); }));
+      box.appendChild(btn('⏭️ Esperar', '1 turno · 5 min', () => { L.advance(state, 1); afterAction({ ok: true }, 'paso'); }));
     }
   }
 
@@ -705,12 +729,12 @@
   $('btn-play').addEventListener('click', function () {
     Sound.start();
     const saved = load();
-    if (saved) { state = saved; camera = { x: null, y: null }; enterGame(); } else newGame();
+    if (saved) { state = saved; enterGame(); } else newGame();
   });
   $('btn-new').addEventListener('click', function () { Sound.start(); newGame(); });
   $('btn-continue').addEventListener('click', function () {
     Sound.start(); const saved = load();
-    if (saved) { state = saved; camera = { x: null, y: null }; enterGame(); }
+    if (saved) { state = saved; enterGame(); }
   });
   if (load()) $('btn-continue').classList.remove('hidden');
   $('btn-cover-help').addEventListener('click', helpPanel);
@@ -735,5 +759,5 @@
   });
   // gancho para verificación automática de la apertura
   window.__qv3 = { get state() { return state; }, logic: L, newGame, enterGame,
-    get planHits() { return planHits; } };
+    get layout() { return lastLayout; }, plan: P, drawPlan };
 })();
