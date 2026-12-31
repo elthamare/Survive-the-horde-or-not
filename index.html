@@ -5,73 +5,84 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>¡Que vienen! — huir es el juego</title>
-<meta name="description" content="Supervivencia zombi cenital en tiempo real: sigue la luz, escucha, huye y escapa de la ciudad.">
+<title>¡Que vienen! — día 0</title>
+<meta name="description" content="Supervivencia zombi por turnos y zonas: día 0 de la infección, vecinos con su vida, combate por ritmo y huir como juego.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css"></head>
+<link rel="stylesheet" href="styles.css?v=30"></head>
 <body>
-<main id="stage">
-<canvas id="game" width="960" height="540"></canvas>
-
-<!-- HUD mínimo: lo esencial siempre, el resto a un toque -->
-<div id="hud" class="hidden">
-  <div id="stats"></div>
-  <div id="hudbtns">
-    <button id="btn-map" title="Mapa (M)" aria-label="Mapa">🗺️</button>
-    <button id="btn-inv" title="Mochila (Tab)" aria-label="Mochila">🎒</button>
-    <button id="btn-help" title="Ayuda" aria-label="Ayuda">?</button>
-    <button id="btn-sound" title="Silenciar sonido (N)" aria-label="Sonido">🔊</button>
-    <input id="vol" type="range" min="0" max="100" value="80" title="Volumen" aria-label="Volumen">
-    <button id="btn-fs" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
-  </div>
-</div>
-<div id="hint" class="hidden"></div>
-<div id="toast"></div>
-<div id="panel" class="hidden"></div>
-
-<div id="touch" class="hidden">
-  <!-- Joystick flotante: nace donde apoyas el pulgar en la mitad izquierda -->
-  <div id="joyzone" aria-label="Zona de movimiento"></div>
-  <div id="joy"><div id="joy-knob"></div></div>
-  <div id="joy-hint">◯<span>apoya el pulgar</span></div>
-  <!-- Solo botones con decisión; usar/descansar es automático por contexto -->
-  <div id="touchbtns">
-    <button data-act="melee" id="btn-melee" class="big" title="Golpear al ritmo (J)">👊<span>Golpe</span></button>
-    <button data-act="shoot" title="Disparar (Q)">🔫<span>Disparo</span></button>
-    <button data-act="run" title="Correr (Shift)">🏃<span>Correr</span></button>
-    <button data-act="light" title="Linterna (F)">🔦<span>Luz</span></button>
-  </div>
-</div>
-
-<!-- Entrada: historia breve que dice qué hacer, sin HUD encima -->
-<div id="cover">
-  <div class="cover-card">
-    <div class="cover-kicker">Novela gráfica de supervivencia · Tiempo real</div>
-    <h1>¡QUE VIENEN!</h1>
-    <div class="story">
-      <p>Despertaste en un piso abandonado. Fuera, la ciudad ya no es de nadie:
-      los muertos oyen mejor de lo que ven, y <b>pelear es la última opción</b>.</p>
-      <p>Anoche viste <b>una luz encendida a lo lejos</b>. Alguien sigue vivo.
-      Sigue la flecha hasta ella, cruza cada calle ancha como si te miraran,
-      empuja las puertas, coge solo lo que quepa en tu mochila y, antes de que
-      caiga la noche, atráncate en algún sitio y duerme.</p>
-      <p>Después: encuentra quién puede sacarte de aquí —piloto, capitán,
-      maquinista o globosista—, junta las piezas de su transporte y
-      <b>escapa</b>. Si mueres, otro heredará tu mundo… y tu cadáver.</p>
+<main id="app">
+  <header id="hud" class="hidden">
+    <div id="stats"></div>
+    <canvas id="minimap" width="84" height="72" title="Barrio"></canvas>
+    <div id="hudbtns">
+      <button id="btn-map" aria-label="Mapa">🗺️</button>
+      <button id="btn-inv" aria-label="Mochila">🎒</button>
+      <button id="btn-sound" aria-label="Sonido">🔊</button>
+      <button id="btn-help" aria-label="Ayuda">?</button>
     </div>
-    <button id="btn-play">▶ Seguir la luz</button>
-    <div class="cover-row">
-      <button id="btn-new" class="ghost">Nueva partida</button>
-      <button id="btn-cover-help" class="ghost">Cómo sobrevivir</button>
-    </div>
-    <div class="cover-foot">PC: WASD · Shift correr · J golpe al ritmo · F linterna · Q disparar · N sonido · 🔊 escucha: los gemidos llegan de lejos &nbsp;·&nbsp; Móvil: joystick flotante y botones con decisión, en horizontal; hablar, bici, atrancar y descansar pasan solos al acercarte</div>
-  </div>
-</div>
+  </header>
 
-<div id="rotate" class="hidden">
-  <div class="rotate-card"><div class="rotate-icon">📱↻</div>
-  <p><b>Gira el móvil</b><br>«¡Que vienen!» se juega en horizontal, a pantalla completa.</p></div>
-</div>
+  <section id="scene-wrap" class="hidden">
+    <canvas id="scene" width="720" height="620"></canvas>
+    <div id="zone-title"></div>
+    <div id="danger" class="hidden">🧟 ¡QUE VIENEN!</div>
+  </section>
+
+  <section id="message" class="hidden" aria-live="polite"></section>
+  <section id="actions" class="hidden"></section>
+  <section id="log" class="hidden"></section>
+
+  <div id="panel" class="hidden"></div>
+
+  <div id="combat" class="hidden" role="dialog" aria-label="Combate">
+    <div class="combat-card">
+      <div id="combat-title">🧟 ¡Un zombi se te echa encima!</div>
+      <div id="combat-prompt">Prepárate…</div>
+      <div id="ring-wrap">
+        <svg id="ring-svg" viewBox="0 0 200 200">
+          <circle id="ring-target" cx="100" cy="100" r="34"></circle>
+          <circle id="ring-good" cx="100" cy="100" r="34"></circle>
+          <circle id="ring-move" cx="100" cy="100" r="92"></circle>
+        </svg>
+        <div id="ring-icon">👊</div>
+      </div>
+      <div id="fearbar"><span id="fearfill"></span><label>Miedo</label></div>
+      <div id="combat-btns">
+        <button data-combat="atacar">👊 Atacar</button>
+        <button data-combat="esquivar">💨 Esquivar</button>
+        <button data-combat="empujar">🖐️ Empujar</button>
+      </div>
+      <p class="combat-hint">Pulsa el botón que se pide cuando el anillo toque el círculo. Fallar sube el miedo y estrecha la ventana.</p>
+    </div>
+  </div>
+
+  <div id="cover">
+    <div class="cover-card">
+      <div class="cover-kicker">Novela gráfica de supervivencia · Por turnos · Día 0</div>
+      <h1>¡QUE VIENEN!</h1>
+      <div class="story">
+        <p>Es el <b>día 0</b>. La ciudad aún cree que es un día normal: tus vecinos
+        duermen, van a trabajar, abren la tienda. En algún punto al azar, algo
+        ha empezado a morder.</p>
+        <p>Tú despiertas en un sitio cualquiera. Cada acción tuya mueve el reloj
+        <b>cinco minutos</b>, y el mundo se mueve contigo: la gente hace su vida,
+        los zombis buscan a quien infectar y el foco se propaga zona a zona.</p>
+        <p>Muévete por <b>habitaciones, calles y callejones</b>, registra muebles,
+        avisa a quien te crea, barrica puertas con tablones y, si un zombi te
+        alcanza, acierta el botón al ritmo… o <b>huye</b>. Busca una salida:
+        helipuerto, puerto, estación o globo.</p>
+      </div>
+      <button id="btn-play">▶ Empezar el día 0</button>
+      <div class="cover-row">
+        <button id="btn-continue" class="ghost hidden">Continuar partida</button>
+        <button id="btn-new" class="ghost">Nueva ciudad</button>
+        <button id="btn-cover-help" class="ghost">Cómo sobrevivir</button>
+      </div>
+      <div class="cover-foot">Móvil en vertical, a una mano · PC: clic o teclas 1-9 para salidas, I mochila, M mapa, N sonido, espacio en combate</div>
+    </div>
+  </div>
 </main>
-<script src="js/logic.js"></script><script src="js/audio.js"></script><script src="js/game.js"></script>
+<script src="js/logic.js?v=30"></script>
+<script src="js/audio.js?v=30"></script>
+<script src="js/game.js?v=30"></script>
 </body></html>
