@@ -1,84 +1,79 @@
 # ¡Que vienen! (Survive the Horde or Not)
 
-Supervivencia zombi **por turnos y zonas** para web (móvil en vertical y PC):
-es el **día 0** de la infección, tus vecinos aún hacen su vida —duermen en
-casa, van a trabajar, abren la tienda— y en un punto al azar de la ciudad algo
-ha empezado a morder. Tú despiertas en otro punto al azar. Cada acción tuya
-avanza el reloj cinco minutos y el mundo se mueve contigo.
+**Elige tu propia aventura de supervivencia zombi** en cómic de horror, para web
+(móvil en vertical y PC). Es el **día 0**: la radio se corta a mitad de frase,
+las furgonetas sin rotular pasan despacio y algo ha escapado de la planta de
+biotecnología. Nadie lo cree todavía. Tienes **cinco días** —indicios, brote,
+cerco militar, fractura y cuenta atrás— y un desenlace garantizado al amanecer
+del sexto.
 
-**Estado: versión jugable del diseño 3.0** (aprobado el 31 de diciembre de
-2026; sustituye al cenital en tiempo real de la 2.0, cuyo código y guardado se
-retiran). Diseño completo en [DISENO-3.0.md](DISENO-3.0.md); DISENO-1.0.md y
-DISENO-2.0.md quedan como historia.
+**Estado: primera versión jugable del diseño 4.0** (aprobado por Ithmn el 31 de
+diciembre de 2026; sustituye al 3.0 de plano por zonas en la misma URL).
+Diseño completo en [DISENO-4.0.md](DISENO-4.0.md); los diseños 1.0–3.0 quedan
+como historia. Esta versión incluye **un origen completo (laboratorio) y un
+final completo (la cura)** para probar el tono antes de abrir los otros
+orígenes (meteorito y grimorio); el motor ya está preparado para añadirlos
+como archivos de contenido sin reescribir.
 
 ## Cómo jugar
 
 Abre `index.html` servido por HTTP (GitHub Pages o `python3 -m http.server`).
-En móvil se juega **en vertical, a una mano**: la parte principal, arriba,
-es el **plano completo del escenario** —la planta del edificio con sus
-habitaciones y la calle— dibujado en novela gráfica cenital, con tres tonos
-de visibilidad: tu zona en claro, las adyacentes a medias según la puerta
-esté abierta, cerrada o barricada (o haya ventana), y el resto a oscuras;
-lo que ya has pisado se recuerda atenuado, sin gente en directo. **Te
-mueves tocando la habitación o salida destino en el propio plano** (contorno
-dorado pulsante), no con una lista de salidas, y tu personaje **se desplaza
-caminando** hasta allí (los vecinos y zombis que cambian de zona también se
-mueven a la vista); abajo quedan los botones de
-registrar, hablar, barricar, descansar y mochila, con efecto visual al
-pulsarlos. Al entrar en una sala, su descripción sale **en grande** —muebles,
-salidas con su coste, quién hay y qué intuyes de al lado—: **tócala para
-dejarla en una línea y tócala otra vez para reabrirla**. El **registro**
-inferior se amplía igual y cuenta las mecánicas con números (⚙): persuasión
-y su umbral, miedo que sube o baja y cuánto, ruido que atrae zombis,
-barricadas que pierden resistencia, vecinos que huyen o pelean y por qué.
-En las zonas adyacentes en penumbra distingues a **algunos, a todos o a
-ninguno** de los actores según la conexión, tu **percepción** 👁️, la luz, tu
-miedo y el ruido de cada uno; si solo los oyes, un «?» sin revelar cuántos
-son. Registra
-muebles (loot escaso, icono por categoría y texto que desvela el objeto),
-habla con la gente —avísales, pídeles comida, que te sigan—, barrica puertas
-con tablones y clavos, descansa antes de caer rendido y busca una salida:
-helipuerto del hospital, puerto fluvial, estación o globo del campo de
-fiestas.
+En móvil se juega **en vertical, a una mano**: arriba, la **viñeta cómic de
+horror** de la escena (tinta, tramado, onomatopeyas, bocadillos; peligro >
+NPC > descubrimiento > estancia); debajo, el **texto**; y **3-5 decisiones**
+como opciones. El **registro 📜** se despliega con un toque y explica las
+mecánicas con números: persuasión y su umbral, miedo, ruido, relojes e hilos.
 
-Si un zombi entra en tu zona, combate por ritmo: pulsa el botón que se pide
-—atacar, esquivar o empujar— cuando el anillo toque el círculo. Fallar sube
-el miedo, que estrecha la ventana y acelera el anillo; huir a una zona
-adyacente lo baja. Los edificios son de tipos que se repiten con el mismo
-plano y muebles (12 casas, 8 tiendas, 6 oficinas y especiales: farmacia,
-comisaría, taller, bar, colegio, hospital), así que aprendes la ciudad entre
-partidas. La partida se guarda sola; si mueres, otro superviviente hereda la
-misma ciudad y tu cadáver saqueable.
+- **Protagonista**: una profesión y dos rasgos con efecto real en opciones,
+  persuasión, percepción y combate.
+- **Tiempo**: 14 acciones por día; las largas cuestan 2. La fase (mañana /
+  mediodía / tarde / anochecer / noche) siempre se ve; la **hora exacta solo
+  con reloj**. Al acabarse el día, a dormir donde estés… o a robar horas a la
+  noche pagando miedo y salud.
+- **Director narrativo**: escenas «por lo tanto…» y «pero…» según banderas,
+  relojes e hilos. El día 0 deja indicios del origen en cada escena
+  importante, aunque los ignores.
+- **Gente de verdad**: con el dueño dentro no se registra su casa. Llama,
+  pide, negocia, cuélate o fuerza, y asume la memoria social. Los NPC tienen
+  arcos, secretos y reapariciones; puede acompañarte una persona.
+- **Presión**: registrar hace ruido y agota los lugares; la horda deriva hacia
+  el ruido; los eventos caducan. Dar vueltas en círculo mata.
+- **Combate por ritmo con medidores**: sin botones normales. Llegan 6-12
+  pulsos; pulsa un pulsador (disparo, empujón, cuerpo a cuerpo, esquiva,
+  huida…) cuando el anillo toque el círculo. No hace falta pulsarlos todos:
+  cada medidor tiene umbral parcial y total, y al final se resuelve la acción
+  principal y, si da, una segunda combinada. Fallar sube miedo y amenaza.
+- **Final garantizado**: la cura necesita muestra o cuaderno, alguien que sepa
+  (Elena, o Lucía por la vía alternativa más cara si Elena muere) y el
+  laboratorio. Si te entretienes, el cerco y la horda fuerzan el desenlace.
+  **Permadeath** con resumen final de tu historia. Guardado local v4
+  (el guardado del 3.0 se retira sin migración).
 
-- **PC**: clic en la habitación destino del plano, o teclas 1-9, I mochila,
-  M mapa, N sonido, espacio en combate.
+- **PC**: clic o teclas 1-5. Ajustes de texto grande y ventana de ritmo
+  amplia en «?».
 
-**Fase siguiente, dicho claramente:** la huida final completa (reparar el
-transporte con su pieza y convencer al especialista). Los escapes ya son
-lugares concretos localizables en el mapa y la pieza se puede recoger.
+## Arquitectura
 
-## Qué hay en esta versión
-
-Ciudad por semilla de 7×6 manzanas y ~250-320 zonas-áreas en grafo, validada
-por BFS (todas alcanzables); 56 NPC con casa, trabajo, rutina día/noche,
-carácter y confianza, que huyen, se encierran o pelean y se convierten en
-horas si los muerden; infección que arranca en un foco aleatorio el día 0 y se
-propaga zona a zona; zombis que oyen el ruido (martillar, disparar, huir,
-colarse por ventanas) y rompen barricadas a golpes audibles; combate por
-ritmo con marcador de miedo; cansancio como única necesidad, con comida y
-bebida recuperando un poco; ítems pocos y todos con mecánica; arte de novela
-gráfica pintada en canvas: plano cenital con blur y penumbra en zonas
-vecinas y recordadas, reflejos de
-suelo mojado y cristal, iluminación radial de ventana y linterna, partículas
-de polvo/lluvia/impacto y sombras suaves direccionales; sonido WebAudio casi
-todo procedural con **gemidos de zombi grabados** libres (CC0/dominio
-público, `assets/audio/`, créditos en [CREDITOS.md](CREDITOS.md)).
+- `js/engine.js` — motor narrativo genérico: estado, banderas, relojes,
+  director de escenas-carta, chequeos sociales con números, presión, combate
+  por medidores, guardado v4. No sabe nada del laboratorio.
+- `js/content-lab.js` — origen laboratorio como **datos**: NPC, lugares,
+  objetos, escenas y cartas del director. Meteorito y grimorio serán archivos
+  hermanos con la misma forma.
+- `js/art.js` — viñeta cómic horror en canvas por capas: fondo de lugar,
+  personajes entintados con rasgos fijos, luz por fase, tramado/semitono,
+  onomatopeyas, bocadillos y marco irregular.
+- `js/game.js` — interfaz móvil vertical y combate.
+- `js/audio.js` — WebAudio procedural + gemidos de zombi grabados libres
+  (CC0/dominio público, `assets/audio/`, créditos en [CREDITOS.md](CREDITOS.md)).
+- `js/logic.js` y `js/plan.js` — retirados del 3.0 (la publicación por
+  snapshot no borra archivos; quedan como nota).
 
 ## Tests
 
 ```bash
-node --check js/logic.js && node --check js/audio.js && node --check js/plan.js && node --check js/game.js
-node test/logic.test.js   # plantillas, BFS todas las zonas, día 0, costes, barricadas, rutinas, infección, interacciones, combate/miedo, ítems, guardado v3, permadeath, descripción detallada, actores en penumbra según percepción, log con mecánicas
-node test/audio.test.js   # WebAudio simulado: eventos, gemidos presentes, silencio/volumen
-node test/plan.test.js    # toque en el centro de cada zona adyacente dibujada: mueve y cuesta turno (varias semillas/posiciones/tamaños); tonos de visibilidad; toggle texto/log; interpolación del desplazamiento
+node --check js/engine.js && node --check js/content-lab.js && node --check js/art.js && node --check js/audio.js && node --check js/game.js
+node test/engine.test.js   # partida completa hasta la cura por varias rutas, garantía de desenlace si muere Elena, jugador que ignora todo, presión anti-bucle, propiedad social, combate por medidores, fuzz de rutas sin callejones, guardado v4
+node test/art.test.js      # viñeta con canvas simulado: todos los lugares/prioridades/fases dibujan sin explotar
+node test/audio.test.js    # WebAudio simulado: eventos, gemidos presentes, silencio/volumen
 ```

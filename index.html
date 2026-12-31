@@ -1,97 +1,103 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#171310">
+<meta name="theme-color" content="#14100c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>¡Que vienen! — día 0</title>
-<meta name="description" content="Supervivencia zombi por turnos y zonas: día 0 de la infección, vecinos con su vida, combate por ritmo y huir como juego.">
+<title>¡Que vienen! — elige tu propia aventura zombi</title>
+<meta name="description" content="Elige tu propia aventura de supervivencia zombi en cómic de horror: 5 días, un origen secreto, una cura por encontrar y combate por ritmo con medidores.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=34"></head>
+<link rel="stylesheet" href="styles.css?v=40"></head>
 <body>
 <main id="app">
   <header id="hud" class="hidden">
     <div id="stats"></div>
     <div id="hudbtns">
-      <button id="btn-map" aria-label="Mapa">🗺️</button>
+      <button id="btn-map" aria-label="Mapa de memoria">🗺️</button>
       <button id="btn-inv" aria-label="Mochila">🎒</button>
       <button id="btn-sound" aria-label="Sonido">🔊</button>
-      <button id="btn-help" aria-label="Ayuda">?</button>
+      <button id="btn-help" aria-label="Ayuda y ajustes">?</button>
     </div>
   </header>
 
-  <section id="scene-wrap" class="hidden">
-    <canvas id="scene" aria-label="Plano del escenario: toca una habitación vecina para moverte"></canvas>
-    <div id="zone-title"></div>
-    <div id="danger" class="hidden">🧟 ¡QUE VIENEN!</div>
+  <section id="panel-wrap" class="hidden">
+    <canvas id="panel" aria-label="Viñeta de la escena"></canvas>
+    <div id="scene-title"></div>
   </section>
 
-  <section id="message" class="hidden panel-toggleable" role="button" tabindex="0"
-    aria-expanded="true" aria-label="Descripción de la zona. Toca para ampliar o reducir" aria-live="polite">
-    <div class="panel-head"><span id="message-title">📍</span><span class="panel-chev" id="message-chev">▾ reducir</span></div>
-    <div id="message-body"></div>
-  </section>
-  <section id="actions" class="hidden"></section>
-  <section id="log" class="hidden panel-toggleable" role="button" tabindex="0"
-    aria-expanded="false" aria-label="Registro de la partida. Toca para ampliar o reducir">
-    <div class="panel-head"><span id="log-title">📜 Registro</span><span class="panel-chev" id="log-chev">▸ ampliar</span></div>
+  <section id="scene-text" class="hidden" aria-live="polite"></section>
+  <section id="options" class="hidden"></section>
+
+  <section id="log" class="hidden" role="button" tabindex="0" aria-expanded="false"
+    aria-label="Registro de la partida. Toca para ampliar o reducir">
+    <div class="log-head"><span id="log-title">📜 Registro</span><span id="log-chev">▸ ampliar</span></div>
     <div id="log-body"></div>
   </section>
 
-  <div id="panel" class="hidden"></div>
+  <div id="modal" class="hidden" role="dialog" aria-modal="true">
+    <div id="modal-card">
+      <div id="modal-title"></div>
+      <div id="modal-body"></div>
+      <button id="modal-close">Cerrar</button>
+    </div>
+  </div>
 
-  <div id="combat" class="hidden" role="dialog" aria-label="Combate">
+  <div id="combat" class="hidden" role="dialog" aria-label="Combate por ritmo">
     <div class="combat-card">
-      <div id="combat-title">🧟 ¡Un zombi se te echa encima!</div>
-      <div id="combat-prompt">Prepárate…</div>
+      <div id="combat-title">🧟 ¡QUE VIENEN!</div>
+      <canvas id="combat-panel" aria-label="Viñeta del combate"></canvas>
+      <div id="combat-hint">Pulsa un pulsador cuando el anillo toque el círculo.
+        No hace falta pulsarlos todos: elige dónde gastas tus aciertos.</div>
       <div id="ring-wrap">
-        <svg id="ring-svg" viewBox="0 0 200 200">
-          <circle id="ring-target" cx="100" cy="100" r="34"></circle>
-          <circle id="ring-good" cx="100" cy="100" r="34"></circle>
+        <svg id="ring-svg" viewBox="0 0 200 200" aria-hidden="true">
+          <circle id="ring-target" cx="100" cy="100" r="36"></circle>
           <circle id="ring-move" cx="100" cy="100" r="92"></circle>
         </svg>
-        <div id="ring-icon">👊</div>
+        <div id="pulse-count"></div>
       </div>
-      <div id="fearbar"><span id="fearfill"></span><label>Miedo</label></div>
-      <div id="combat-btns">
-        <button data-combat="atacar">👊 Atacar</button>
-        <button data-combat="esquivar">💨 Esquivar</button>
-        <button data-combat="empujar">🖐️ Empujar</button>
-      </div>
-      <p class="combat-hint">Pulsa el botón que se pide cuando el anillo toque el círculo. Fallar sube el miedo y estrecha la ventana.</p>
+      <div id="meters"></div>
+      <div id="combat-result" class="hidden"></div>
     </div>
   </div>
 
   <div id="cover">
     <div class="cover-card">
-      <div class="cover-kicker">Novela gráfica de supervivencia · Por turnos · Día 0</div>
+      <div class="cover-kicker">Elige tu propia aventura · Cómic de horror zombi · 5 días</div>
       <h1>¡QUE VIENEN!</h1>
       <div class="story">
-        <p>Es el <b>día 0</b>. La ciudad aún cree que es un día normal: tus vecinos
-        duermen, van a trabajar, abren la tienda. En algún punto al azar, algo
-        ha empezado a morder.</p>
-        <p>Tú despiertas en un sitio cualquiera. Cada acción tuya mueve el reloj
-        <b>cinco minutos</b>, y el mundo se mueve contigo: la gente hace su vida,
-        los zombis buscan a quien infectar y el foco se propaga zona a zona.</p>
-        <p>El plano de arriba es el escenario completo: la planta del edificio y la calle, con tu zona en claro, las vecinas a medias y el resto a oscuras. <b>Toca la habitación o salida destino para moverte</b> y verás a tu personaje desplazarse; en las zonas en penumbra distinguirás a algunos, a todos o a ninguno según tu percepción, la luz y el ruido que hagan. Registra muebles,
-        avisa a quien te crea, barrica puertas con tablones y, si un zombi te
-        alcanza, acierta el botón al ritmo… o <b>huye</b>. Busca una salida:
-        helipuerto, puerto, estación o globo.</p>
-        <p>Al entrar en una sala, su descripción sale en grande: <b>tócala para reducirla</b> y tócala otra vez para volver a abrirla. El <b>registro</b> de abajo también se amplía al tocarlo y cuenta las mecánicas con números: por qué te creen o no, cuánto sube el miedo, qué oyen los zombis.</p>
+        <p>Es el <b>día 0</b>. La radio se corta a mitad de frase, las furgonetas
+        sin rotular pasan despacio y tu vecino riega plantas ya regadas.
+        Algo ha escapado de la planta de biotecnología. Nadie lo cree todavía.</p>
+        <p>Tienes <b>cinco días</b>: indicios, brote, cerco militar, fractura y
+        cuenta atrás. Al amanecer del sexto, desenlace, lo hayas preparado o no.
+        Hay una <b>cura</b> posible —muestra, datos y alguien que sepa— y siempre
+        habrá una vía para llegar a un final, aunque muera quien no debía.</p>
+        <p>Lee la escena, elige como una persona y asume las consecuencias:
+        con el dueño dentro no se registra su casa; el ruido atrae; la gente
+        recuerda. Si un zombi te alcanza, <b>combate por ritmo con medidores</b>:
+        pulsa donde quieras gastar tus aciertos.</p>
+      </div>
+      <div id="creation">
+        <h2>¿Quién eres?</h2>
+        <div class="creation-label">Profesión</div>
+        <div id="professions" class="chips"></div>
+        <div class="creation-label">Dos rasgos</div>
+        <div id="traits" class="chips"></div>
+        <div id="creation-note">Elige una profesión y dos rasgos.</div>
       </div>
       <button id="btn-play">▶ Empezar el día 0</button>
       <div class="cover-row">
         <button id="btn-continue" class="ghost hidden">Continuar partida</button>
-        <button id="btn-new" class="ghost">Nueva ciudad</button>
-        <button id="btn-cover-help" class="ghost">Cómo sobrevivir</button>
+        <button id="btn-cover-help" class="ghost">Cómo se juega</button>
       </div>
-      <div class="cover-foot">Móvil en vertical, a una mano: toca la habitación destino en el plano · PC: clic o teclas 1-9, I mochila, M mapa, N sonido, espacio en combate</div>
+      <div class="cover-foot">Móvil en vertical, a una mano · PC: clic o teclas 1-5 · El registro 📜 explica las mecánicas con números</div>
     </div>
   </div>
 </main>
-<script src="js/logic.js?v=34"></script>
-<script src="js/audio.js?v=34"></script>
-<script src="js/plan.js?v=34"></script>
-<script src="js/game.js?v=34"></script>
+<script src="js/engine.js?v=40"></script>
+<script src="js/content-lab.js?v=40"></script>
+<script src="js/art.js?v=40"></script>
+<script src="js/audio.js?v=40"></script>
+<script src="js/game.js?v=40"></script>
 </body></html>

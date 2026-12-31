@@ -1,4 +1,4 @@
-// ¡Que vienen! 3.0 — sonido WebAudio procedural + gemidos grabados CC0
+// ¡Que vienen! 4.0 — sonido WebAudio procedural + gemidos grabados CC0
 // (assets/audio/, créditos en CREDITOS.md). Arranca tras gesto del jugador.
 (function (root) {
   'use strict';
@@ -7,8 +7,8 @@
   let ctx = null, master = null, muted = false, volume = 0.8, groans = [], voices = 0;
   const MAX_VOICES = 18;
   try {
-    muted = root.localStorage && root.localStorage.getItem('qv3-muted') === '1';
-    const v = root.localStorage && parseFloat(root.localStorage.getItem('qv3-vol'));
+    muted = root.localStorage && root.localStorage.getItem('qv4-muted') === '1';
+    const v = root.localStorage && parseFloat(root.localStorage.getItem('qv4-vol'));
     if (!isNaN(v)) volume = Math.max(0, Math.min(1, v));
   } catch (e) { /* sin storage */ }
   function ensure() {
@@ -125,14 +125,14 @@
     setMuted: function (m) {
       muted = !!m;
       if (master) master.gain.value = muted ? 0 : volume;
-      try { root.localStorage.setItem('qv3-muted', muted ? '1' : '0'); } catch (e) {}
+      try { root.localStorage.setItem('qv4-muted', muted ? '1' : '0'); } catch (e) {}
       return muted;
     },
     isMuted: () => muted,
     setVolume: function (v) {
       volume = Math.max(0, Math.min(1, v));
       if (master && !muted) master.gain.value = volume;
-      try { root.localStorage.setItem('qv3-vol', String(volume)); } catch (e) {}
+      try { root.localStorage.setItem('qv4-vol', String(volume)); } catch (e) {}
       return volume;
     },
     getVolume: () => volume,

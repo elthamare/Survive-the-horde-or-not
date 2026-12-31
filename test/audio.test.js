@@ -1,4 +1,4 @@
-// Humo del motor de sonido 3.0 con WebAudio simulado: node test/audio.test.js
+// Humo del motor de sonido 4.0 con WebAudio simulado: node test/audio.test.js
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -47,7 +47,7 @@ ok(A.start() === true, 'arranca tras gesto');
 A.groan(0, 0); A.groan(5, -0.5); ok(true, 'gemidos posicionales');
 A.ambience({ daylight: 0, inside: false, danger: 1 }); ok(true, 'ambiente nocturno con peligro');
 ok(A.setMuted(true) === true && A.isMuted(), 'silencio');
-ok(store['qv3-muted'] === '1', 'silencio persistido');
+ok(store['qv4-muted'] === '1', 'silencio persistido');
 ok(A.setMuted(false) === false, 'des-silencio');
 ok(A.setVolume(0.5) === 0.5 && A.getVolume() === 0.5, 'volumen');
 ok(A.setVolume(2) === 1, 'volumen limitado a 1');
