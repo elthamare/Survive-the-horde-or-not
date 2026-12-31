@@ -203,7 +203,46 @@
     return best ? best.id : null;
   }
 
+  // ---------- paneles dinámicos (texto de zona y log) ----------
+  // Al entrar en una sala el texto sale grande; tocarlo lo deja compacto
+  // y tocarlo otra vez lo vuelve a abrir. El log tiene su propio toggle,
+  // independiente. Estado puro para poder testearlo sin DOM.
+  function createPanels() { return { message: 'grande', log: 'compacto', zoneId: null }; }
+  function togglePanel(panels, which) {
+    panels[which] = panels[which] === 'grande' ? 'compacto' : 'grande';
+    return panels[which];
+  }
+  // Devuelve true si es una zona nueva (el texto debe salir grande).
+  function panelsEnterZone(panels, zoneId) {
+    if (panels.zoneId === zoneId) return false;
+    panels.zoneId = zoneId;
+    panels.message = 'grande';
+    return true;
+  }
+
+  // ---------- desplazamiento gráfico entre estancias ----------
+  // Interpolación con easing suave y un pequeño arco (paso) para que el
+  // personaje camine de una zona a otra en vez de teletransportarse.
+  function easeInOut(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+  function animationPoint(anim, now) {
+    const raw = anim.duration > 0 ? (now - anim.start) / anim.duration : 1;
+    const t = Math.max(0, Math.min(1, raw));
+    const e = easeInOut(t);
+    const arc = Math.sin(t * Math.PI) * (anim.arc == null ? 7 : anim.arc);
+    return {
+      x: anim.from.x + (anim.to.x - anim.from.x) * e,
+      y: anim.from.y + (anim.to.y - anim.from.y) * e - arc,
+      t, done: raw >= 1,
+      // balanceo de pasos: dos apoyos por desplazamiento
+      bob: Math.abs(Math.sin(t * Math.PI * 4)) * 2.2 * (t > 0 && t < 1 ? 1 : 0),
+    };
+  }
+  function makeAnimation(id, kind, from, to, now, duration) {
+    return { id, kind, from, to, start: now, duration: duration || 620, arc: 7 };
+  }
+
   const api = { focusContext, orientedRooms, toneFor, sceneLayout, hitTest,
+    createPanels, togglePanel, panelsEnterZone, easeInOut, animationPoint, makeAnimation,
     MARGIN_X, TOP, BOTTOM, STREET_H, ESCAPE_H };
   root.QueVienenPlan = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

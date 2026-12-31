@@ -97,4 +97,44 @@ for (const seed of SEEDS) {
     'la manzana muestra actual, adyacentes y oscuras a la vez');
 }
 
+// Paneles dinámicos: al entrar el texto sale grande, tocar alterna,
+// el log tiene su toggle independiente y no se reabre sin cambiar de zona.
+{
+  const panels = P.createPanels();
+  ok(panels.message === 'grande' && panels.log === 'compacto', 'arranque: texto grande, log compacto');
+  ok(P.panelsEnterZone(panels, 'z1') === true && panels.message === 'grande', 'entrar en sala: texto grande');
+  ok(P.togglePanel(panels, 'message') === 'compacto', 'tocar el texto lo reduce');
+  ok(P.panelsEnterZone(panels, 'z1') === false && panels.message === 'compacto',
+    'sin cambiar de zona no se reabre solo');
+  ok(P.togglePanel(panels, 'message') === 'grande', 'tocarlo otra vez lo reabre en grande');
+  P.togglePanel(panels, 'message');
+  ok(P.panelsEnterZone(panels, 'z2') === true && panels.message === 'grande',
+    'al entrar en otra sala vuelve a salir grande');
+  ok(P.togglePanel(panels, 'log') === 'grande' && panels.message === 'grande',
+    'el log se amplía sin tocar el texto');
+  ok(P.togglePanel(panels, 'log') === 'compacto', 'el log se reduce al tocarlo otra vez');
+}
+
+// Desplazamiento gráfico: interpola de zona a zona con easing, sin saltos.
+{
+  const anim = P.makeAnimation('player', 'player', { x: 50, y: 200 }, { x: 250, y: 80 }, 1000, 600);
+  const start = P.animationPoint(anim, 1000);
+  ok(start.x === 50 && start.y === 200 && !start.done, 'animación arranca en la zona de origen');
+  const mid = P.animationPoint(anim, 1300);
+  ok(mid.x > 50 && mid.x < 250 && mid.y < 200 && mid.y > 60, 'a mitad de camino está entre estancias');
+  ok(mid.bob >= 0, 'balanceo de pasos durante el desplazamiento');
+  const end = P.animationPoint(anim, 1600);
+  ok(end.x === 250 && end.y === 80 && end.done, 'animación termina en la zona destino');
+  const late = P.animationPoint(anim, 5000);
+  ok(late.x === 250 && late.done, 'tras terminar se queda en destino');
+  // monotonicidad: nunca retrocede
+  let prev = -Infinity, mono = true;
+  for (let t = 1000; t <= 1600; t += 40) {
+    const p = P.animationPoint(anim, t);
+    if (p.x < prev - 0.001) mono = false;
+    prev = p.x;
+  }
+  ok(mono, 'el desplazamiento avanza sin retroceder');
+}
+
 console.log('plan.test.js OK — ' + n + ' comprobaciones');

@@ -341,13 +341,17 @@
     const state = {
       version: SAVE_VERSION, seed: String(seed), world, turn: 0, minutes: 7 * 60, day: 0,
       player: { zone: start.id, hp: 100, fatigue: 15, fear: 0, inventory: ['galletas', 'agua'],
-        capacity: 10, weapon: null, armor: 0, evade: 0, torch: false, torchOn: false, battery: 0, ammo: 0, alive: true, survivors: 1 },
+        capacity: 10, weapon: null, armor: 0, evade: 0, torch: false, torchOn: false, battery: 0, ammo: 0, alive: true, survivors: 1,
+        perception: Math.round((0.45 + rnd() * 0.3) * 100) / 100 },
       npcs, zombies, log: [], noise: null, over: false, escaped: false,
       focusZone: focus.id, known: {}, stats: { kills: 0, searched: 0, warned: 0 },
     };
     state.known[start.id] = true;
     log(state, 'Día 0, ' + clock(state) + '. Despiertas en ' + zoneLabel(state, start.id) + '. Fuera, la ciudad aún cree que es un día normal.');
-    log(state, 'Objetivo: sobrevive, avisa a quien puedas y busca una salida de la ciudad (helipuerto, puerto, estación o globo).');
+    log(state, 'Objetivo: sobrevive, avisa a quien puedas y busca una salida de la ciudad (helipuerto, puerto, estación o globo).', 'info');
+    logMech(state, 'Tu percepción es ' + pct(state.player.perception) +
+      ': decide cuánto distingues en las zonas adyacentes en penumbra (conexión, luz, miedo y ruido de cada actor). El registro ⚙ explica cada mecánica con números.');
+    logSenses(state);
     return state;
   }
   function clock(state) {
@@ -360,10 +364,17 @@
     const z = state.world.zones[zoneId];
     return z.buildingName ? z.name + ' · ' + z.buildingName : z.name;
   }
-  function log(state, text) {
-    state.log.push({ turn: state.turn, day: state.day, clock: clock(state), text });
-    if (state.log.length > 220) state.log.splice(0, state.log.length - 220);
+  // Registro con tipos: narrative (lo que pasa), mech (la mecánica entre
+  // bastidores, con números y causas), danger (peligro inmediato) e info.
+  // El log inferior los distingue visualmente y explica el sistema jugando.
+  function log(state, text, kind) {
+    state.log.push({ turn: state.turn, day: state.day, clock: clock(state), text,
+      kind: kind || 'narrative' });
+    if (state.log.length > 600) state.log.splice(0, state.log.length - 600);
   }
+  function logMech(state, text) { log(state, '⚙ ' + text, 'mech'); }
+  const signed = v => (v > 0 ? '+' : '') + (Math.round(v * 10) / 10);
+  const pct = v => Math.round(v * 100) + '%';
   function npcsIn(state, zoneId) { return state.npcs.filter(n => n.alive && n.zone === zoneId); }
   function zombiesIn(state, zoneId) { return state.zombies.filter(z => z.hp > 0 && z.zone === zoneId); }
   function describeZone(state, zoneId) {
@@ -378,6 +389,135 @@
     if (z.ground.length) parts.push('En el suelo: ' + z.ground.map(i => ITEMS[i].icon + ' ' + ITEMS[i].cat).join(', ') + '.');
     if (z.escape) parts.push('Es un punto de escape. Aún no funciona: falta pieza y especialista (fase siguiente).');
     return parts.join(' ');
+  }
+  // Regla de actores en penumbra (feedback 31 dic): en tu zona se ven todos;
+  // en una adyacente se ven algunos, todos o ninguno según la conexión
+  // (calle/puerta/ventana/cerrada/barricada), tu percepción, la luz, tu
+  // miedo y el ruido que hace cada actor. Determinista (sin parpadeo):
+  // cada actor tiene una puntuación de detección y un modo resultante:
+  // claro (se le reconoce), parcial (figura con color, sin nombre),
+  // silueta (solo la forma y, si es zombi, los ojos), oido (no se le ve,
+  // pero se intuye: pasos, respiración) o nada.
+  function actorVisibility(state, zoneId) {
+    const vis = zoneVisibility(state, zoneId);
+    const npcs = npcsIn(state, zoneId);
+    const zombies = zombiesIn(state, zoneId);
+    const all = npcs.map(n => ({ id: n.id, kind: 'npc', actor: n }))
+      .concat(zombies.map(z => ({ id: z.id, kind: 'zombie', actor: z })));
+    if (vis.level === 'actual')
+      return { level: vis.level, openness: 1, score: 1, reasons: ['estás en la zona'],
+        entries: all.map(e => Object.assign({}, e, { mode: 'claro', score: 1 })),
+        hint: null, total: all.length };
+    if (vis.level !== 'adyacente')
+      return { level: vis.level, openness: vis.openness, score: 0,
+        reasons: [vis.level === 'memoria' ? 'zona recordada, sin actores en directo' : 'zona a oscuras'],
+        entries: [], hint: null, total: all.length };
+    const p = state.player;
+    const perception = p.perception == null ? 0.55 : p.perception;
+    const day = daylight(state);
+    const z = state.world.zones[zoneId];
+    const edgeKind = vis.edge ? vis.edge.kind : 'puerta';
+    const reasons = [];
+    let base = vis.openness;
+    reasons.push('conexión ' + edgeKind +
+      (vis.edge && vis.edge.barricade > 0 ? ' barricada' : vis.edge && vis.edge.closed > 0 ? ' cerrada' : '') +
+      ' ' + pct(vis.openness));
+    const percBonus = (perception - 0.5) * 0.36;
+    base += percBonus;
+    reasons.push('percepción ' + pct(perception) + ' (' + signed(percBonus * 100) + ')');
+    const lightBonus = (z.outdoor || edgeKind === 'calle' || edgeKind === 'ventana') ? day * 0.14 : day * 0.05;
+    base += lightBonus;
+    reasons.push((day > 0.5 ? 'luz de día' : day > 0.12 ? 'luz escasa' : 'noche') +
+      ' (' + signed(lightBonus * 100) + ')');
+    if (p.torchOn) { base += 0.07; reasons.push('linterna encendida (+7)'); }
+    const fearPenalty = (p.fear / 100) * 0.16;
+    if (fearPenalty > 0.01) { base -= fearPenalty; reasons.push('miedo ' + Math.round(p.fear) + ' (' + signed(-fearPenalty * 100) + ')'); }
+    const entries = all.map(function (e) {
+      let noise = 0, noiseWhy = '';
+      if (e.kind === 'zombie') { noise = e.actor.downed ? -0.3 : 0.13; noiseWhy = e.actor.downed ? 'zombi caído, quieto' : 'zombi que se mueve y gime'; }
+      else if (e.actor.state === 'duerme') { noise = -0.1; noiseWhy = 'vecino dormido, apenas respira'; }
+      else if (e.actor.infectedIn > 0) { noise = 0.08; noiseWhy = 'vecino mordido, inquieto'; }
+      else { noise = 0.06; noiseWhy = 'vecino despierto'; }
+      const jitter = ((hashSeed(e.id + ':' + zoneId) % 13) - 6) / 100; // ±0,06 estable
+      const score = clamp(base + noise + jitter, 0, 1);
+      const mode = score >= 0.78 ? 'claro' : score >= 0.6 ? 'parcial'
+        : score >= 0.42 ? 'silueta' : score >= 0.27 ? 'oido' : 'nada';
+      return Object.assign({}, e, { mode, score: Math.round(score * 100) / 100, noiseWhy });
+    }).sort((a, b) => b.score - a.score);
+    const seen = entries.filter(e => e.mode === 'claro' || e.mode === 'parcial' || e.mode === 'silueta');
+    const heard = entries.filter(e => e.mode === 'oido');
+    let hint = null;
+    if (seen.length && seen.every(e => e.mode === 'silueta'))
+      hint = seen.length === 1 ? 'Ves una silueta en la penumbra.' : 'Ves ' + seen.length + ' siluetas en la penumbra.';
+    else if (seen.length)
+      hint = 'Distingues ' + seen.length + (seen.length === 1 ? ' figura' : ' figuras') +
+        (entries.length > seen.length ? ', pero puede haber alguien más.' : '.');
+    else if (heard.length)
+      hint = edgeKind === 'ventana' ? 'Algo se mueve tras el cristal.'
+        : edgeKind === 'calle' ? 'Oyes pasos cerca, sin ver a quién.'
+        : 'Oyes pasos tras la puerta.';
+    return { level: vis.level, openness: vis.openness,
+      score: Math.round(clamp(base, 0, 1) * 100) / 100, reasons, entries, hint, total: all.length };
+  }
+  // Al entrar en una zona, el log documenta qué intuyes de las adyacentes
+  // y por qué (la regla de percepción, con números).
+  function logSenses(state) {
+    neighbors(state.world, state.player.zone).forEach(function (link) {
+      const av = actorVisibility(state, link.to);
+      if (!av.total || !av.hint) return;
+      const seen = av.entries.filter(e => e.mode !== 'oido' && e.mode !== 'nada').length;
+      log(state, zoneLabel(state, link.to) + ': ' + av.hint, 'info');
+      logMech(state, 'Percepción en ' + state.world.zones[link.to].name + ': base ' + pct(av.score) +
+        ' (' + av.reasons.join(', ') + '); distingues ' + seen + ' de ' + av.total +
+        ' (' + av.entries.map(e => (e.kind === 'zombie' ? 'zombi' : e.actor.name) + ' ' + pct(e.score) + '→' + e.mode).join(', ') + ').');
+    });
+  }
+  // Descripción detallada para el recuadro grande (toggle) y resumen de una
+  // línea para el compacto. La completa no se pierde nunca.
+  function describeZoneDetailed(state, zoneId) {
+    const z = state.world.zones[zoneId];
+    const h = hourOf(state), day = daylight(state);
+    const ambiente = z.outdoor
+      ? (day > 0.6 ? 'Luz plena: se ve cada portal y cada coche.' : day > 0.25 ? 'Luz de tarde, sombras largas entre los coches.' : day > 0.05 ? 'Está cayendo la noche; las farolas aún no ayudan.' : 'Noche cerrada. Lo que no alumbra tu linterna, lo adivinas por el oído.')
+      : (state.player.torchOn ? 'Tu linterna recorta un círculo de luz y deja el resto en penumbra.'
+        : day > 0.4 ? 'Entra luz por las rendijas; se distingue todo sin forzar la vista.'
+        : day > 0.08 ? 'Penumbra de interior: los muebles son bultos con bordes.'
+        : 'A oscuras. Sin linterna, esto se recorre a tientas y de oído.');
+    const paragraphs = [(ZONE_DESC[z.kind] || '') + ' ' + ambiente];
+    const people = npcsIn(state, zoneId);
+    if (people.length) paragraphs.push('Aquí está ' + people.map(n =>
+      n.name + ' (' + n.job + ', ' + n.state + (n.warned ? ', avisado/a' : '') +
+      (n.infectedIn > 0 ? ', ¡mordido/a!' : '') + (n.following > 0 ? ', te sigue' : '') + ')').join('; ') + '.');
+    const zs = zombiesIn(state, zoneId);
+    if (zs.length) paragraphs.push(zs.some(x => !x.downed)
+      ? (zs.filter(x => !x.downed).length === 1 ? '¡Hay un zombi aquí, de pie y buscándote!' : '¡Hay ' + zs.filter(x => !x.downed).length + ' zombis aquí!')
+      : 'Hay un zombi caído. Remátalo o sal de aquí antes de que se levante.');
+    const unsearched = z.furniture.filter(f => !f.searched);
+    const searched = z.furniture.filter(f => f.searched);
+    if (unsearched.length) paragraphs.push('Sin registrar: ' + unsearched.map(f => f.name).join(', ') +
+      ' (registrar cuesta 2 turnos y hace algo de ruido).');
+    if (searched.length) paragraphs.push('Ya registrado: ' + searched.map(f => f.name).join(', ') + '.');
+    if (z.ground.length) paragraphs.push('En el suelo: ' + z.ground.map(i => ITEMS[i].icon + ' ' + ITEMS[i].cat).join(', ') + '.');
+    if (z.escape) paragraphs.push('Es un punto de escape. Aún no funciona: falta la pieza y un especialista (fase siguiente).');
+    const exits = neighbors(state.world, zoneId).map(function (link) {
+      const dest = state.world.zones[link.to];
+      const av = zoneId === state.player.zone ? actorVisibility(state, link.to) : null;
+      return { id: link.to, label: zoneLabel(state, link.to), kind: link.edge.kind,
+        closed: link.edge.closed > 0, barricade: link.edge.barricade,
+        cost: link.edge.kind === 'ventana' ? COSTS.window : COSTS.move,
+        hint: av ? av.hint : null };
+    });
+    const facts = exits.map(e => (e.kind === 'ventana' ? '🪟' : e.kind === 'calle' ? '🚶' : e.kind === 'escalera' ? '🪜' : '🚪') +
+      ' ' + e.label + ' · ' + e.kind + ' · ' + e.cost + (e.cost === 1 ? ' turno' : ' turnos') +
+      (e.barricade > 0 ? ' · barricada (' + e.barricade + ')' : e.closed ? ' · puerta cerrada' : '') +
+      (e.hint ? ' · ' + e.hint : ''));
+    const summaryBits = [zoneLabel(state, zoneId)];
+    if (zs.some(x => !x.downed)) summaryBits.push('🧟 ' + zs.filter(x => !x.downed).length);
+    if (people.length) summaryBits.push('🧑 ' + people.map(n => n.name).join(', '));
+    if (unsearched.length) summaryBits.push('🔎 ' + unsearched.length);
+    summaryBits.push(exits.length + ' salidas');
+    return { title: zoneLabel(state, zoneId), summary: summaryBits.join(' · '),
+      paragraphs, facts, exits };
   }
   function makeNoise(state, zoneId, level) { state.noise = { zone: zoneId, level, turn: state.turn }; }
   function npcTarget(state, npc) {
@@ -402,14 +542,28 @@
     if (edge.barricade > 0) {
       if (opts && opts.breakBarricade) {
         edge.barricade -= 1;
-        if (nearPlayer(state, actor.zone, 3)) log(state, 'Golpes contra una barricada cercana. Resistencia: ' + Math.max(0, edge.barricade) + '.');
-        if (edge.barricade <= 0) log(state, '¡Una barricada ha caído!');
+        if (state._simStats) state._simStats.barricadeHits += 1;
+        if (nearPlayer(state, actor.zone, 3)) {
+          log(state, 'Golpes contra una barricada cercana. Resistencia: ' + Math.max(0, edge.barricade) + '.', 'danger');
+          logMech(state, 'Barricada entre ' + state.world.zones[edge.a].name + ' y ' +
+            state.world.zones[edge.b].name + ': -1 por golpe → ' + Math.max(0, edge.barricade) +
+            ' de resistencia. A este ritmo cae en ' + Math.max(0, edge.barricade) + ' turnos de golpes.');
+        }
+        if (edge.barricade <= 0) log(state, '¡Una barricada ha caído!', 'danger');
         return true;
       }
       return false;
     }
-    if (edge.closed > 0) { edge.closed -= 1; return true; }
+    if (edge.closed > 0) {
+      edge.closed -= 1;
+      if (nearPlayer(state, actor.zone, 2))
+        logMech(state, 'Algo empuja una puerta cerrada: aguante ' + edge.closed + ' turnos más.');
+      return true;
+    }
     actor.zone = next;
+    if (state._simStats) {
+      if (actor.job) state._simStats.npcMoves += 1; else state._simStats.zombieMoves += 1;
+    }
     return true;
   }
   function simulateTurn(state, rnd) {
@@ -424,10 +578,17 @@
       if (!npc.alive) continue;
       if (npc.infectedIn > 0) {
         npc.infectedIn -= 1;
+        if (npc.infectedIn === 36 && nearPlayer(state, npc.zone, 4))
+          logMech(state, npc.name + ' está mordido/a: incubación de ' + npc.infectedIn +
+            ' turnos (~' + Math.round(npc.infectedIn * TURN_MINUTES / 60 * 10) / 10 + ' h) hasta convertirse.');
         if (npc.infectedIn === 0) {
           npc.alive = false;
+          if (state._simStats) state._simStats.conversions += 1;
           state.zombies.push({ id: 'zmb-' + npc.id, zone: npc.zone, hp: 3, stunned: 0, downed: false, variant: Math.floor(rnd() * 5), was: npc.name });
-          if (nearPlayer(state, npc.zone, 4)) log(state, npc.name + ' se levanta… pero ya no es ' + npc.name + '.');
+          if (nearPlayer(state, npc.zone, 4)) {
+            log(state, npc.name + ' se levanta… pero ya no es ' + npc.name + '.', 'danger');
+            logMech(state, 'Conversión completa: ' + npc.name + ' pasa a zombi (3 PV) en ' + zoneLabel(state, npc.zone) + '.');
+          }
           continue;
         }
       }
@@ -436,17 +597,36 @@
       const zsHere = zombiesIn(state, npc.zone).filter(z => !z.downed);
       if (zsHere.length) {
         const fight = npc.brave > 0.72 || (npc.warned && npc.brave > 0.55);
+        const near = nearPlayer(state, npc.zone, 3);
         if (fight && rnd() < 0.4) {
           const z = zsHere[0]; z.hp -= 1;
-          if (nearPlayer(state, npc.zone, 3)) log(state, npc.name + ' se defiende y golpea a un zombi.');
-          if (z.hp <= 0) { z.downed = true; state.stats.kills += 1; if (nearPlayer(state, npc.zone, 3)) log(state, npc.name + ' ha acabado con un zombi.'); }
+          if (state._simStats) state._simStats.fights += 1;
+          if (near) {
+            log(state, npc.name + ' se defiende y golpea a un zombi.');
+            logMech(state, npc.name + ' pelea: valentía ' + pct(npc.brave) +
+              (npc.warned ? ' + avisado/a (umbral 55%)' : ' (umbral 72% sin avisar)') +
+              '; golpe de 1 → zombi a ' + Math.max(0, z.hp) + ' PV.');
+          }
+          if (z.hp <= 0) { z.downed = true; state.stats.kills += 1; if (near) log(state, npc.name + ' ha acabado con un zombi.'); }
         } else {
           const options = neighbors(state.world, npc.zone).filter(n => edgePassable(n.edge))
             .sort((a, b) => zombiesIn(state, a.to).length - zombiesIn(state, b.to).length);
-          if (options.length && zombiesIn(state, options[0].to).length < zsHere.length) npc.zone = options[0].to;
-          else if (rnd() < 0.34 && npc.infectedIn === 0) {
+          if (options.length && zombiesIn(state, options[0].to).length < zsHere.length) {
+            npc.zone = options[0].to;
+            if (state._simStats) { state._simStats.flees += 1; state._simStats.npcMoves += 1; }
+            if (near) logMech(state, npc.name + ' huye a ' + state.world.zones[npc.zone].name +
+              ': valentía ' + pct(npc.brave) + (fight ? ' pero este turno no se atreve (40% de pelear)' : ' no llega al umbral de pelear') +
+              '; elige la salida con menos zombis (' + zombiesIn(state, npc.zone).length + ' frente a ' + zsHere.length + ').');
+          } else if (rnd() < 0.34 && npc.infectedIn === 0) {
             npc.infectedIn = 36 + Math.floor(rnd() * 36);
-            if (nearPlayer(state, npc.zone, 3)) log(state, '¡Han mordido a ' + npc.name + '!');
+            if (state._simStats) state._simStats.bites += 1;
+            if (near) {
+              log(state, '¡Han mordido a ' + npc.name + '!', 'danger');
+              logMech(state, 'Sin huida posible y mordisco (34%): ' + npc.name +
+                ' incubará ' + npc.infectedIn + ' turnos (~' + Math.round(npc.infectedIn * TURN_MINUTES / 60 * 10) / 10 + ' h).');
+            }
+          } else if (near) {
+            logMech(state, npc.name + ' está acorralado/a pero este turno esquiva el mordisco (66%).');
           }
         }
         continue;
@@ -464,34 +644,66 @@
         const victim = prey[0];
         if (!(victim.brave > 0.6 && rnd() < 0.5)) {
           victim.infectedIn = 36 + Math.floor(rnd() * 36);
-          if (nearPlayer(state, z.zone, 4)) log(state, 'Un zombi ha mordido a ' + victim.name + '.');
+          if (state._simStats) state._simStats.bites += 1;
+          if (nearPlayer(state, z.zone, 4)) {
+            log(state, 'Un zombi ha mordido a ' + victim.name + '.', 'danger');
+            logMech(state, 'Mordisco (30% por turno compartiendo zona; ' + victim.name +
+              ' valentía ' + pct(victim.brave) + ' no lo esquiva): incubación ' + victim.infectedIn + ' turnos.');
+          }
+        } else if (nearPlayer(state, z.zone, 4)) {
+          logMech(state, victim.name + ' esquiva el mordisco: valentía ' + pct(victim.brave) + ' > 60% y gana el 50%.');
         }
         continue;
       }
-      if (state.turn % 2 === 1 && rnd() < 0.55) continue;
-      let target = null;
-      if (state.noise && state.noise.level >= 2) target = state.noise.zone;
+      if (state.turn % 2 === 1 && rnd() < 0.55) continue; // zombis lentos: no se mueven cada turno
+      let target = null, targetWhy = '';
+      if (state.noise && state.noise.level >= 2) { target = state.noise.zone; targetWhy = 'oye ruido nivel ' + state.noise.level; }
       else {
         const dist = bfs(state.world, z.zone, edgePassable).dist;
         let best = 7;
         for (const npc of state.npcs) if (npc.alive && dist[npc.zone] !== undefined && dist[npc.zone] < best) { best = dist[npc.zone]; target = npc.zone; }
-        if (dist[p.zone] !== undefined && dist[p.zone] <= best) target = p.zone;
+        if (dist[p.zone] !== undefined && dist[p.zone] <= best) { target = p.zone; best = dist[p.zone]; }
+        if (target) targetWhy = 'presa más cercana a ' + best + ' zonas (olfato/oído, radio 6)';
         if (!target && rnd() < 0.5) {
           const ns = neighbors(state.world, z.zone).filter(n => edgePassable(n.edge));
-          if (ns.length) target = pick(rnd, ns).to;
+          if (ns.length) { target = pick(rnd, ns).to; targetWhy = 'deambula sin presa en radio'; }
         }
       }
-      if (target && target !== z.zone) stepActor(state, z, target, { breakBarricade: true });
+      if (target && target !== z.zone) {
+        const beforeZone = z.zone;
+        const moved = stepActor(state, z, target, { breakBarricade: true });
+        if (moved && z.zone !== beforeZone && nearPlayer(state, z.zone, 2))
+          logMech(state, 'Un zombi se mueve a ' + state.world.zones[z.zone].name + ': ' + targetWhy + '.');
+      }
     }
   }
   function advance(state, turns) {
     const rnd = rngFrom(state.seed + ':sim:' + state.turn);
+    const stats = { npcMoves: 0, zombieMoves: 0, bites: 0, conversions: 0,
+      barricadeHits: 0, fights: 0, flees: 0 };
+    const fatigueBefore = state.player.fatigue;
+    state._simStats = stats;
     let done = 0;
     for (let i = 0; i < turns; i++) {
       simulateTurn(state, rnd); done += 1;
       if (zombiesIn(state, state.player.zone).some(z => !z.downed)) break;
       if (!state.player.alive) break;
     }
+    delete state._simStats;
+    // Resumen mecánico de la acción: el mundo se ha movido contigo.
+    const bits = [done + (done === 1 ? ' turno' : ' turnos') + ' (' + done * TURN_MINUTES + ' min, ahora ' + clock(state) + ')',
+      'cansancio ' + signed(state.player.fatigue - fatigueBefore) + ' → ' + Math.round(state.player.fatigue)];
+    if (stats.npcMoves) bits.push(stats.npcMoves + ' movimientos de vecinos');
+    if (stats.zombieMoves) bits.push(stats.zombieMoves + ' de zombis');
+    if (stats.fights) bits.push(stats.fights + ' peleas de vecinos');
+    if (stats.flees) bits.push(stats.flees + ' huidas de vecinos');
+    if (stats.bites) bits.push(stats.bites + ' mordiscos');
+    if (stats.conversions) bits.push(stats.conversions + ' conversiones');
+    if (stats.barricadeHits) bits.push(stats.barricadeHits + ' golpes a barricadas');
+    if (state.noise) bits.push('ruido nivel ' + state.noise.level + ' en ' +
+      state.world.zones[state.noise.zone].name + ' (los zombis van hacia ruido ≥2)');
+    if (done < turns) bits.push('interrumpido: un zombi ha entrado en tu zona');
+    logMech(state, 'El mundo avanza: ' + bits.join('; ') + '.');
     return done;
   }
   const COSTS = { move: 1, flee: 1, window: 2, search: 2, talk: 1, barricade: 6, close: 1, rest: 12, sleep: 72, use: 1, pickup: 1, combat: 1 };
@@ -501,14 +713,23 @@
     if (!link) return { ok: false, error: 'Esa zona no es adyacente.' };
     if (link.edge.barricade > 0) return { ok: false, error: 'Hay una barricada cerrando el paso.' };
     const from = state.player.zone;
+    const fearBefore = state.player.fear;
     state.player.zone = toZoneId;
     state.known[toZoneId] = true;
     const cost = link.edge.kind === 'ventana' ? COSTS.window : COSTS.move;
     if (opts.flee) { makeNoise(state, from, 2); state.player.fear = clamp(state.player.fear - 18, 0, 100); }
     if (link.edge.kind === 'ventana') makeNoise(state, toZoneId, 2);
-    state.npcs.forEach(n => { if (n.alive && n.following > 0 && n.zone === from) n.zone = toZoneId; });
+    const followers = state.npcs.filter(n => n.alive && n.following > 0 && n.zone === from);
+    followers.forEach(n => { n.zone = toZoneId; });
+    logMech(state, (opts.flee ? 'Huir' : 'Moverse') + ' por ' + link.edge.kind + ' a ' +
+      zoneLabel(state, toZoneId) + ': coste ' + cost + (cost === 1 ? ' turno' : ' turnos') +
+      (link.edge.kind === 'ventana' ? ' y ruido nivel 2 al colarte' : '') +
+      (opts.flee ? '; ruido nivel 2 al salir y miedo ' + signed(state.player.fear - fearBefore) +
+        ' → ' + Math.round(state.player.fear) + ' (huir alivia)' : '') +
+      (followers.length ? '; te sigue ' + followers.map(n => n.name).join(', ') : '') + '.');
     advance(state, cost);
     log(state, describeZone(state, toZoneId));
+    logSenses(state);
     return { ok: true, cost, zombies: zombiesIn(state, toZoneId).filter(z => !z.downed).length };
   }
   function searchFurniture(state, index) {
@@ -525,6 +746,9 @@
     advance(state, COSTS.search);
     log(state, found.length ? 'En ' + f.name + ': ' + found.map(i => ITEMS[i].icon + ' ' + ITEMS[i].label).join(', ') + '.'
       : 'En ' + f.name + ' no hay nada útil' + (f.loot.length ? ' (no te cabe; queda en el suelo).' : '.'));
+    logMech(state, 'Registrar ' + f.name + ': ' + COSTS.search + ' turnos, ruido nivel 1; botín ' +
+      (f.loot.length ? f.loot.map(i => ITEMS[i].cat).join(', ') : 'vacío') +
+      '; mochila ' + state.player.inventory.length + '/' + state.player.capacity + '.');
     return { ok: true, found, cost: COSTS.search };
   }
   function pickup(state, item) {
@@ -535,6 +759,7 @@
     z.ground.splice(i, 1); state.player.inventory.push(item);
     advance(state, COSTS.pickup);
     log(state, 'Recoges ' + ITEMS[item].icon + ' ' + ITEMS[item].label + '.');
+    logMech(state, 'Recoger: 1 turno; mochila ' + state.player.inventory.length + '/' + state.player.capacity + '.');
     return { ok: true };
   }
   function talk(state, npcId, action) {
@@ -543,26 +768,42 @@
     npc.engagedUntil = state.turn + 2; // se queda hablando contigo este turno
     advance(state, COSTS.talk);
     if (action === 'warn') {
-      const believed = npc.trust + (zombiesIn(state, npc.zone).length ? 0.4 : 0) + state.day * 0.12 > 0.62;
+      const zombieBonus = zombiesIn(state, npc.zone).length ? 0.4 : 0;
+      const dayBonus = state.day * 0.12;
+      const trustBefore = npc.trust;
+      const score = trustBefore + zombieBonus + dayBonus;
+      const believed = score > 0.62;
       if (believed && !npc.warned) { npc.warned = true; npc.trust = clamp(npc.trust + 0.2, 0, 1); state.stats.warned += 1;
         log(state, npc.name + ' te cree. «Vale. Me encierro en casa y no salgo de noche.»'); }
       else if (npc.warned) log(state, npc.name + ' asiente: ya está avisado/a.');
       else log(state, npc.name + ' se ríe nervioso/a: «¿Zombis? Venga ya…» No te cree todavía.');
-      return { ok: true, believed: !!npc.warned };
+      logMech(state, 'Persuasión con ' + npc.name + ': confianza ' + pct(trustBefore) +
+        (zombieBonus ? ' +40 por ver un zombi' : ' +0 sin zombi a la vista') +
+        ' +' + Math.round(dayBonus * 100) + ' por el día ' + state.day +
+        ' = ' + pct(score) + ' frente a umbral 62% → ' + (believed ? 'te cree (confianza +20 → ' + pct(npc.trust) + ')' :
+        'no te cree, le faltan ' + Math.ceil((0.62 - score) * 100) + ' puntos; sube su confianza o que vea un zombi') + '.');
+      return { ok: true, believed: !!npc.warned, score: Math.round(score * 100) / 100 };
     }
     if (action === 'ask') {
       if (npc.trust > 0.45 && state.player.inventory.length < state.player.capacity) {
         const gift = pick(rngFrom(state.seed + npc.id + state.turn), ['lata', 'agua', 'galletas', 'vendas']);
         state.player.inventory.push(gift); npc.trust = clamp(npc.trust - 0.12, 0, 1);
         log(state, npc.name + ' te da ' + ITEMS[gift].icon + ' ' + ITEMS[gift].label + '.');
+        logMech(state, 'Pedir a ' + npc.name + ': confianza ' + pct(npc.trust + 0.12) + ' > 45% → te da algo y su confianza baja 12 → ' + pct(npc.trust) + '.');
         return { ok: true, gift };
       }
       log(state, npc.name + ' no tiene nada que darte ahora.');
+      logMech(state, 'Pedir a ' + npc.name + ' fallido: ' +
+        (state.player.inventory.length >= state.player.capacity ? 'mochila llena (' + state.player.inventory.length + '/' + state.player.capacity + ')'
+          : 'confianza ' + pct(npc.trust) + ' ≤ 45%') + '.');
       return { ok: true, gift: null };
     }
     if (action === 'follow') {
-      if (npc.warned || npc.trust > 0.6) { npc.following = 36; log(state, npc.name + ' te sigue un rato.'); return { ok: true, following: true }; }
+      if (npc.warned || npc.trust > 0.6) { npc.following = 36; log(state, npc.name + ' te sigue un rato.');
+        logMech(state, npc.name + ' te sigue 36 turnos (3 h): ' + (npc.warned ? 'está avisado/a' : 'confianza ' + pct(npc.trust) + ' > 60%') + '.');
+        return { ok: true, following: true }; }
       log(state, npc.name + ' no se fía lo bastante para seguirte.');
+      logMech(state, 'Seguirte, denegado: ' + npc.name + ' no está avisado/a y su confianza es ' + pct(npc.trust) + ' ≤ 60%. Avísale primero.');
       return { ok: true, following: false };
     }
     return { ok: false, error: 'Acción desconocida.' };
@@ -580,6 +821,9 @@
     makeNoise(state, state.player.zone, 3);
     advance(state, COSTS.barricade);
     log(state, 'Barricada puesta (' + strength + ' de resistencia). El martilleo se ha oído en la manzana.');
+    logMech(state, 'Barricada: ' + COSTS.barricade + ' turnos martillando, ruido nivel 3 (atrae zombis); resistencia ' +
+      strength + (strength === 14 ? ' (madera + clavos)' : ' (solo madera; con clavos serían 14)') +
+      ' = ' + strength + ' golpes de zombi para caer. La zona de detrás queda casi a oscuras (apertura 15%).');
     return { ok: true, strength };
   }
   function closeDoor(state, edgeId) {
@@ -588,18 +832,27 @@
     edge.closed = 6;
     advance(state, COSTS.close);
     log(state, 'Cierras la puerta. Aguantará unos turnos.');
+    logMech(state, 'Puerta cerrada: aguante ' + Math.max(0, edge.closed) +
+      ' turnos de empujes y la zona de detrás se oscurece (apertura 25%: intuyes, no ves).');
     return { ok: true };
   }
   function rest(state, sleep) {
     const z = state.world.zones[state.player.zone];
     const turns = sleep ? COSTS.sleep : COSTS.rest;
     const before = state.turn;
+    const fatigueBefore = state.player.fatigue, fearBefore = state.player.fear, hpBefore = state.player.hp;
     advance(state, turns);
     const done = state.turn - before;
     state.player.fatigue = clamp(state.player.fatigue - (sleep ? 70 : 22) * (done / turns), 0, 100);
     state.player.fear = clamp(state.player.fear - 30, 0, 100);
     if (sleep && done >= turns * 0.8) state.player.hp = clamp(state.player.hp + 15, 0, 100);
-    log(state, (sleep ? 'Duermes' : 'Descansas') + ' en ' + zoneLabel(state, z.id) + (done < turns ? '… y algo te despierta.' : '.'));
+    log(state, (sleep ? 'Duermes' : 'Descansas') + ' en ' + zoneLabel(state, z.id) + (done < turns ? '… y algo te despierta.' : '.'),
+      done < turns ? 'danger' : 'narrative');
+    logMech(state, (sleep ? 'Dormir' : 'Descansar') + ': ' + done + '/' + turns + ' turnos' +
+      (done < turns ? ' (interrumpido por un zombi en tu zona)' : '') +
+      '; cansancio ' + signed(state.player.fatigue - fatigueBefore) + ' → ' + Math.round(state.player.fatigue) +
+      '; miedo ' + signed(state.player.fear - fearBefore) + ' → ' + Math.round(state.player.fear) +
+      (state.player.hp !== hpBefore ? '; salud ' + signed(state.player.hp - hpBefore) + ' → ' + Math.round(state.player.hp) : '') + '.');
     return { ok: true, turns: done, interrupted: done < turns };
   }
   function useItem(state, item) {
@@ -617,6 +870,16 @@
     else return { ok: false, error: 'Eso se usa barricando o en un escape.' };
     advance(state, COSTS.use);
     log(state, 'Usas ' + def.icon + ' ' + def.label + '.');
+    const effect = def.use === 'eat' ? 'cansancio ' + def.fatigue + ' → ' + Math.round(p.fatigue)
+      : def.use === 'heal' ? 'salud +' + def.heal + ' → ' + Math.round(p.hp)
+      : def.use === 'weapon' ? 'daño ' + def.dmg + (def.gun ? ' con balas (' + p.ammo + '), ruido nivel 4 al disparar' : '') + ' por golpe acertado'
+      : def.use === 'armor' ? 'armadura ' + p.armor + ' (cada mordisco resta ' + p.armor * 4 + ' menos), evasión ' + pct(p.evade)
+      : def.use === 'torch' ? (p.torchOn ? 'encendida: +7 de percepción en zonas adyacentes y luz en la tuya; pilas ' + p.battery : 'apagada')
+      : def.use === 'battery' ? 'pilas +' + def.charge + ' → ' + p.battery
+      : def.use === 'ammo' ? 'balas +' + def.ammo + ' → ' + p.ammo
+      : def.use === 'pack' ? 'capacidad → ' + p.capacity
+      : '';
+    if (effect) logMech(state, def.label + ': ' + effect + '.');
     return { ok: true };
   }
   function combatPrompt(state) {
@@ -632,16 +895,25 @@
     if (!z) return { ok: false, error: 'Ya no está.' };
     const p = state.player;
     const hit = chosen === prompt.action && quality !== 'miss';
-    let text = '';
+    const fearBefore = p.fear, hpBefore = p.hp, zombieHpBefore = z.hp;
+    let text = '', mech = '';
     if (!hit) {
       p.fear = clamp(p.fear + 16, 0, 100);
-      const evaded = Math.random() < p.evade;
+      const evadeRoll = Math.random();
+      const evaded = evadeRoll < p.evade;
       const dmg = evaded ? 0 : Math.max(4, 14 - p.armor * 4);
       p.hp = clamp(p.hp - dmg, 0, 100);
       makeNoise(state, p.zone, 2);
       text = evaded ? 'Fallas el momento, pero tu ropa te salva del mordisco. El miedo sube.'
         : '¡Te alcanza! -' + dmg + ' de salud. El miedo te estrecha la vista.';
-      if (p.hp <= 0) { log(state, text); return die(state, text); }
+      mech = 'Combate fallido: pedía «' + prompt.action + '», pulsaste «' + chosen + '» con ritmo «' + quality + '»' +
+        (chosen !== prompt.action ? ' (botón equivocado = fallo aunque sea a tiempo)' : ' (fuera de la ventana del anillo)') +
+        '; miedo ' + signed(p.fear - fearBefore) + ' → ' + Math.round(p.fear) +
+        ' (ventana ' + pct(clamp(0.30 - p.fear * 0.0018, 0.10, 0.30)) + ', anillo ' + Math.round(1500 - p.fear * 7) + ' ms)' +
+        (evaded ? '; evasión ' + pct(p.evade) + ' gana la tirada (' + pct(evadeRoll) + '): sin daño'
+          : '; mordisco 14 - armadura ' + p.armor + '×4 = ' + dmg + ' → salud ' + Math.round(p.hp)) +
+        '; ruido nivel 2.';
+      if (p.hp <= 0) { log(state, text, 'danger'); logMech(state, mech); return die(state, text); }
     } else if (prompt.action === 'atacar') {
       const weapon = p.weapon ? ITEMS[p.weapon] : null;
       let dmg = weapon ? weapon.dmg : 1;
@@ -653,18 +925,28 @@
       z.hp -= dmg;
       text += quality === 'perfect' ? '¡Golpe perfecto a la cabeza!' : 'Golpeas al zombi.';
       if (z.hp <= 0) { z.downed = true; state.stats.kills += 1; text += ' Cae. Puedes rematarlo o salir de aquí.'; }
+      mech = 'Ataque acertado («' + quality + '»): daño ' + dmg + ' (' +
+        (weapon ? weapon.label + ' ' + weapon.dmg : 'puños 1') +
+        (quality === 'perfect' ? ' +1 por perfecto' : '') + ') → zombi ' +
+        zombieHpBefore + '→' + Math.max(0, z.hp) + ' PV' + (z.hp <= 0 ? ', caído' : '') +
+        (weapon && weapon.gun ? '; balas restantes ' + p.ammo + ', disparo = ruido nivel 4' : '') + '.';
     } else if (prompt.action === 'empujar') {
       z.stunned = quality === 'perfect' ? 3 : 2;
       const exits = neighbors(state.world, p.zone).filter(n => edgePassable(n.edge));
       if (quality === 'perfect' && exits.length) { z.zone = exits[0].to; text = 'Lo empujas fuera de la zona. ¡Cierra la puerta o huye!'; }
       else text = 'Lo apartas de un empujón. Ganas unos turnos.';
+      mech = 'Empujón acertado («' + quality + '»): zombi aturdido ' + z.stunned + ' turnos' +
+        (quality === 'perfect' && exits.length ? ' y fuera de la zona, en ' + state.world.zones[z.zone].name : '') + '.';
     } else {
       p.fear = clamp(p.fear - 6, 0, 100);
       text = quality === 'perfect' ? 'Esquiva perfecta: pasa de largo y se estrella.' : 'Esquivas por poco.';
       if (quality === 'perfect') z.stunned = 2;
+      mech = 'Esquiva acertada («' + quality + '»): miedo ' + signed(p.fear - fearBefore) + ' → ' +
+        Math.round(p.fear) + (quality === 'perfect' ? '; zombi aturdido 2 turnos al estrellarse' : '') + '.';
     }
     advance(state, COSTS.combat);
-    log(state, text);
+    log(state, text, hit ? 'narrative' : 'danger');
+    if (mech) logMech(state, mech);
     return { ok: true, hit, text, zombieDown: z.hp <= 0, fear: p.fear, hp: p.hp };
   }
   function finishZombie(state, zombieId) {
@@ -673,6 +955,7 @@
     state.zombies = state.zombies.filter(x => x !== z);
     advance(state, 1);
     log(state, 'Rematado. Que no se levante.');
+    logMech(state, 'Rematar: 1 turno; ese zombi ya no se levanta ni cuenta como peligro.');
     return { ok: true };
   }
   function die(state, cause) {
@@ -684,7 +967,8 @@
     const start = pick(rnd, indoor.length ? indoor : Object.values(state.world.zones));
     state.player = { zone: start.id, hp: 100, fatigue: 20, fear: 10, inventory: ['agua'],
       capacity: 10, weapon: null, armor: 0, evade: 0, torch: false, torchOn: false, battery: 0, ammo: 0,
-      alive: true, survivors: (p.survivors || 1) + 1 };
+      alive: true, survivors: (p.survivors || 1) + 1,
+      perception: Math.round((0.45 + rnd() * 0.3) * 100) / 100 };
     state.known[start.id] = true;
     log(state, 'Otro superviviente despierta en ' + zoneLabel(state, start.id) + '. La ciudad sigue como la dejaste; tu cadáver también.');
     return { ok: true, died: true, text: cause };
@@ -698,13 +982,17 @@
   function deserialize(json) {
     const s = JSON.parse(json);
     if (!s || s.version !== SAVE_VERSION) return null;
+    // guardados 3.0 anteriores a percepción/log con tipos: valores por defecto
+    if (s.player && s.player.perception == null) s.player.perception = 0.55;
+    (s.log || []).forEach(e => { if (!e.kind) e.kind = 'narrative'; });
     return s;
   }
   const api = { TURN_MINUTES, SAVE_VERSION, ITEMS, LOOT_TABLES, TEMPLATES, COSTS,
     hashSeed, rngFrom, generateWorld, adjacency, neighbors, bfs, pathTo, edgePassable,
-    createGame, clock, hourOf, daylight, zoneLabel, describeZone, npcsIn, zombiesIn,
+    createGame, clock, hourOf, daylight, zoneLabel, describeZone, describeZoneDetailed,
+    actorVisibility, logSenses, npcsIn, zombiesIn,
     advance, simulateTurn, move, searchFurniture, pickup, talk, barricade, closeDoor,
-    rest, useItem, combatPrompt, resolveCombat, finishZombie, serialize, deserialize, log,
+    rest, useItem, combatPrompt, resolveCombat, finishZombie, serialize, deserialize, log, logMech,
     PLAN, buildingLayout, planLayout, zoneVisibility };
   root.QueVienenLogic = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

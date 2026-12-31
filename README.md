@@ -21,9 +21,20 @@ de visibilidad: tu zona en claro, las adyacentes a medias según la puerta
 esté abierta, cerrada o barricada (o haya ventana), y el resto a oscuras;
 lo que ya has pisado se recuerda atenuado, sin gente en directo. **Te
 mueves tocando la habitación o salida destino en el propio plano** (contorno
-dorado pulsante), no con una lista de salidas; abajo quedan los botones de
-registrar, hablar, barricar, descansar y mochila. Al entrar en una zona, un
-mensaje breve te cuenta qué hay. Registra
+dorado pulsante), no con una lista de salidas, y tu personaje **se desplaza
+caminando** hasta allí (los vecinos y zombis que cambian de zona también se
+mueven a la vista); abajo quedan los botones de
+registrar, hablar, barricar, descansar y mochila, con efecto visual al
+pulsarlos. Al entrar en una sala, su descripción sale **en grande** —muebles,
+salidas con su coste, quién hay y qué intuyes de al lado—: **tócala para
+dejarla en una línea y tócala otra vez para reabrirla**. El **registro**
+inferior se amplía igual y cuenta las mecánicas con números (⚙): persuasión
+y su umbral, miedo que sube o baja y cuánto, ruido que atrae zombis,
+barricadas que pierden resistencia, vecinos que huyen o pelean y por qué.
+En las zonas adyacentes en penumbra distingues a **algunos, a todos o a
+ninguno** de los actores según la conexión, tu **percepción** 👁️, la luz, tu
+miedo y el ruido de cada uno; si solo los oyes, un «?» sin revelar cuántos
+son. Registra
 muebles (loot escaso, icono por categoría y texto que desvela el objeto),
 habla con la gente —avísales, pídeles comida, que te sigan—, barrica puertas
 con tablones y clavos, descansa antes de caer rendido y busca una salida:
@@ -67,7 +78,7 @@ público, `assets/audio/`, créditos en [CREDITOS.md](CREDITOS.md)).
 
 ```bash
 node --check js/logic.js && node --check js/audio.js && node --check js/plan.js && node --check js/game.js
-node test/logic.test.js   # plantillas, BFS todas las zonas, día 0, costes, barricadas, rutinas, infección, interacciones, combate/miedo, ítems, guardado v3, permadeath
+node test/logic.test.js   # plantillas, BFS todas las zonas, día 0, costes, barricadas, rutinas, infección, interacciones, combate/miedo, ítems, guardado v3, permadeath, descripción detallada, actores en penumbra según percepción, log con mecánicas
 node test/audio.test.js   # WebAudio simulado: eventos, gemidos presentes, silencio/volumen
-node test/plan.test.js    # toque en el centro de cada zona adyacente dibujada: mueve y cuesta turno (varias semillas/posiciones/tamaños); tonos de visibilidad
+node test/plan.test.js    # toque en el centro de cada zona adyacente dibujada: mueve y cuesta turno (varias semillas/posiciones/tamaños); tonos de visibilidad; toggle texto/log; interpolación del desplazamiento
 ```

@@ -8,7 +8,7 @@
 <title>¡Que vienen! — día 0</title>
 <meta name="description" content="Supervivencia zombi por turnos y zonas: día 0 de la infección, vecinos con su vida, combate por ritmo y huir como juego.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=33"></head>
+<link rel="stylesheet" href="styles.css?v=34"></head>
 <body>
 <main id="app">
   <header id="hud" class="hidden">
@@ -27,9 +27,17 @@
     <div id="danger" class="hidden">🧟 ¡QUE VIENEN!</div>
   </section>
 
-  <section id="message" class="hidden" aria-live="polite"></section>
+  <section id="message" class="hidden panel-toggleable" role="button" tabindex="0"
+    aria-expanded="true" aria-label="Descripción de la zona. Toca para ampliar o reducir" aria-live="polite">
+    <div class="panel-head"><span id="message-title">📍</span><span class="panel-chev" id="message-chev">▾ reducir</span></div>
+    <div id="message-body"></div>
+  </section>
   <section id="actions" class="hidden"></section>
-  <section id="log" class="hidden"></section>
+  <section id="log" class="hidden panel-toggleable" role="button" tabindex="0"
+    aria-expanded="false" aria-label="Registro de la partida. Toca para ampliar o reducir">
+    <div class="panel-head"><span id="log-title">📜 Registro</span><span class="panel-chev" id="log-chev">▸ ampliar</span></div>
+    <div id="log-body"></div>
+  </section>
 
   <div id="panel" class="hidden"></div>
 
@@ -66,10 +74,11 @@
         <p>Tú despiertas en un sitio cualquiera. Cada acción tuya mueve el reloj
         <b>cinco minutos</b>, y el mundo se mueve contigo: la gente hace su vida,
         los zombis buscan a quien infectar y el foco se propaga zona a zona.</p>
-        <p>El plano de arriba es el escenario completo: la planta del edificio y la calle, con tu zona en claro, las vecinas a medias y el resto a oscuras. <b>Toca la habitación o salida destino para moverte</b>, registra muebles,
+        <p>El plano de arriba es el escenario completo: la planta del edificio y la calle, con tu zona en claro, las vecinas a medias y el resto a oscuras. <b>Toca la habitación o salida destino para moverte</b> y verás a tu personaje desplazarse; en las zonas en penumbra distinguirás a algunos, a todos o a ninguno según tu percepción, la luz y el ruido que hagan. Registra muebles,
         avisa a quien te crea, barrica puertas con tablones y, si un zombi te
         alcanza, acierta el botón al ritmo… o <b>huye</b>. Busca una salida:
         helipuerto, puerto, estación o globo.</p>
+        <p>Al entrar en una sala, su descripción sale en grande: <b>tócala para reducirla</b> y tócala otra vez para volver a abrirla. El <b>registro</b> de abajo también se amplía al tocarlo y cuenta las mecánicas con números: por qué te creen o no, cuánto sube el miedo, qué oyen los zombis.</p>
       </div>
       <button id="btn-play">▶ Empezar el día 0</button>
       <div class="cover-row">
@@ -81,8 +90,8 @@
     </div>
   </div>
 </main>
-<script src="js/logic.js?v=33"></script>
-<script src="js/audio.js?v=33"></script>
-<script src="js/plan.js?v=33"></script>
-<script src="js/game.js?v=33"></script>
+<script src="js/logic.js?v=34"></script>
+<script src="js/audio.js?v=34"></script>
+<script src="js/plan.js?v=34"></script>
+<script src="js/game.js?v=34"></script>
 </body></html>

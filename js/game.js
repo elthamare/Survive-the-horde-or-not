@@ -12,6 +12,11 @@
   const $ = id => document.getElementById(id);
   let state = null, combat = null, particles = [], lastFrame = 0;
   let lastLayout = null;        // último layout del plano (px CSS), para tocar
+  let panels = P.createPanels(); // texto de zona y log: grande/compacto
+  let animations = [];           // desplazamientos gráficos entre estancias
+  let effects = [];              // iconos flotantes de acción sobre el plano
+  let actorSnapshot = null;      // dónde estaba cada actor antes de la acción
+  let lastNotice = null;         // aviso puntual (error/combate) sobre la descripción
 
   // El guardado 2.0 se retira explícitamente: el mundo continuo ya no existe.
   try { localStorage.removeItem('que-vienen-2-save'); } catch (e) {}
@@ -27,9 +32,10 @@
   function enterGame() {
     $('cover').classList.add('hidden');
     ['hud','scene-wrap','message','actions','log'].forEach(id => $(id).classList.remove('hidden'));
+    panels = P.createPanels(); animations = []; effects = []; actorSnapshot = null;
     Sound.start();
     resizeCanvas();
-    render(L.describeZone(state, state.player.zone));
+    render(); // al entrar, el texto de la sala sale grande
     maybeCombat();
   }
 
@@ -182,6 +188,26 @@
     lines.forEach((l, i) => g.fillText(l, r.x + r.w / 2, ty + th / 2 + (i - (lines.length - 1) / 2) * lineH + 0.5, tw - 8));
     g.restore();
   }
+  function npcColors(npc) {
+    const rr = seededRand(npc.id);
+    return { torso: ['#7a5c8f','#4f7a6d','#a86a3c','#5c6f9e'][Math.floor(rr() * 4)],
+      skin: npc.infectedIn > 0 ? '#c9b18a' : '#e0b48f',
+      hair: ['#2c2018','#5a3d22','#8a8a8a','#191919'][Math.floor(rr() * 4)] };
+  }
+  function zombieColors(z) {
+    return { torso: ['#5d6650','#6b5a4a','#4e5a66','#71624f'][z.variant % 4],
+      skin: '#a9b18c', hair: '#22201c' };
+  }
+  // Punto de un actor dentro de su zona: vecinos arriba, zombis abajo,
+  // repartidos sin tapar la etiqueta del pie de la celda.
+  function actorPoint(r, kind, index, count, scale) {
+    const cx = r.x + r.w / 2, cy = r.y + r.h * 0.52;
+    const spread = Math.min(scale * 0.44, Math.max(0, (r.w - 44) / Math.max(1, count)));
+    const x = Math.max(r.x + 17, Math.min(r.x + r.w - 17, cx + (index - (count - 1) / 2) * spread));
+    const y = cy + (kind === 'zombie' ? scale * 0.13 : kind === 'npc' ? -scale * 0.13 : 0);
+    return { x, y: Math.max(r.y + 20, Math.min(r.y + r.h - 26, y)) };
+  }
+  function animatingIds() { return new Set(animations.map(a => a.id)); }
   function drawZone(g, zone, r, vis, scale, now) {
     const pal = PALETTES[zone.kind] || PALETTES.entrada;
     const rnd = seededRand(state.seed + zone.id);
@@ -271,46 +297,49 @@
       g.font = Math.round(scale * 0.3) + 'px serif'; g.textAlign = 'center';
       g.fillText(zone.ground.map(i => L.ITEMS[i].icon).join(' '), r.x + r.w / 2, r.y + r.h - 24);
     }
-    // actores: en claro en tu zona, siluetas en la adyacente, ninguno en memoria
-    const cx = r.x + r.w / 2, cy = r.y + r.h * 0.54, fs = Math.max(0.6, scale / 56);
-    const bob = Math.sin(now / 620) * 1.4;
-    if (!r.exit && (vis.level === 'actual' || (vis.level === 'adyacente' && vis.openness >= 0.4))) {
-      const sil = vis.level !== 'actual';
-      L.npcsIn(state, zone.id).slice(0, 3).forEach(function (npc, i) {
-        const rr = seededRand(npc.id);
-        const nx = Math.max(r.x + 16, Math.min(r.x + r.w - 16, cx - scale * 0.5 + i * scale * 0.46));
-        drawFigure(g, nx, cy - scale * 0.14, fs * 0.9,
-          { torso: ['#7a5c8f','#4f7a6d','#a86a3c','#5c6f9e'][Math.floor(rr() * 4)],
-            skin: npc.infectedIn > 0 ? '#c9b18a' : '#e0b48f',
-            hair: ['#2c2018','#5a3d22','#8a8a8a','#191919'][Math.floor(rr() * 4)] },
-          { silhouette: sil, label: sil ? null : npc.name + (npc.warned ? ' ✓' : ''),
-            bob: npc.state === 'duerme' ? 0 : bob });
-      });
-      L.zombiesIn(state, zone.id).slice(0, 4).forEach(function (z, i) {
-        const zx = Math.max(r.x + 16, Math.min(r.x + r.w - 16, cx + scale * 0.4 - i * scale * 0.4));
-        drawFigure(g, zx, cy + scale * 0.14, fs,
-          { torso: ['#5d6650','#6b5a4a','#4e5a66','#71624f'][z.variant % 4], skin: '#a9b18c', hair: '#22201c' },
-          { silhouette: sil, zombie: true, label: (!sil && z.downed) ? 'caído' : null });
-        if (z.downed && !sil) {
-          g.fillStyle = 'rgba(120,20,16,.5)';
-          g.beginPath(); g.ellipse(zx, cy + scale * 0.28, scale * 0.3, scale * 0.08, 0, 0, Math.PI * 2); g.fill();
-        }
-      });
-    } else if (!r.exit && vis.level === 'adyacente') {
-      L.zombiesIn(state, zone.id).filter(z => !z.downed).slice(0, 3).forEach(function (z, i) {
-        drawFigure(g, cx + (i - 1) * scale * 0.36, cy, fs, {}, { silhouette: true, zombie: true });
+    // Actores según percepción: en tu zona todos en claro; en la adyacente
+    // algunos/todos/ninguno (claro, parcial, silueta u oído) según la
+    // conexión, tu percepción, la luz, tu miedo y el ruido de cada uno.
+    // En memoria y a oscuras, ninguno en directo.
+    const cx = r.x + r.w / 2, cy = r.y + r.h * 0.52;
+    const fs = Math.max(0.52, Math.min(1.02, scale / 74));
+    const bob = Math.sin(now / 620) * 1.2;
+    const moving = animatingIds();
+    if (vis.level === 'actual' || vis.level === 'adyacente') {
+      const av = L.actorVisibility(state, zone.id);
+      const seen = av.entries.filter(e => e.mode === 'claro' || e.mode === 'parcial' || e.mode === 'silueta');
+      const byKind = { npc: seen.filter(e => e.kind === 'npc'), zombie: seen.filter(e => e.kind === 'zombie') };
+      ['npc', 'zombie'].forEach(function (kind) {
+        byKind[kind].forEach(function (e, i) {
+          if (moving.has(e.id)) return; // se está desplazando: se dibuja encima
+          const pt = actorPoint(r, kind, i, byKind[kind].length, scale);
+          const sil = e.mode === 'silueta';
+          g.save();
+          if (e.mode === 'parcial') g.globalAlpha = 0.78;
+          drawFigure(g, pt.x, pt.y + (kind === 'npc' && e.actor.state !== 'duerme' ? bob * 0.5 : 0),
+            fs * (kind === 'zombie' ? 1 : 0.9),
+            kind === 'zombie' ? zombieColors(e.actor) : npcColors(e.actor),
+            { silhouette: sil, zombie: kind === 'zombie',
+              label: e.mode === 'claro' && kind === 'npc'
+                ? e.actor.name + (e.actor.warned ? ' ✓' : '')
+                : e.mode === 'claro' && e.actor.downed ? 'caído' : null });
+          g.restore();
+          if (kind === 'zombie' && e.actor.downed && e.mode === 'claro') {
+            g.fillStyle = 'rgba(120,20,16,.5)';
+            g.beginPath(); g.ellipse(pt.x, pt.y + scale * 0.16, scale * 0.24, scale * 0.07, 0, 0, Math.PI * 2); g.fill();
+          }
+        });
       });
     }
-    if (vis.level === 'actual') {
-      drawFigure(g, cx, cy, fs * 1.08, { torso: '#b3402e', skin: '#e8bd96', hair: '#241a12' }, { bob });
+    if (vis.level === 'actual' && !moving.has('player')) {
+      drawFigure(g, cx, cy + bob * 0.4, fs * 1.08, { torso: '#b3402e', skin: '#e8bd96', hair: '#241a12' }, {});
       g.strokeStyle = 'rgba(242,193,78,.9)'; g.lineWidth = 2.4;
-      g.beginPath(); g.ellipse(cx, cy + scale * 0.22, scale * 0.28, scale * 0.1, 0, 0, Math.PI * 2); g.stroke();
-      // «Tú» junto a los pies, sin pastilla flotante que tape la habitación
+      g.beginPath(); g.ellipse(cx, cy + scale * 0.2, scale * 0.24, scale * 0.09, 0, 0, Math.PI * 2); g.stroke();
       g.font = 'bold 11px Georgia'; g.textAlign = 'left';
       g.fillStyle = 'rgba(0,0,0,.65)';
-      g.fillText('Tú', cx + scale * 0.3 + 1, cy + scale * 0.3 + 1);
+      g.fillText('Tú', cx + scale * 0.26 + 1, cy + scale * 0.27 + 1);
       g.fillStyle = '#f2c14e';
-      g.fillText('Tú', cx + scale * 0.3, cy + scale * 0.3);
+      g.fillText('Tú', cx + scale * 0.26, cy + scale * 0.27);
     }
     // tono de visibilidad por zona, nítido: velo oscuro + desaturado.
     // De noche, las zonas que no son la tuya se oscurecen un poco más;
@@ -343,6 +372,18 @@
       g.strokeRect(r.x + 5, r.y + 5, r.w - 10, r.h - 10);
     }
     drawZoneLabel(g, zone, r, vis);
+    if (vis.level === 'adyacente' && L.actorVisibility(state, zone.id).entries.some(e => e.mode === 'oido')) {
+      // Tras el velo de penumbra: se intuye algo sin revelar cuántos son.
+      const pulse = 0.7 + 0.3 * Math.sin(now / 280);
+      const hx = r.x + r.w / 2, hy = r.y + r.h * 0.52;
+      g.save(); g.globalAlpha = pulse;
+      g.fillStyle = 'rgba(10,8,6,.82)';
+      g.beginPath(); g.arc(hx, hy, Math.max(11, scale * 0.17), 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(242,193,78,.95)'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = '#f2c14e'; g.font = 'bold ' + Math.round(Math.max(13, scale * 0.24)) + 'px Georgia';
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', hx, hy + 1);
+      g.textBaseline = 'alphabetic'; g.restore();
+    }
   }
   function closestPoint(r, px, py) {
     return { x: Math.max(r.x, Math.min(r.x + r.w, px)), y: Math.max(r.y, Math.min(r.y + r.h, py)) };
@@ -365,6 +406,112 @@
     g.fillText(edge.barricade > 0 ? '🪵' : { puerta: '🚪', ventana: '🪟', escalera: '🪜' }[edge.kind] || '🚪', mx, my + 1);
     g.textBaseline = 'alphabetic';
     g.restore();
+  }
+  // Foto de dónde está cada actor en pantalla (px CSS) antes de una acción.
+  // Al terminar la acción se compara con el estado nuevo y quien haya
+  // cambiado de zona se desplaza animado, no se teletransporta.
+  function captureActorSnapshot(layout) {
+    if (!state || !layout) return;
+    const actors = {};
+    const put = function (id, kind, zoneId, index, count) {
+      const r = layout.rects[zoneId];
+      if (!r) return;
+      const pt = kind === 'player'
+        ? { x: r.x + r.w / 2, y: r.y + r.h * 0.52 }
+        : actorPoint(r, kind, index, count, layout.scale);
+      actors[id] = { zone: zoneId, x: pt.x, y: pt.y, kind };
+    };
+    put('player', 'player', state.player.zone, 0, 1);
+    const byZoneKind = {};
+    state.npcs.filter(n => n.alive).forEach(n => {
+      const k = n.zone + ':npc'; (byZoneKind[k] = byZoneKind[k] || []).push(n);
+    });
+    state.zombies.filter(z => z.hp > 0).forEach(z => {
+      const k = z.zone + ':zombie'; (byZoneKind[k] = byZoneKind[k] || []).push(z);
+    });
+    Object.keys(byZoneKind).forEach(function (k) {
+      const list = byZoneKind[k], kind = k.split(':')[1];
+      list.forEach((a, i) => put(a.id, kind, a.zone, i, list.length));
+    });
+    actorSnapshot = { W: layout.W, H: layout.H, survivors: state.player.survivors, actors };
+  }
+  function startAnimations() {
+    if (!state || !actorSnapshot) return 0;
+    if (!resizeCanvas()) return 0;
+    const layout = P.sceneLayout(state, canvas._cssW, canvas._cssH);
+    lastLayout = layout;
+    const sx = layout.W / (actorSnapshot.W || layout.W);
+    const sy = layout.H / (actorSnapshot.H || layout.H);
+    const now = performance.now();
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const candidates = [];
+    const consider = function (id, kind, zoneId, label, colors, zombie) {
+      const before = actorSnapshot.actors[id];
+      if (!before || before.zone === zoneId) return;
+      if (id === 'player' && actorSnapshot.survivors !== state.player.survivors) return; // heredero: no camina
+      const r = layout.rects[zoneId];
+      if (!r) return; // se ha ido fuera de la manzana en foco
+      const to = kind === 'player'
+        ? { x: r.x + r.w / 2, y: r.y + r.h * 0.52 }
+        : actorPoint(r, kind, 0, 1, layout.scale);
+      const running = animations.find(a => a.id === id);
+      const from = running ? P.animationPoint(running, now)
+        : { x: before.x * sx, y: before.y * sy };
+      const dist = Math.hypot(to.x - from.x, to.y - from.y);
+      if (dist < 14) return;
+      candidates.push({ id, kind, from, to, label, colors, zombie, dist });
+    };
+    consider('player', 'player', state.player.zone, 'Tú',
+      { torso: '#b3402e', skin: '#e8bd96', hair: '#241a12' }, false);
+    state.npcs.filter(n => n.alive).forEach(n =>
+      consider(n.id, 'npc', n.zone, n.name, npcColors(n), false));
+    state.zombies.filter(z => z.hp > 0).forEach(z =>
+      consider(z.id, 'zombie', z.zone, null, zombieColors(z), true));
+    candidates.sort((a, b) => (a.kind === 'player' ? -1 : b.kind === 'player' ? 1 : a.dist - b.dist));
+    animations = candidates.slice(0, 11).map(function (c, i) {
+      const anim = P.makeAnimation(c.id, c.kind, c.from, c.to,
+        now + (c.kind === 'player' ? 0 : 60 + i * 45), reduced ? 120 : c.kind === 'player' ? 680 : 560);
+      anim.label = c.label; anim.colors = c.colors; anim.zombie = c.zombie;
+      anim.scale = layout.scale;
+      return anim;
+    });
+    return animations.length;
+  }
+  function spawnEffect(icon, x, y) {
+    effects.push({ icon, x, y, start: performance.now(), duration: 850 });
+    if (effects.length > 8) effects.shift();
+  }
+  function drawAnimationsAndEffects(g, now) {
+    animations = animations.filter(a => !P.animationPoint(a, now).done);
+    animations.forEach(function (a) {
+      const pt = P.animationPoint(a, now);
+      const fs = Math.max(0.52, Math.min(1.05, (a.scale || 70) / 74)) * (a.kind === 'player' ? 1.08 : 1);
+      // estela de pasos y anillo de destino
+      g.save();
+      g.strokeStyle = 'rgba(242,193,78,.5)'; g.lineWidth = 2; g.setLineDash([4, 6]);
+      g.beginPath(); g.moveTo(a.from.x, a.from.y + 10); g.lineTo(a.to.x, a.to.y + 10); g.stroke();
+      g.setLineDash([]);
+      g.strokeStyle = 'rgba(242,193,78,' + (0.35 + 0.4 * pt.t).toFixed(2) + ')';
+      g.beginPath(); g.ellipse(a.to.x, a.to.y + (a.scale || 70) * 0.2,
+        (a.scale || 70) * 0.24, (a.scale || 70) * 0.09, 0, 0, Math.PI * 2); g.stroke();
+      g.restore();
+      drawFigure(g, pt.x, pt.y - pt.bob, fs, a.colors,
+        { zombie: a.zombie, label: a.kind === 'player' ? null : a.label });
+      if (a.kind === 'player') {
+        g.font = 'bold 11px Georgia'; g.textAlign = 'left';
+        g.fillStyle = 'rgba(0,0,0,.65)'; g.fillText('Tú', pt.x + 15, pt.y + 16);
+        g.fillStyle = '#f2c14e'; g.fillText('Tú', pt.x + 14, pt.y + 15);
+      }
+    });
+    effects = effects.filter(e => now - e.start < e.duration);
+    effects.forEach(function (e) {
+      const t = (now - e.start) / e.duration;
+      g.save();
+      g.globalAlpha = 1 - t;
+      g.font = Math.round(24 + t * 14) + 'px serif'; g.textAlign = 'center';
+      g.fillText(e.icon, e.x, e.y - t * 46);
+      g.restore();
+    });
   }
   function drawPlan(now) {
     if (!state) return;
@@ -449,9 +596,12 @@
       });
       g.restore();
     }
+    drawAnimationsAndEffects(g, now);
+    captureActorSnapshot(layout);
   }
   function loop(now) {
-    if (now - lastFrame > 66) { lastFrame = now; drawPlan(now); }
+    const busy = animations.length || effects.length;
+    if (busy || now - lastFrame > 66) { lastFrame = now; drawPlan(now); }
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
@@ -467,6 +617,8 @@
     const layout = P.sceneLayout(state, canvas._cssW, canvas._cssH);
     lastLayout = layout;
     const hitId = P.hitTest(layout, px, py);
+    spawnEffect('👆', px, py); // respuesta inmediata al toque, acierte o no
+    if (navigator.vibrate) navigator.vibrate(8);
     if (!hitId || hitId === state.player.zone) return;
     const link = L.neighbors(state.world, state.player.zone).find(n => n.to === hitId);
     if (!link) {
@@ -474,6 +626,7 @@
       return;
     }
     if (link.edge.barricade > 0) {
+      spawnEffect('🪵', px, py);
       render('Hay una barricada cerrando el paso a ' + L.zoneLabel(state, hitId) + ' (resistencia ' + link.edge.barricade + ').');
       Sound.event('martillo');
       return;
@@ -496,19 +649,22 @@
       '<b>Día ' + state.day + ' · ' + L.clock(state) + '</b> · turno ' + state.turn +
       ' · ❤️ ' + Math.round(p.hp) + ' ' + bar(p.hp, '#b3402e') +
       ' 😴 ' + Math.round(p.fatigue) + ' ' + bar(p.fatigue, '#7a9cc4') + '<br>' +
-      '😱 miedo ' + Math.round(p.fear) + ' · 🎒 ' + p.inventory.length + '/' + p.capacity +
+      '😱 miedo ' + Math.round(p.fear) + ' · 👁️ percepción ' + Math.round((p.perception == null ? 0.55 : p.perception) * 100) + '%' +
+      ' · 🎒 ' + p.inventory.length + '/' + p.capacity +
       (p.weapon ? ' · ' + L.ITEMS[p.weapon].icon : '') + (p.torchOn ? ' · 🔦' : '') +
       ' · 🧑 ' + alive + '/' + state.npcs.length + ' · 🧟 ' + state.zombies.filter(z => !z.downed).length;
     $('zone-title').textContent = L.zoneLabel(state, p.zone);
     const danger = L.zombiesIn(state, p.zone).some(z => !z.downed);
     $('danger').classList.toggle('hidden', !danger);
-    // El recuadro descriptivo muestra siempre la zona actual; un mensaje
-    // puntual (combate, error) va delante, nunca sustituye a la descripción.
-    const desc = L.describeZone(state, p.zone);
-    $('message').textContent = message && desc.indexOf(message) === -1 ? message + ' ' + desc : desc;
-    $('log').innerHTML = state.log.slice(-2).map(e =>
-      '<div><b>Día ' + e.day + ' ' + e.clock + '</b> ' + escapeHtml(e.text) + '</div>').join('');
-    $('log').scrollTop = $('log').scrollHeight;
+    // Texto dinámico: al entrar en una sala sale grande; tocarlo lo deja
+    // compacto y tocarlo otra vez lo reabre. Un aviso puntual (error,
+    // combate) va delante sin sustituir a la descripción completa.
+    const entered = P.panelsEnterZone(panels, p.zone);
+    if (entered) lastNotice = null;
+    if (message !== undefined)
+      lastNotice = message && message !== L.describeZone(state, p.zone) ? message : null;
+    renderMessagePanel();
+    renderLogPanel();
     Sound.ambience({ daylight: L.daylight(state), inside: !zone.outdoor,
       danger: danger ? 0 : nearestZombieDist() });
     buildActions(danger);
@@ -522,21 +678,111 @@
     return best;
   }
   function escapeHtml(s) { return s.replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
+  function renderMessagePanel() {
+    const detail = L.describeZoneDetailed(state, state.player.zone);
+    const box = $('message'), grande = panels.message === 'grande';
+    box.className = 'panel-toggleable ' + panels.message;
+    box.setAttribute('aria-expanded', grande ? 'true' : 'false');
+    $('message-title').textContent = '📍 ' + detail.title;
+    $('message-chev').textContent = grande ? '▾ reducir' : '▸ detalle';
+    $('message-body').innerHTML = grande
+      ? (lastNotice ? '<div class="notice">' + escapeHtml(lastNotice) + '</div>' : '') +
+        detail.paragraphs.map(t => '<p>' + escapeHtml(t) + '</p>').join('') +
+        '<div class="facts"><b>Salidas</b> (toca la habitación en el plano para ir)' +
+        detail.facts.map(f => '<div>' + escapeHtml(f) + '</div>').join('') + '</div>'
+      : escapeHtml((lastNotice ? lastNotice + ' · ' : '') + detail.summary);
+    if (grande) box.scrollTop = 0;
+  }
+  function renderLogPanel() {
+    const box = $('log'), grande = panels.log === 'grande';
+    box.className = 'panel-toggleable ' + panels.log;
+    box.setAttribute('aria-expanded', grande ? 'true' : 'false');
+    $('log-title').textContent = '📜 Registro · ' + state.log.length + ' entradas' +
+      (grande ? ' · ⚙ mecánica · ⚠️ peligro' : '');
+    $('log-chev').textContent = grande ? '▾ reducir' : '▸ ampliar';
+    const entries = grande ? state.log.slice(-90) : state.log.slice(-2);
+    $('log-body').innerHTML = entries.map(e =>
+      '<div class="entry ' + (e.kind || 'narrative') + '"><b>Día ' + e.day + ' ' + e.clock + '</b> ' +
+      escapeHtml(e.text) + '</div>').join('');
+    if (grande) requestAnimationFrame(() => { $('log-body').scrollTop = $('log-body').scrollHeight; });
+  }
+  // Toque = toggle. Se distingue del desplazamiento para poder hacer
+  // scroll dentro del panel grande sin cerrarlo sin querer.
+  function panelTap(el, which) {
+    let down = null;
+    el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    el.addEventListener('pointerup', e => {
+      if (!down) return;
+      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+      const quick = performance.now() - down.t < 450;
+      down = null;
+      if (moved > 10 || !quick) return;
+      P.togglePanel(panels, which);
+      if (navigator.vibrate) navigator.vibrate(8);
+      if (which === 'message') renderMessagePanel(); else renderLogPanel();
+      resizeCanvas();
+    });
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        P.togglePanel(panels, which);
+        if (which === 'message') renderMessagePanel(); else renderLogPanel();
+      }
+    });
+  }
+  panelTap($('message'), 'message');
+  panelTap($('log'), 'log');
+  // Respuesta inmediata al pulsar: el botón se hunde, brilla, suelta una
+  // onda desde el dedo y vibra un instante; la acción llega 110 ms
+  // después para que el efecto se vea (en combate no se retrasa nada).
+  function pressEffect(b, ev) {
+    b.classList.remove('btn-pressed');
+    void b.offsetWidth; // reinicia la animación
+    b.classList.add('btn-pressed');
+    const r = b.getBoundingClientRect();
+    const ripple = document.createElement('span');
+    ripple.className = 'ripple';
+    const size = Math.max(r.width, r.height) * 2.1;
+    ripple.style.width = ripple.style.height = size + 'px';
+    ripple.style.left = ((ev && ev.clientX ? ev.clientX - r.left : r.width / 2)) + 'px';
+    ripple.style.top = ((ev && ev.clientY ? ev.clientY - r.top : r.height / 2)) + 'px';
+    b.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 480);
+    if (navigator.vibrate) navigator.vibrate(10);
+  }
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest && e.target.closest('button');
+    if (b) pressEffect(b, e);
+  }, true);
   function btn(label, sub, fn, cls) {
     const b = document.createElement('button');
     b.innerHTML = label + (sub ? '<small>' + sub + '</small>' : '');
     if (cls) b.className = cls;
-    b.addEventListener('click', fn);
+    b.addEventListener('click', function () {
+      if (b._busy) return;
+      b._busy = true;
+      setTimeout(() => { b._busy = false; fn(); }, 110);
+    });
     return b;
   }
   function sectionLabel(text) {
     const d = document.createElement('div'); d.className = 'section'; d.textContent = text; return d;
   }
+  const EFFECT_ICONS = { registrar: '🔎', martillo: '🔨', puerta: '🚪', ventana: '🪟',
+    paso: '👣', hablar: '💬', comer: '🍞', curar: '🩹', recoger: '✋', linterna: '🔦',
+    amanecer: '🌅', golpe: '👊' };
   function afterAction(result, sound) {
     if (sound) Sound.event(sound);
     if (result && result.ok === false) { render(result.error); return; }
     render();
-    maybeCombat();
+    const moving = startAnimations();
+    if (sound && EFFECT_ICONS[sound] && lastLayout && lastLayout.rects[state.player.zone]) {
+      const r = lastLayout.rects[state.player.zone];
+      spawnEffect(EFFECT_ICONS[sound], r.x + r.w / 2, r.y + r.h * 0.4);
+    }
+    // El combate espera a que termine el desplazamiento: primero ves
+    // llegar a tu personaje (o al zombi) y luego salta el anillo.
+    if (moving) setTimeout(maybeCombat, 730); else maybeCombat();
   }
   function buildActions(danger) {
     const box = $('actions'); box.innerHTML = '';
@@ -618,6 +864,7 @@
     p.inventory.forEach(i => { counts[i] = (counts[i] || 0) + 1; });
     const panel = showPanel('<h2>🎒 Mochila ' + p.inventory.length + '/' + p.capacity + '</h2>' +
       '<p>Salud ' + Math.round(p.hp) + ' · cansancio ' + Math.round(p.fatigue) + ' · miedo ' + Math.round(p.fear) +
+      ' · 👁️ percepción ' + Math.round((p.perception == null ? 0.55 : p.perception) * 100) + '% (cuánto distingues en zonas adyacentes en penumbra)' +
       (p.weapon ? '<br>Arma en mano: ' + L.ITEMS[p.weapon].icon + ' ' + L.ITEMS[p.weapon].label : '') +
       (p.ammo ? ' · balas: ' + p.ammo : '') + (p.armor || p.evade ? '<br>Ropa: armadura ' + p.armor + ', evasión ' + Math.round(p.evade * 100) + '%' : '') +
       '</p><div class="grid">' +
@@ -654,7 +901,9 @@
   function helpPanel() {
     showPanel('<h2>Cómo sobrevivir</h2>' +
       '<p><b>El plano:</b> arriba ves el escenario completo, la planta del edificio y la calle. Tu zona está en claro; las adyacentes se ven a medias según la puerta esté abierta, cerrada o barricada, o haya ventana; el resto está a oscuras, y lo que ya has pisado se recuerda atenuado, sin gente en directo.</p>' +
-      '<p><b>Moverse:</b> toca la habitación o salida destino en el plano (contorno dorado pulsante). No hay lista de salidas. En PC también valen las teclas 1-9.</p>' +
+      '<p><b>Moverse:</b> toca la habitación o salida destino en el plano (contorno dorado pulsante) y tu personaje se desplaza caminando hasta allí; los vecinos y zombis que cambian de zona también se mueven a la vista. No hay lista de salidas. En PC también valen las teclas 1-9.</p>' +
+      '<p><b>Texto y registro dinámicos:</b> al entrar en una sala su descripción sale en grande, con muebles, salidas y lo que intuyes de al lado. Tócala para dejarla en una línea y tócala otra vez para reabrirla. El registro inferior se amplía igual y cuenta las mecánicas con números (⚙): persuasión y su umbral, miedo que sube o baja y cuánto, ruido que atrae zombis, barricadas que pierden resistencia, vecinos que huyen o pelean y por qué.</p>' +
+      '<p><b>Percepción:</b> en tu zona ves a todo el mundo. En una adyacente en penumbra puedes distinguir a algunos, a todos o a ninguno según la conexión (calle, puerta, ventana, cerrada o barricada), tu percepción 👁️, la luz, tu miedo y el ruido de cada uno: un zombi que gime se intuye antes que un vecino dormido. Si solo lo oyes, verás un «?» sin saber cuántos son. La linterna ayuda; el miedo estorba.</p>' +
       '<p><b>Turnos:</b> cada acción avanza el reloj 5 minutos (registrar 2 turnos, barricar 6, dormir 72). Los vecinos hacen su vida y los zombis se mueven en cada turno.</p>' +
       '<p><b>Zonas:</b> habitaciones, calles y callejones unidos por puertas y ventanas. Los edificios son de tipos que se repiten con el mismo plano y muebles: aprende dónde está la despensa de cada casa.</p>' +
       '<p><b>Día 0:</b> la infección arranca en un punto al azar y tú en otro. Avisa a la gente: si te creen, se encierran de noche y pelean mejor. Si los muerden, en unas horas se convierten.</p>' +
@@ -714,8 +963,14 @@
       : prompt.action === 'esquivar' ? 'esquiva' : 'empuje');
     if (quality === 'perfect' && result.hit) burstParticles();
     render(result.text);
+    const moving = startAnimations(); // p. ej. el zombi empujado fuera
+    if (lastLayout && lastLayout.rects[state.player.zone]) {
+      const r = lastLayout.rects[state.player.zone];
+      spawnEffect(result.died ? '💀' : !result.hit ? '💢' : quality === 'perfect' ? '⭐' : '👊',
+        r.x + r.w / 2, r.y + r.h * 0.38);
+    }
     save();
-    setTimeout(maybeCombat, 650);
+    setTimeout(maybeCombat, moving ? 1250 : 650);
   }
   function burstParticles() {
     const W = canvas._cssW || 360, H = canvas._cssH || 360;
@@ -759,5 +1014,6 @@
   });
   // gancho para verificación automática de la apertura
   window.__qv3 = { get state() { return state; }, logic: L, newGame, enterGame,
-    get layout() { return lastLayout; }, plan: P, drawPlan };
+    get layout() { return lastLayout; }, plan: P, drawPlan,
+    get panels() { return panels; }, get animations() { return animations; } };
 })();

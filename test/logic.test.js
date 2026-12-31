@@ -282,4 +282,101 @@ for (const seed of ['alfa','bravo','ciudad-7','nochevieja','x','semilla-larga-12
   ok(s.known[dest.to] === true, 'la zona pisada queda recordada');
 }
 
+// descripción detallada / resumen y actores en penumbra según percepción
+{
+  const s = L.createGame('percepcion');
+  ok(s.player.perception >= 0.45 && s.player.perception <= 0.75, 'percepción del personaje entre 45% y 75%');
+  const detail = L.describeZoneDetailed(s, s.player.zone);
+  ok(detail.title && detail.summary && detail.paragraphs.length >= 1, 'descripción detallada con título, resumen y párrafos');
+  ok(detail.facts.length === detail.exits.length && detail.exits.length > 0, 'salidas detalladas con coste y conexión');
+  ok(detail.paragraphs.join(' ').length > detail.summary.length, 'la versión grande tiene más detalle que la compacta');
+  // en tu zona se ven todos; en memoria/oculta, ninguno en directo
+  const npc = s.npcs[0]; npc.zone = s.player.zone; npc.state = 'trabaja';
+  const here = L.actorVisibility(s, s.player.zone);
+  ok(here.entries.some(e => e.id === npc.id && e.mode === 'claro'), 'en tu zona el vecino se ve en claro');
+  const dist = L.bfs(s.world, s.player.zone).dist;
+  const far = Object.keys(s.world.zones).find(id => dist[id] >= 4);
+  s.npcs[1].zone = far;
+  ok(L.actorVisibility(s, far).entries.length === 0, 'lejos/oculta no se ven actores');
+  s.known[far] = true;
+  ok(L.actorVisibility(s, far).entries.length === 0, 'en memoria no hay actores en directo');
+  // adyacente: calle de día y buena percepción = se distingue;
+  // puerta barricada de noche, miedo alto y vecino dormido = como mucho se oye
+  const link = L.neighbors(s.world, s.player.zone)[0];
+  const neighbour = s.npcs[2]; neighbour.zone = link.to; neighbour.state = 'trabaja'; neighbour.infectedIn = 0;
+  s.zombies = [{ id: 'zp', zone: link.to, hp: 3, stunned: 0, downed: false, variant: 0 }];
+  link.edge.kind = 'calle'; link.edge.closed = 0; link.edge.barricade = 0;
+  s.minutes = 12 * 60; s.player.perception = 0.75; s.player.fear = 0; s.player.torchOn = false;
+  const seen = L.actorVisibility(s, link.to);
+  ok(seen.entries.length === 2 && seen.entries.every(e => e.mode === 'claro' || e.mode === 'parcial'),
+    'calle de día: se distingue a vecino y zombi (' + seen.entries.map(e => e.mode).join(',') + ')');
+  ok(seen.hint && seen.reasons.length >= 3, 'la regla se explica con motivos');
+  link.edge.kind = 'puerta'; link.edge.barricade = 8;
+  s.minutes = 2 * 60; s.player.perception = 0.45; s.player.fear = 90;
+  neighbour.state = 'duerme';
+  const hidden = L.actorVisibility(s, link.to);
+  const npcEntry = hidden.entries.find(e => e.id === neighbour.id);
+  const zombieEntry = hidden.entries.find(e => e.id === 'zp');
+  ok(npcEntry.mode === 'oido' || npcEntry.mode === 'nada',
+    'tras barricada de noche el vecino dormido no se ve (' + npcEntry.mode + ' ' + npcEntry.score + ')');
+  ok(zombieEntry.score > npcEntry.score, 'el zombi que gime se intuye antes que el vecino dormido');
+  ok(!hidden.hint || !/\d/.test(hidden.hint) || hidden.entries.some(e => e.mode === 'silueta'),
+    'si solo se oye, el aviso no revela cuántos son: ' + hidden.hint);
+  // determinista: misma situación, mismo resultado (sin parpadeo)
+  ok(JSON.stringify(L.actorVisibility(s, link.to).entries.map(e => [e.id, e.mode, e.score])) ===
+     JSON.stringify(hidden.entries.map(e => [e.id, e.mode, e.score])), 'visibilidad determinista');
+  // la linterna ayuda y el miedo estorba
+  const beforeTorch = hidden.score;
+  s.player.torchOn = true;
+  ok(L.actorVisibility(s, link.to).score > beforeTorch, 'la linterna sube la percepción en penumbra');
+  s.player.torchOn = false; s.player.fear = 0;
+  ok(L.actorVisibility(s, link.to).score > beforeTorch, 'menos miedo, mejor percepción');
+}
+
+// log con mecánicas: persuasión, miedo, ruido, barricada, mundo que avanza
+{
+  const s = L.createGame('log-mecanicas');
+  s.zombies = [];
+  const npc = s.npcs[0]; npc.zone = s.player.zone; npc.trust = 0.1;
+  const r = L.talk(s, npc.id, 'warn');
+  ok(r.ok && !npc.warned, 'persuasión fallida con confianza baja');
+  ok(s.log.some(e => e.kind === 'mech' && /Persuasión/.test(e.text) && /umbral 62%/.test(e.text)),
+    'el log explica la persuasión fallida con números');
+  npc.trust = 0.9;
+  L.talk(s, npc.id, 'warn');
+  ok(npc.warned && s.log.some(e => e.kind === 'mech' && /te cree/.test(e.text)),
+    'el log explica la persuasión con éxito');
+  ok(s.log.some(e => e.kind === 'mech' && /El mundo avanza/.test(e.text) && /cansancio/.test(e.text)),
+    'el log resume el avance del mundo por acción');
+  // combate: fallo sube el miedo y el log lo cuenta con la ventana
+  s.zombies = [{ id: 'zl', zone: s.player.zone, hp: 3, stunned: 0, downed: false, variant: 0 }];
+  s.player.fear = 0; s.player.hp = 100; s.player.evade = 0; s.player.armor = 0;
+  const prompt = L.combatPrompt(s);
+  const miss = L.resolveCombat(s, prompt, 'equivocado', 'miss');
+  ok(!miss.hit && s.player.fear === 16, 'fallar sube el miedo en 16');
+  ok(s.log.some(e => e.kind === 'mech' && /miedo \+16/.test(e.text) && /ventana/.test(e.text)),
+    'el log cuenta miedo +16 y la ventana resultante');
+  ok(s.log.some(e => e.kind === 'danger'), 'las entradas de peligro van marcadas');
+  // huir baja el miedo y hace ruido, también en el log
+  const exit = L.neighbors(s.world, s.player.zone).find(x => x.edge.barricade === 0);
+  L.move(s, exit.to, { flee: true });
+  ok(s.log.some(e => e.kind === 'mech' && /Huir/.test(e.text) && /ruido nivel 2/.test(e.text)),
+    'el log cuenta la huida, su ruido y el miedo');
+  // barricada: resistencia y ruido en el log; golpes que la bajan
+  s.player.inventory.push('madera', 'clavos');
+  const door = L.neighbors(s.world, s.player.zone).find(x => x.edge.kind !== 'calle');
+  if (door) {
+    L.barricade(s, door.edge.id);
+    ok(s.log.some(e => e.kind === 'mech' && /Barricada/.test(e.text) && /resistencia 14/.test(e.text)),
+      'el log cuenta la barricada con su resistencia');
+  }
+  // tipos de entrada y guardado antiguo sin tipos/percepción
+  ok(s.log.every(e => ['narrative', 'mech', 'danger', 'info'].includes(e.kind)), 'todas las entradas tienen tipo');
+  const old = JSON.parse(L.serialize(s));
+  delete old.player.perception;
+  old.log.forEach(e => delete e.kind);
+  const back = L.deserialize(JSON.stringify(old));
+  ok(back.player.perception === 0.55 && back.log.every(e => e.kind), 'guardado 3.0 antiguo: percepción y tipos por defecto');
+}
+
 console.log('logic.test.js OK — ' + n + ' comprobaciones');
