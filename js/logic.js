@@ -226,6 +226,94 @@
   }
   const edgePassable = e => e.barricade <= 0 && e.closed <= 0;
 
+  // ---------- plano del escenario (presentación, sin mecánicas) ----------
+  // Cada manzana ocupa 4×5 celdas de plano: la planta del edificio en 3×3
+  // (habitaciones vecinas en el grafo = celdas vecinas en el plano), el
+  // callejón en la columna derecha, la calle como banda bajo el edificio y
+  // el escape, si lo hay, en la fila inferior. Determinista desde el grafo,
+  // así que un guardado anterior se dibuja igual sin migrar nada.
+  const PLAN = { blockW: 4, blockH: 5, width: GRID_W * 4, height: GRID_H * 5 };
+  function buildingLayout(world, building) {
+    const rooms = building.rooms.slice();
+    const inBuilding = new Set(rooms);
+    const adj = {};
+    rooms.forEach(id => { adj[id] = []; });
+    Object.values(world.edges).forEach(e => {
+      if (inBuilding.has(e.a) && inBuilding.has(e.b)) { adj[e.a].push(e.b); adj[e.b].push(e.a); }
+    });
+    const pos = {}, occ = {};
+    const order = [rooms[0]], seen = new Set(order);
+    for (let i = 0; i < order.length; i++)
+      for (const nb of adj[order[i]]) if (!seen.has(nb)) { seen.add(nb); order.push(nb); }
+    rooms.forEach(id => { if (!seen.has(id)) order.push(id); }); // por si acaso
+    pos[rooms[0]] = { x: 0, y: 0 }; occ['0,0'] = rooms[0];
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (const id of order.slice(1)) {
+      const parent = adj[id].find(n => pos[n]);
+      let best = null;
+      const candidates = [];
+      if (parent) dirs.forEach(d => candidates.push({ x: pos[parent].x + d[0], y: pos[parent].y + d[1] }));
+      else for (let y = -2; y <= 4; y++) for (let x = -2; x <= 4; x++) candidates.push({ x, y });
+      for (const c of candidates) {
+        if (occ[c.x + ',' + c.y]) continue;
+        let score = 0;
+        for (const n of adj[id])
+          if (pos[n] && Math.abs(pos[n].x - c.x) + Math.abs(pos[n].y - c.y) === 1) score += 10;
+        const pts = Object.values(pos).concat([c]);
+        const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+        const w = Math.max.apply(null, xs) - Math.min.apply(null, xs) + 1;
+        const h = Math.max.apply(null, ys) - Math.min.apply(null, ys) + 1;
+        score -= Math.max(0, w - 3) * 20 + Math.max(0, h - 3) * 14 + Math.abs(w - h) * 1.2;
+        if (!best || score > best.score) best = { c, score };
+      }
+      pos[id] = best.c; occ[best.c.x + ',' + best.c.y] = id;
+    }
+    const xs = Object.values(pos).map(p => p.x), ys = Object.values(pos).map(p => p.y);
+    const minX = Math.min.apply(null, xs), minY = Math.min.apply(null, ys);
+    rooms.forEach(id => { pos[id] = { x: pos[id].x - minX, y: pos[id].y - minY }; });
+    return { pos, w: Math.max.apply(null, xs) - minX + 1, h: Math.max.apply(null, ys) - minY + 1 };
+  }
+  function planLayout(world) {
+    if (world._plan) return world._plan;
+    const rects = {};
+    world.buildings.forEach(function (b) {
+      const lay = buildingLayout(world, b);
+      const ox = b.x * PLAN.blockW + Math.max(0, Math.floor((3 - lay.w) / 2));
+      const oy = b.y * PLAN.blockH + Math.max(0, 3 - lay.h); // planta pegada a la calle
+      b.rooms.forEach(id => { rects[id] = { x: ox + lay.pos[id].x, y: oy + lay.pos[id].y, w: 1, h: 1 }; });
+    });
+    Object.values(world.zones).forEach(function (z) {
+      if (rects[z.id]) return;
+      const bx = clamp(Math.floor(z.x / 3), 0, GRID_W - 1), by = clamp(Math.floor(z.y / 3), 0, GRID_H - 1);
+      if (z.kind === 'calle' || z.kind === 'plaza')
+        rects[z.id] = { x: bx * PLAN.blockW, y: by * PLAN.blockH + 3, w: PLAN.blockW, h: 1 };
+      else if (z.kind === 'callejon')
+        rects[z.id] = { x: bx * PLAN.blockW + 3, y: by * PLAN.blockH + 1, w: 1, h: 1 };
+      else if (z.kind === 'escape')
+        rects[z.id] = { x: bx * PLAN.blockW, y: by * PLAN.blockH + 4, w: 3, h: 1 };
+      else rects[z.id] = { x: bx * PLAN.blockW, y: by * PLAN.blockH, w: 1, h: 1 };
+    });
+    world._plan = { rects, width: PLAN.width, height: PLAN.height };
+    return world._plan;
+  }
+  // Tres tonos de visibilidad + memoria:
+  // actual (en claro) · adyacente (parcial según puerta/ventana/calle,
+  // cerrada o barricada) · memoria (visitada, atenuada, sin actores) ·
+  // oculta (nunca visitada y no adyacente, a oscuras).
+  function zoneVisibility(state, zoneId) {
+    if (zoneId === state.player.zone) return { level: 'actual', openness: 1 };
+    const link = neighbors(state.world, state.player.zone).find(n => n.to === zoneId);
+    if (link) {
+      let openness = { calle: 0.78, escalera: 0.62, ventana: 0.45, puerta: 0.55 }[link.edge.kind];
+      if (openness === undefined) openness = 0.55;
+      if (link.edge.closed > 0) openness = Math.min(openness, 0.25);
+      if (link.edge.barricade > 0) openness = Math.min(openness, 0.15);
+      return { level: 'adyacente', openness, edge: link.edge };
+    }
+    if (state.known[zoneId]) return { level: 'memoria', openness: 0.18 };
+    return { level: 'oculta', openness: 0 };
+  }
+
   function createGame(seed) {
     const world = generateWorld(seed);
     const rnd = rngFrom(seed + ':gente');
@@ -616,7 +704,8 @@
     hashSeed, rngFrom, generateWorld, adjacency, neighbors, bfs, pathTo, edgePassable,
     createGame, clock, hourOf, daylight, zoneLabel, describeZone, npcsIn, zombiesIn,
     advance, simulateTurn, move, searchFurniture, pickup, talk, barricade, closeDoor,
-    rest, useItem, combatPrompt, resolveCombat, finishZombie, serialize, deserialize, log };
+    rest, useItem, combatPrompt, resolveCombat, finishZombie, serialize, deserialize, log,
+    PLAN, buildingLayout, planLayout, zoneVisibility };
   root.QueVienenLogic = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

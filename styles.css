@@ -18,13 +18,12 @@ button small{display:block;font-size:12px;opacity:.75;margin-top:2px}
 #stats b{color:var(--gold)}
 #stats .bar{display:inline-block;width:64px;height:9px;background:#171310;border:1px solid #5a4636;border-radius:5px;vertical-align:middle;overflow:hidden}
 #stats .bar i{display:block;height:100%}
-#minimap{width:84px;height:72px;flex:none;background:#2a2019;border:2px solid #4a382b;border-radius:12px}
 #hudbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #hudbtns button{min-height:0;padding:6px;font-size:17px}
-#scene-wrap{position:relative;flex:0 1 clamp(140px,27dvh,300px);min-height:124px;
+#scene-wrap{position:relative;flex:1 1 auto;min-height:280px;
   border:3px solid #4a382b;border-radius:16px;overflow:hidden;background:#241c17;
   box-shadow:0 10px 30px rgba(0,0,0,.55)}
-#scene{display:block;width:100%;height:100%;object-fit:cover}
+#scene{display:block;width:100%;height:100%;touch-action:manipulation;cursor:pointer}
 #zone-title{position:absolute;left:10px;bottom:8px;right:10px;font-size:17px;font-weight:bold;
   text-shadow:0 2px 6px #000,0 0 18px rgba(0,0,0,.8);pointer-events:none}
 #danger{position:absolute;top:10px;left:50%;transform:translateX(-50%) rotate(-2deg);
@@ -33,7 +32,7 @@ button small{display:block;font-size:12px;opacity:.75;margin-top:2px}
 @keyframes pulse{from{scale:1}to{scale:1.07}}
 #message{flex:none;background:#2c2119;border-left:5px solid var(--gold);border-radius:10px;
   padding:8px 11px;font-size:14.5px;line-height:1.35;max-height:68px;overflow-y:auto}
-#actions{flex:1 1 auto;min-height:0;overflow-y:auto;align-content:start;
+#actions{flex:0 1 auto;max-height:32dvh;min-height:0;overflow-y:auto;align-content:start;
   display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-right:2px;scrollbar-width:thin}
 #actions button{min-height:44px;padding:8px;font-size:15px}
 #actions .wide{grid-column:1/-1}
@@ -81,8 +80,8 @@ button small{display:block;font-size:12px;opacity:.75;margin-top:2px}
 .cover-row button{color:var(--ink);border-color:#b39a7d;background:rgba(255,255,255,.35);font-size:14px}
 .cover-foot{margin-top:14px;font-size:12.5px;line-height:1.5;color:#6b5847}
 @media (max-width:380px){.cover-card h1{font-size:38px}#stats{font-size:13px}button{font-size:15px}
-  #minimap{width:76px;height:66px}}
-@media (max-height:700px){#scene-wrap{flex-basis:22dvh;min-height:110px}
+}
+@media (max-height:700px){#scene-wrap{min-height:220px}#actions{max-height:28dvh}
   #message{max-height:56px}#log{max-height:38px}#stats{font-size:13px;line-height:1.3}
   #ring-wrap,#ring-svg{width:168px;height:168px}}
-@media (min-width:700px){#scene-wrap{flex-basis:min(40dvh,420px)}}
+@media (min-width:700px){#app{max-width:620px}}

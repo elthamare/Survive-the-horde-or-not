@@ -14,10 +14,16 @@ DISENO-2.0.md quedan como historia.
 ## Cómo jugar
 
 Abre `index.html` servido por HTTP (GitHub Pages o `python3 -m http.server`).
-En móvil se juega **en vertical, a una mano**: arriba hora, estado y minimapa
-de barrio; en el centro la zona ilustrada con quien haya; abajo botones
-grandes. Te mueves entre habitaciones, calles, callejones, patios y azoteas
-por las salidas; al entrar en una zona, un mensaje te cuenta qué hay. Registra
+En móvil se juega **en vertical, a una mano**: la parte principal, arriba,
+es el **plano completo del escenario** —la planta del edificio con sus
+habitaciones y la calle— dibujado en novela gráfica cenital, con tres tonos
+de visibilidad: tu zona en claro, las adyacentes a medias según la puerta
+esté abierta, cerrada o barricada (o haya ventana), y el resto a oscuras;
+lo que ya has pisado se recuerda atenuado, sin gente en directo. **Te
+mueves tocando la habitación o salida destino en el propio plano** (contorno
+dorado pulsante), no con una lista de salidas; abajo quedan los botones de
+registrar, hablar, barricar, descansar y mochila. Al entrar en una zona, un
+mensaje breve te cuenta qué hay. Registra
 muebles (loot escaso, icono por categoría y texto que desvela el objeto),
 habla con la gente —avísales, pídeles comida, que te sigan—, barrica puertas
 con tablones y clavos, descansa antes de caer rendido y busca una salida:
@@ -33,8 +39,8 @@ comisaría, taller, bar, colegio, hospital), así que aprendes la ciudad entre
 partidas. La partida se guarda sola; si mueres, otro superviviente hereda la
 misma ciudad y tu cadáver saqueable.
 
-- **PC**: clic, o teclas 1-9 para salidas, I mochila, M mapa, N sonido,
-  espacio en combate.
+- **PC**: clic en la habitación destino del plano, o teclas 1-9, I mochila,
+  M mapa, N sonido, espacio en combate.
 
 **Fase siguiente, dicho claramente:** la huida final completa (reparar el
 transporte con su pieza y convencer al especialista). Los escapes ya son
@@ -50,7 +56,8 @@ propaga zona a zona; zombis que oyen el ruido (martillar, disparar, huir,
 colarse por ventanas) y rompen barricadas a golpes audibles; combate por
 ritmo con marcador de miedo; cansancio como única necesidad, con comida y
 bebida recuperando un poco; ítems pocos y todos con mecánica; arte de novela
-gráfica pintada en canvas con blur en zonas vecinas y combate, reflejos de
+gráfica pintada en canvas: plano cenital con blur y penumbra en zonas
+vecinas y recordadas, reflejos de
 suelo mojado y cristal, iluminación radial de ventana y linterna, partículas
 de polvo/lluvia/impacto y sombras suaves direccionales; sonido WebAudio casi
 todo procedural con **gemidos de zombi grabados** libres (CC0/dominio

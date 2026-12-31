@@ -8,12 +8,11 @@
 <title>¡Que vienen! — día 0</title>
 <meta name="description" content="Supervivencia zombi por turnos y zonas: día 0 de la infección, vecinos con su vida, combate por ritmo y huir como juego.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=31"></head>
+<link rel="stylesheet" href="styles.css?v=32"></head>
 <body>
 <main id="app">
   <header id="hud" class="hidden">
     <div id="stats"></div>
-    <canvas id="minimap" width="168" height="144" title="Barrio"></canvas>
     <div id="hudbtns">
       <button id="btn-map" aria-label="Mapa">🗺️</button>
       <button id="btn-inv" aria-label="Mochila">🎒</button>
@@ -23,7 +22,7 @@
   </header>
 
   <section id="scene-wrap" class="hidden">
-    <canvas id="scene" width="720" height="620"></canvas>
+    <canvas id="scene" aria-label="Plano del escenario: toca una habitación vecina para moverte"></canvas>
     <div id="zone-title"></div>
     <div id="danger" class="hidden">🧟 ¡QUE VIENEN!</div>
   </section>
@@ -67,7 +66,7 @@
         <p>Tú despiertas en un sitio cualquiera. Cada acción tuya mueve el reloj
         <b>cinco minutos</b>, y el mundo se mueve contigo: la gente hace su vida,
         los zombis buscan a quien infectar y el foco se propaga zona a zona.</p>
-        <p>Muévete por <b>habitaciones, calles y callejones</b>, registra muebles,
+        <p>El plano de arriba es el escenario completo: la planta del edificio y la calle, con tu zona en claro, las vecinas a medias y el resto a oscuras. <b>Toca la habitación o salida destino para moverte</b>, registra muebles,
         avisa a quien te crea, barrica puertas con tablones y, si un zombi te
         alcanza, acierta el botón al ritmo… o <b>huye</b>. Busca una salida:
         helipuerto, puerto, estación o globo.</p>
@@ -78,11 +77,11 @@
         <button id="btn-new" class="ghost">Nueva ciudad</button>
         <button id="btn-cover-help" class="ghost">Cómo sobrevivir</button>
       </div>
-      <div class="cover-foot">Móvil en vertical, a una mano · PC: clic o teclas 1-9 para salidas, I mochila, M mapa, N sonido, espacio en combate</div>
+      <div class="cover-foot">Móvil en vertical, a una mano: toca la habitación destino en el plano · PC: clic o teclas 1-9, I mochila, M mapa, N sonido, espacio en combate</div>
     </div>
   </div>
 </main>
-<script src="js/logic.js?v=31"></script>
-<script src="js/audio.js?v=31"></script>
-<script src="js/game.js?v=31"></script>
+<script src="js/logic.js?v=32"></script>
+<script src="js/audio.js?v=32"></script>
+<script src="js/game.js?v=32"></script>
 </body></html>

@@ -205,4 +205,81 @@ for (const seed of ['alfa','bravo','charlie','delta']) {
   ok(s.turn >= turnBefore, 'el mundo no se reinicia');
 }
 
+// plano del escenario: planta completa, habitaciones vecinas = celdas vecinas
+for (const seed of ['alfa','bravo','ciudad-7','nochevieja','x','semilla-larga-123']) {
+  const w = L.generateWorld(seed);
+  const plan = L.planLayout(w);
+  const zones = Object.keys(w.zones);
+  ok(zones.every(id => plan.rects[id]), seed + ': toda zona tiene rectángulo en el plano');
+  ok(plan.width === 28 && plan.height === 30, seed + ': plano 28×30');
+  // ninguna habitación pisa a otra ni a la calle de su manzana
+  const cells = {};
+  let overlap = 0;
+  w.buildings.forEach(b => b.rooms.forEach(id => {
+    const r = plan.rects[id], k = r.x + ',' + r.y;
+    if (cells[k]) overlap++; cells[k] = id;
+    ok(r.w === 1 && r.h === 1, seed + ': habitación = 1 celda');
+  }));
+  ok(overlap === 0, seed + ': habitaciones sin solapar (' + overlap + ')');
+  // cada puerta interior une celdas vecinas en el plano (se lee la planta)
+  let doors = 0, doorsAdjacent = 0;
+  Object.values(w.edges).forEach(e => {
+    const za = w.zones[e.a], zb = w.zones[e.b];
+    if (za.buildingId && za.buildingId === zb.buildingId) {
+      doors++;
+      const ra = plan.rects[e.a], rb = plan.rects[e.b];
+      if (Math.abs(ra.x - rb.x) + Math.abs(ra.y - rb.y) === 1) doorsAdjacent++;
+    }
+  });
+  ok(doors > 0 && doorsAdjacent === doors, seed + ': puertas interiores entre celdas vecinas (' + doorsAdjacent + '/' + doors + ')');
+  // la planta de cada edificio cabe en su manzana 3×3 y la calle va debajo
+  w.buildings.forEach(b => {
+    const lay = L.buildingLayout(w, b);
+    ok(lay.w <= 3 && lay.h <= 3, seed + ': planta de ' + b.name + ' cabe en 3×3 (' + lay.w + '×' + lay.h + ')');
+  });
+  w.streetIds.forEach(id => {
+    const r = plan.rects[id];
+    ok(r.w === 4 && r.h === 1 && r.y % 5 === 3, seed + ': calle como banda bajo la manzana');
+  });
+  // determinista: mismo mundo, mismo plano
+  const plan2 = L.planLayout(L.generateWorld(seed));
+  ok(JSON.stringify(plan2.rects) === JSON.stringify(plan.rects), seed + ': plano determinista');
+}
+
+// tres tonos de visibilidad + memoria de zonas visitadas
+{
+  const s = L.createGame('visibilidad');
+  const here = s.player.zone;
+  ok(L.zoneVisibility(s, here).level === 'actual', 'zona actual en claro');
+  const exits = L.neighbors(s.world, here);
+  ok(exits.length > 0, 'hay salidas adyacentes');
+  exits.forEach(link => {
+    const v = L.zoneVisibility(s, link.to);
+    ok(v.level === 'adyacente' && v.openness > 0 && v.openness < 1,
+      'adyacente parcial (' + link.edge.kind + ' ' + v.openness + ')');
+  });
+  // puerta cerrada y barricada oscurecen la zona adyacente
+  const door = exits.find(x => x.edge.kind === 'puerta') || exits[0];
+  const openBefore = L.zoneVisibility(s, door.to).openness;
+  door.edge.closed = 3;
+  ok(L.zoneVisibility(s, door.to).openness < openBefore, 'puerta cerrada = más oscura');
+  door.edge.closed = 0; door.edge.barricade = 8;
+  ok(L.zoneVisibility(s, door.to).openness <= 0.15, 'barricada = casi a oscuras');
+  door.edge.barricade = 0;
+  // lejos y nunca visitada: oculta; visitada: memoria aunque no sea adyacente
+  const dist = L.bfs(s.world, here).dist;
+  const far = Object.keys(s.world.zones).find(id => dist[id] >= 4 && !s.known[id]);
+  ok(L.zoneVisibility(s, far).level === 'oculta', 'lejos y sin visitar = oculta');
+  s.known[far] = true;
+  const mem = L.zoneVisibility(s, far);
+  ok(mem.level === 'memoria' && mem.openness > 0 && mem.openness < 0.5, 'visitada = memoria atenuada');
+  // moverse tocando la habitación destino: la adyacente pasa a actual y la
+  // anterior queda en memoria/adyacente, nunca oculta
+  const dest = exits.find(x => x.edge.barricade === 0);
+  const r = L.move(s, dest.to);
+  ok(r.ok && L.zoneVisibility(s, dest.to).level === 'actual', 'al tocar la habitación destino entras en ella');
+  ok(L.zoneVisibility(s, here).level !== 'oculta', 'de donde vienes no se apaga del todo');
+  ok(s.known[dest.to] === true, 'la zona pisada queda recordada');
+}
+
 console.log('logic.test.js OK — ' + n + ' comprobaciones');
