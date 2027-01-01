@@ -255,13 +255,14 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   chooseId(s, 'tomas0');
   const despues = E.currentScene(s);
   ok(despues.text !== antes, 'preguntar a Tomás cambia el texto de escena');
-  ok(despues.text.includes('El marido de Lucía trabaja en la planta'),
-    'la consecuencia se lee en la escena, no solo en el log');
+  ok(despues.text.includes('El marido de ' + E.firstName(s, 'lucia') + ' trabaja en la planta'),
+    'la consecuencia se lee en la escena, no solo en el log (con el nombre del reparto)');
   ok(despues.outcome && despues.text.startsWith(despues.outcome), 'la consecuencia encabeza el texto');
   ok(despues.art.bubble.includes('no volvió'), 'la viñeta también refleja la conversación');
   chooseId(s, 'ir_farmacia');
   const labels = E.currentScene(s).options.map(o => o.label);
-  ok(labels.includes('Ir al bar de Marta'), 'contracción correcta: ' + labels.join(' | '));
+  const localMarta = { bar: 'Ir al bar de ', panaderia: 'Ir a la panadería de ', cafeteria: 'Ir a la cafetería de ' }[s.cast.marta.variant];
+  ok(labels.includes(localMarta + E.firstName(s, 'marta')), 'salida al local de la variante: ' + labels.join(' | '));
   ok(!labels.some(l => /\ba el\b/.test(l)), 'ninguna opción con «a el»');
   // decisión sin línea narrativa en el log: consecuencia de reserva visible
   const s2 = newState(71);
@@ -440,6 +441,9 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   const sRep = newState(73);
   chooseId(sRep, 'salir'); chooseId(sRep, 'ir_casa'); chooseId(sRep, 'descansar');
   const out1 = E.currentScene(sRep).outcome;
+  ok(!E.currentScene(sRep).options.some(o => o.id === 'descansar'),
+    'descansar no se repite el mismo día si no estás agotado (sin vueltas)');
+  sRep.tired = 80;
   chooseId(sRep, 'descansar');
   ok(E.currentScene(sRep).outcome !== out1, 'repetir decisión cambia la consecuencia');
   scanText(E.currentScene(sRep).outcome, 'consecuencia repetida');
@@ -611,6 +615,118 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   ok(gameSrc3.includes('zona verde') && gameSrc3.includes('No hace falta ser ultra preciso'),
     'el margen gradual se explica en pantalla');
   ok(gameSrc3.includes('Raspando, pero suma'), 'feedback con calidad en lenguaje claro');
+}
+
+
+// --- feedback 1 ene 2027: nombres, variantes, riesgo, acompañante, profundidad ---
+{
+  // Nombres aleatorios sin duplicados, consistentes y guardados.
+  const seenNames = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    const s = E.newGame({ seed, profession: 'repartidor', traits: ['piernas', 'oido_fino'] });
+    const names = Object.values(s.cast).map(c => c.name);
+    eq(new Set(names).size, names.length, 'sin nombres duplicados (seed ' + seed + ')');
+    names.forEach(x => seenNames.add(x));
+    const back = E.deserialize(E.serialize(s));
+    eq(JSON.stringify(back.cast), JSON.stringify(s.cast), 'el reparto se guarda en la partida');
+  }
+  ok(seenNames.size > 30, 'repertorio amplio de nombres: ' + seenNames.size);
+  ok([...Array(20)].some((_, i) => {
+    const s = E.newGame({ seed: 100 + i, origin: 'laboratorio', profession: 'repartidor', traits: ['piernas', 'oido_fino'] });
+    return E.firstName(s, 'tomas') !== 'Tomás';
+  }), 'Tomás no siempre es Tomás');
+  // Variantes por rol en varios orígenes, con imagen y línea propias.
+  const luciaVariants = new Set(), martaVariants = new Set();
+  for (let seed = 1; seed <= 60; seed++) {
+    const s = E.newGame({ seed, profession: 'repartidor', traits: ['piernas', 'oido_fino'] });
+    luciaVariants.add(s.cast.lucia.variant); martaVariants.add(s.cast.marta.variant);
+    ok(s.cast.lucia.line.includes('{name}'), 'la variante de Lucía trae línea propia');
+  }
+  ok(luciaVariants.size >= 3, 'Lucía varía de oficio: ' + [...luciaVariants].join(','));
+  ok(martaVariants.size >= 2, 'Marta varía de oficio: ' + [...martaVariants].join(','));
+  // La variante se ve: local, imagen y texto adaptados.
+  let vet = null;
+  for (let seed = 1; seed < 200 && !vet; seed++) {
+    const s = E.newGame({ seed, origin: 'laboratorio', profession: 'repartidor', traits: ['piernas', 'oido_fino'] });
+    if (s.cast.lucia.variant === 'veterinaria') vet = s;
+  }
+  ok(vet, 'sale una veterinaria en alguna semilla');
+  E.moveTo(vet, 'farmacia');
+  const vetScene = E.currentScene(vet);
+  ok(vetScene.title.includes('veterinaria') || vetScene.title.includes('Veterinaria'), 'título del local variante: ' + vetScene.title);
+  eq(vetScene.art.image, 'lucia_vet', 'imagen de la veterinaria, no de farmacia');
+  ok(!/\bfarmacia\b/i.test(vetScene.text), 'el texto no habla de farmacia siendo veterinaria');
+  ok(vetScene.text.includes(E.firstName(vet, 'lucia')), 'la línea de variante usa su nombre');
+  // Riesgo coherente con la probabilidad real y percepción exacta/borrosa.
+  const s = E.newGame({ seed: 9, origin: 'meteorito', profession: 'repartidor', traits: ['piernas', 'manoso'] });
+  s.day = 3;
+  const riskMove = E.optionRisk(s, { id: 'ir_bosque', label: 'Ir al bosque', move: true, goto: 'bosque' });
+  ok(riskMove.level >= 2 && riskMove.prob === E.RISK_PROB[riskMove.level], 'riesgo con probabilidad real asociada');
+  ok(!riskMove.exact && riskMove.shown >= 1, 'sin percepción, estimación borrosa marcada');
+  const s2 = E.newGame({ seed: 9, origin: 'meteorito', profession: 'repartidor', traits: ['oido_fino', 'piernas'] });
+  s2.day = 3;
+  const riskExact = E.optionRisk(s2, { id: 'ir_bosque', label: 'Ir al bosque', move: true, goto: 'bosque' });
+  ok(riskExact.exact && riskExact.shown === riskExact.level, 'con percepción, riesgo exacto');
+  eq(E.optionRisk(s2, { id: 'pelea', label: 'Pelear', combat: {} }).level, 3, 'combate = 🧟🧟🧟');
+  eq(E.optionRisk(s2, { id: 'escuchar', label: 'Escuchar la radio' }).level, 0, 'acción segura sin zombis');
+  // Iconos de paso clave.
+  eq(E.optionIcon(s, { id: 'buscar_bateria', label: 'Buscar una batería de arranque' }), '🔋', 'icono batería');
+  eq(E.optionIcon(s, { id: 'despegar', label: 'Despegar en el helicóptero' }), '🚁', 'icono helicóptero');
+  eq(E.optionIcon(s, { id: 'registrar_taller', label: 'Registrar el taller buscando un contenedor' }), '🧰', 'icono contenedor');
+  // Acompañante que interviene: registrar, negociar, noche, combate y diario.
+  const sc3 = E.newGame({ seed: 11, origin: 'laboratorio', profession: 'enfermera', traits: ['negociadora', 'piernas'], bond: 'hijo' });
+  eq(sc3.bond, 'hijo', 'vínculo elegido al crear personaje');
+  E.setCompanion(sc3, 'marta');
+  sc3.day = 1; sc3.sceneId = 'calle'; sc3.place = 'calle';
+  const before = sc3.stats.companionHelps || 0;
+  E.choose(sc3, E.currentScene(sc3).options.findIndex(o => o.id === 'registrar_calle'));
+  ok((sc3.stats.companionHelps || 0) > before, 'la acompañante ayuda al registrar y queda registrado');
+  ok(sc3.log.some(l => /Acompañante:/.test(l.text)), 'la ayuda se refleja en el log');
+  const d = E.diary(sc3);
+  ok(d.companion && d.companion.helps >= 1 && d.companion.skill, 'el diario cuenta qué aporta la acompañante');
+  ok(d.bond && d.reputation && d.rumors.length === 3, 'diario con vínculo, reputación y rumores');
+  // Momento personal del acompañante al día siguiente de unirse.
+  sc3.day = 2; sc3.flags.companionMoment = false; sc3.flags.companionSinceDay = 1;
+  E.moveTo(sc3, 'calle');
+  eq(sc3.sceneId, 'companero_momento', 'momento personal del acompañante');
+  ok(E.currentScene(sc3).text.includes(E.firstName(sc3, 'marta')), 'el momento habla de ella por su nombre');
+  E.choose(sc3, 0);
+  ok(sc3.sceneId !== 'companero_momento', 'tras el momento se vuelve a la historia');
+  // Consecuencias retardadas y reputación.
+  const s4 = newState(123);
+  E.applyEffects(s4, [['stat', 'ayudaste', 'a una vecina']]);
+  eq(s4.pending.length, 1, 'ayudar programa consecuencia retardada');
+  s4.day += 1;
+  E.applyEffects(s4, [['stat', 'robaste', 'la despensa de un vecino']]);
+  ok(E.reputation(s4).vecinos !== 0, 'la reputación se mueve con lo que haces');
+  // Opciones sin duplicados de destino/etiqueta en escenas auditadas (3 orígenes).
+  for (const origin of Object.keys(E.ORIGINS)) {
+    const def = E.ORIGINS[origin];
+    for (const sceneId of Object.keys(def.scenes)) {
+      const st = E.newGame({ seed: 7, origin, profession: 'repartidor', traits: ['oido_fino', 'piernas'] });
+      st.day = 3; st.sceneId = sceneId; st.place = def.scenes[sceneId].place || 'calle';
+      st.items = Object.keys(def.items);
+      Object.values(st.npcs).forEach(x => { x.trust = 90; x.met = true; });
+      const opts = E.currentScene(st).options;
+      ok(opts.length <= 5, origin + '/' + sceneId + ': máximo 5 opciones (' + opts.length + ')');
+      eq(new Set(opts.map(o => o.label)).size, opts.length, origin + '/' + sceneId + ': sin etiquetas duplicadas');
+      const moves = opts.filter(o => o.id.startsWith('ir_')).map(o => o.label);
+      eq(new Set(moves).size, moves.length, origin + '/' + sceneId + ': sin salidas duplicadas');
+    }
+  }
+  // Repetir no farmea: la sopa y el descanso se retiran tras usarlos el día.
+  const s5 = E.newGame({ seed: 5, origin: 'meteorito', profession: 'repartidor', traits: ['piernas', 'oido_fino'] });
+  s5.day = 1; E.moveTo(s5, 'bar');
+  const sopa = E.currentScene(s5).options.findIndex(o => o.id === 'sopa_bar');
+  if (sopa >= 0) {
+    E.choose(s5, sopa);
+    ok(!E.currentScene(s5).options.some(o => o.id === 'sopa_bar'), 'la sopa no se repite el mismo día');
+  }
+  // Guardado antiguo sin reparto: se asigna al cargar.
+  const old = JSON.parse(E.serialize(newState(77)));
+  delete old.cast; delete old.bond; delete old.rumors;
+  const loaded = E.deserialize(JSON.stringify(old));
+  ok(loaded.cast && loaded.bond && loaded.rumors.length, 'guardado antiguo gana reparto, vínculo y rumores');
 }
 
 console.log('engine.test.js OK — ' + n + ' comprobaciones');

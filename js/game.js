@@ -50,7 +50,7 @@
   function sfx(name) { if (settings.sound && Audio) Audio.event(name); }
 
   // ---------- creación de personaje ----------
-  var chosenProfession = null, chosenTraits = [], lastCreationDesc = '';
+  var chosenProfession = null, chosenTraits = [], chosenBond = 'hermana', lastCreationDesc = '';
   // Muestra aleatoria: mismo número de opciones que siempre, elegidas al
   // azar del repertorio completo en cada visita / nueva partida.
   var creationOffer = E.sampleCreation();
@@ -85,6 +85,15 @@
       };
       tr.appendChild(b);
     });
+    var bd = $('bonds'); if (bd) { bd.innerHTML = '';
+      Object.keys(E.BONDS).forEach(function (id) {
+        var b = document.createElement('button');
+        b.innerHTML = '<b>' + esc(E.BONDS[id].name) + '</b><small>' + esc(E.BONDS[id].desc) + '</small>';
+        b.className = chosenBond === id ? 'sel' : '';
+        b.onclick = function () { chosenBond = id; lastCreationDesc = E.BONDS[id].desc; sfx('recoger'); renderCreation(); };
+        bd.appendChild(b);
+      });
+    }
     var ready = chosenProfession && chosenTraits.length === 2;
     $('btn-play').disabled = !ready;
     $('creation-note').textContent = ready
@@ -148,7 +157,12 @@
     } else {
       sc.options.forEach(function (o) {
         var btn = document.createElement('button');
-        btn.innerHTML = '<span class="num">' + (o.index + 1) + '</span>' + esc(o.label) +
+        var riskTxt = o.risk && o.risk.shown > 0
+          ? '<span class="risk" title="' + esc(o.risk.label + (o.risk.exact ? '' : ' (estimación: tu percepción no da para más)')) + '">' +
+            '🧟'.repeat(o.risk.shown) + (o.risk.exact ? '' : '?') + '</span>' : '';
+        btn.innerHTML = '<span class="num">' + (o.index + 1) + '</span>' +
+          (o.icon ? '<span class="key-icon" aria-hidden="true">' + o.icon + '</span>' : '') +
+          esc(o.label) + riskTxt +
           (o.cost > 1 ? '<span class="cost">te llevará un buen rato</span>' : '');
         btn.onclick = function () { chooseOption(o.index, btn); };
         opts.appendChild(btn);
@@ -239,6 +253,7 @@
         'Cuando un círculo entra en la <b>zona verde</b> ya suma: cuanto más cerca del centro, más puntos (hasta +4). ' +
         'No hace falta ser ultra preciso ni atenderlos todos: elige y suma.'
       : 'Varios círculos a la vez. En la zona verde ya suma; cerca del centro, más puntos. No hace falta atenderlos todos.');
+    if (c.companionLine) $('combat-hint').innerHTML += '<br><b>' + esc(c.companionLine) + '</b>';
     $('combat-feedback').textContent = 'Prepárate…';
     $('combat-feedback').className = '';
     buildMeters();
@@ -623,7 +638,21 @@
         '<span class="trustbar"><span style="width:' + r.trust + '%"></span></span>' +
         'Confianza ' + r.trust + '/100</div>';
     }).join('') : '<p>Todavía no conoces a nadie. Sal y habla con la gente.</p>';
-    openModal('📓 Diario', '<h3>Indicios del origen (' + d.clues.length + ')</h3><p>' +
+    var comp = d.companion
+      ? '<h3>Tu acompañante</h3><p>🤝 <b>' + esc(d.companion.name) + '</b> — aporta ' + esc(d.companion.skill) +
+        '. Te ha echado una mano <b>' + d.companion.helps + ' vez/veces</b>' +
+        (d.companion.lastHelp ? ': ' + esc(d.companion.lastHelp) : '.') +
+        '<br>Su asunto pendiente: ' + esc(d.companion.hook) + '.</p>'
+      : '<h3>Tu acompañante</h3><p>Nadie, de momento. La gente que te acompaña ayuda de verdad: vigila, opina, cubre en combate y tiene su propia historia.</p>';
+    var rep = d.reputation
+      ? '<h3>Reputación</h3><p>En el barrio <b>' + esc(d.reputation.vecinosLabel) + '</b>; en el cerco, <b>' +
+        esc(d.reputation.militaresLabel) + '</b>. Lo que haces vuelve: a veces como favor, a veces como puerta cerrada.</p>' : '';
+    var bond = d.bond ? '<h3>A quién buscas</h3><p><b>' + esc(d.bond.name) + '.</b> ' + esc(d.bond.desc) + '</p>' : '';
+    var rumors = d.rumors && d.rumors.length
+      ? '<h3>Rumores (sin confirmar: alguno es falso)</h3>' +
+        d.rumors.map(function (r) { return '<p>🗣️ ' + esc(r.text) + '</p>'; }).join('') : '';
+    openModal('📓 Diario', bond + comp + rep + rumors +
+      '<h3>Indicios del origen (' + d.clues.length + ')</h3><p>' +
       (d.clues.length ? esc(d.clues.join(' · ')) : 'Ninguno todavía. El día 0 está lleno de señales.') + '</p>' +
       '<h3>Qué buscas</h3><p>' + thread + '</p>' + routes +
       '<h3>Gente que conoces</h3>' + rel +
@@ -656,6 +685,13 @@
       'Si se cierra sin tocarlo, la amenaza crece un poco. No hace falta atenderlos todos. ' +
       'Cada medidor tiene marca parcial y total; al acabarse los círculos se resuelve la acción principal y, si da, una segunda combinada. ' +
       'Puedes practicarlo desde la portada, sin consecuencias.</p>' +
+      '<p><b>Iconos y riesgo.</b> Las opciones ligadas a un objeto o paso clave llevan icono (🔋 batería, 🧰 contenedor, 🚁 helicóptero, 🕯️ ritual…), ' +
+      'para que se entienda el motivo. Y el riesgo de encuentro se marca con zombis: 🧟 probabilidad baja, 🧟🧟 media, 🧟🧟🧟 casi seguro. ' +
+      'Con buena percepción la estimación es exacta; sin ella lleva «?» y puede irse un nivel. El ruido, la noche y el día que sea lo mueven.</p>' +
+      '<p><b>Compañía.</b> Quien te acompaña ayuda de verdad: vigila mientras registras, te respalda al negociar, cubre en combate, ' +
+      'hace guardia de noche y tiene un asunto personal que, llegado el momento, te pedirá resolver. El diario 📓 cuenta en qué te está ayudando.</p>' +
+      '<p><b>Cada partida, otro reparto.</b> Los personajes cambian de nombre y a veces de oficio: la farmacéutica puede ser veterinaria, dentista o tendera, ' +
+      'con su local y sus manías. La historia se adapta; la memoria, también.</p>' +
       '<p><b>Final garantizado.</b> Cinco días y desenlace al amanecer del sexto. El origen es secreto: laboratorio, meteorito o grimorio, cada uno con sus indicios el día 0 y sus vías de final (cura, helicóptero, cruzar el cerco, ritual inverso). Si alguien clave muere, costará más, pero seguirá habiendo salida. El diario 📓 guarda indicios, hilos y relaciones.</p>' +
       '<p><b>Texto del evento.</b> Al llegar a cada escena, la descripción se abre en grande, delante de todo, para leerla con calma. ' +
       'Al cerrarla queda una franja resumen bajo la viñeta; tócala para volver a leerla en grande. El registro 📜 guarda los números.</p>' +
@@ -717,7 +753,7 @@
     sfx('puerta'); vibrate(30);
     startGame(E.newGame({
       seed: Math.floor(Math.random() * 1e9) + 1,
-      profession: chosenProfession, traits: chosenTraits.slice(),
+      profession: chosenProfession, traits: chosenTraits.slice(), bond: chosenBond,
     }));
   }
   $('btn-play').onclick = function () {

@@ -317,3 +317,18 @@ button{font-family:inherit;cursor:pointer}
   #combat-result{font-size:13.5px;padding:7px 10px}
   #combat-result button{padding:8px;font-size:15px}
 }
+
+/* Feedback 1 ene 2027 (segunda pasada): botón de resultado siempre visible.
+   El resultado crece/scrollea por dentro y sus botones quedan fijos abajo;
+   nada de flex:0 0 auto empujándolos fuera de la tarjeta con overflow hidden. */
+#combat-result{flex:1 1 auto;min-height:0;overflow-y:auto}
+.result-btns{position:sticky;bottom:0;z-index:7;background:var(--paper2);
+  padding:8px 0 2px;box-shadow:0 -8px 10px -8px rgba(0,0,0,.45)}
+#combat.combat-done #meters{flex:0 1 auto;min-height:0;overflow:hidden}
+/* Icono de paso clave y riesgo 🧟 en las opciones */
+#options .key-icon{margin-right:6px;font-size:17px;vertical-align:-2px}
+#options .risk{float:right;margin-left:8px;font-size:13px;letter-spacing:-2px;
+  background:#1a0b12;color:#ffb3b8;border:2px solid var(--ink);border-radius:9px;
+  padding:1px 7px 1px 5px;white-space:nowrap}
+#options .cost{clear:right}
+@media (max-height:700px){ #bonds button small{display:none} }

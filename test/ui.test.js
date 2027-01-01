@@ -157,4 +157,22 @@ ok((gameSrc.match(/resultButtons\(box, \[/g) || []).length === 2,
   'práctica y combate real crean sus botones de resultado igual');
 ok(gameSrc.includes("'Seguir la historia ▸'"), 'botón de seguir tras combate real presente');
 
+
+// --- Regresión «Ahora no hay botón» (1 ene 2027): el resultado no puede
+// empujar los botones fuera de la tarjeta en pantallas bajas. ---
+ok(/#combat-result\{flex:1 1 auto;min-height:0;overflow-y:auto\}/.test(css),
+  'el resultado scrollea por dentro en vez de desbordar la tarjeta');
+ok(!/#combat-result\{flex:0 0 auto/.test(css.split('Feedback 1 ene 2027 (segunda pasada)')[1] || ''),
+  'ninguna regla posterior vuelve a fijar el resultado sin scroll');
+ok(/\.result-btns\{position:sticky;bottom:0/.test(css),
+  'los botones del resultado quedan fijos al fondo visible');
+ok(/#combat\.combat-done #meters\{flex:0 1 auto;min-height:0/.test(css),
+  'los medidores ceden altura al resultado al terminar');
+// Iconos, riesgo y vínculo en la interfaz.
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+ok(html.includes('id="bonds"') && html.includes('¿A quién buscas?'), 'selector de vínculo en creación');
+ok(gameSrc.includes('key-icon') && gameSrc.includes("'🧟'.repeat(o.risk.shown)"),
+  'opciones con icono de paso clave y riesgo 🧟');
+ok(gameSrc.includes('Tu acompañante') && gameSrc.includes('Reputación') && gameSrc.includes('Rumores'),
+  'diario con acompañante, reputación y rumores');
 console.log('ui.test.js OK — ' + n + ' comprobaciones');

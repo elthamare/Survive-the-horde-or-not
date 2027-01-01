@@ -99,6 +99,469 @@
     return state.traits.some(function (t) { return TRAITS[t] && TRAITS[t].tags.includes(tag); });
   }
 
+
+  // ---- Reparto variable: nombres y variantes «iguales pero diferentes» ----
+  // Cada partida, los personajes reciben nombres al azar (sin duplicados) y
+  // varios roles clave salen en una variante distinta: la farmacéutica puede
+  // ser veterinaria, dentista o tendera de ultramarinos, con su local, su
+  // imagen y sus líneas propias, haciendo la misma función mecánica.
+  // Los textos de contenido usan los nombres canónicos (Lucía, Marta…) y el
+  // motor los reescribe al renderizar/loguear según el reparto de la partida.
+  var NAME_POOLS = {
+    f: ['Lucía','Carmen','Ana','Elena','Marta','Sara','Noa','Inés','Beatriz','Clara','Dolores','Fernanda','Gloria','Irene','Julia','Laura','Mercedes','Nuria','Olga','Pilar','Rosa','Silvia','Teresa','Valeria'],
+    m: ['Tomás','Andrés','Bruno','Héctor','Iván','Darío','Alejandro','Carlos','Diego','Emilio','Fernando','Gabriel','Hugo','Javier','Luis','Manuel','Óscar','Pablo','Rafael','Sergio','Víctor','Álvaro','Marcos','Raúl'],
+  };
+  var SURNAMES = ['Ruiz','Sanz','Mora','Vega','Cano','Ríos','Pardo','Luna','Ferrer','Quintana'];
+  var NPC_GENDER = { lucia:'f', marta:'f', elena:'f', noa:'f', ines:'f', sara:'f',
+    tomas:'m', andres:'m', bruno:'m', hector:'m', ivan:'m', dario:'m', ruiz:'m' };
+  var CANONICAL = { lucia:'Lucía', marta:'Marta', elena:'Elena', noa:'Noa', ines:'Inés',
+    sara:'Sara', tomas:'Tomás', andres:'Andrés', bruno:'Bruno', hector:'Héctor',
+    ivan:'Iván', dario:'Darío', ruiz:'Ruiz' };
+  // hook: asunto personal del personaje (momento propio si te acompaña).
+  var ROLE_VARIANTS = {
+    lucia: [
+      { id:'farmacia', job:'la farmacéutica', image:'lucia', placeImage:'farmacia',
+        look:'gafas, bata, pelo recogido', hook:'quiere cerrar la farmacia por última vez con sus propias manos',
+        line:'{name} ordena las cajas por fecha de caducidad, como si el orden pudiera con todo. «Si esto se acaba, que me pille con la farmacia en orden.»', repl:[] },
+      { id:'veterinaria', job:'la veterinaria', image:'lucia_vet', placeImage:'veterinaria',
+        look:'bata, estetoscopio, un transportín con un gato que no se calla',
+        hook:'quiere soltar a los animales de las jaulas antes de que sea tarde',
+        line:'Entre las jaulas, un gato te mira como si supiera algo. {name} le habla bajito mientras te habla a ti: «Los animales lo notaron antes que nosotros. Ellos siempre lo notan antes.»',
+        repl:[['Farmacia de Lucía','Clínica veterinaria de {name}'],['la farmacia','la clínica veterinaria'],
+          ['La farmacia','La clínica veterinaria'],['farmacia','clínica veterinaria'],
+          ['la farmacéutica','la veterinaria'],['Farmacéutica','Veterinaria'],
+          ['estanterías','jaulas y estanterías'],['el mostrador','la mesa de exploración'],
+          ['mostrador','mesa de exploración']] },
+      { id:'dentista', job:'la dentista', image:'lucia_dentista', placeImage:'dentista',
+        look:'moño gris, mascarilla bajada, unas tenazas que imponen respeto',
+        hook:'quiere terminar el tratamiento de su último paciente, pase lo que pase',
+        line:'El sillón dental sigue encendido y la lámpara apunta a la puerta, como un foco de interrogatorio. {name} deja las tenazas sobre la bandeja, en fila, con un orden que da miedo.',
+        repl:[['Farmacia de Lucía','Clínica dental de {name}'],['la farmacia','la clínica dental'],
+          ['La farmacia','La clínica dental'],['farmacia','clínica dental'],
+          ['la farmacéutica','la dentista'],['Farmacéutica','Dentista'],
+          ['estanterías','vitrinas'],['el mostrador','el sillón dental'],['mostrador','sillón dental']] },
+      { id:'ultramarinos', job:'la tendera', image:'lucia_tienda', placeImage:'ultramarinos',
+        look:'delantal, pelo rizado, un cuchillo de charcutería que no suelta',
+        hook:'quiere repartir la tienda entre los vecinos antes de que la saqueen',
+        line:'La tienda huele a conservas y a lejía. {name} ha puesto la báscula junto a la caja, como si pesar las cosas pudiera mantener el mundo en orden un día más.',
+        repl:[['Farmacia de Lucía','Ultramarinos de {name}'],['la farmacia','la tienda'],
+          ['La farmacia','La tienda'],['farmacia','tienda'],
+          ['la farmacéutica','la tendera'],['Farmacéutica','Tendera'],
+          ['antibióticos','medicinas guardadas'],['Antibióticos','Medicinas guardadas'],
+          ['la caja de antibióticos','la caja de medicinas'],['una caja de antibióticos','una caja de medicinas'],
+          ['el mostrador','el mostrador de la tienda']] },
+    ],
+    marta: [
+      { id:'bar', job:'la del bar', image:'marta', placeImage:'bar',
+        look:'moño, delantal, voz de sargento', hook:'quiere dar una última cena en condiciones a su gente',
+        line:'{name} seca el mismo vaso tres veces mirando la puerta. «Aquí entra quien entra. Y quien no entra, también me preocupa.»', repl:[] },
+      { id:'panaderia', job:'la panadera', image:'marta_panadera', placeImage:'panaderia',
+        look:'pañuelo rojo, brazos de harina, rodillo en la mano',
+        hook:'quiere hornear pan para todo el refugio una última mañana',
+        line:'La panadería huele a horno y a harina caliente. {name} amasa como quien firma un tratado: «Mientras haya pan, hay barrio. Y mientras haya barrio, no nos comen.»',
+        repl:[['Bar de Marta','Panadería de {name}'],['el bar de Marta','la panadería de {name}'],
+          ['el bar','la panadería'],['El bar','La panadería'],['bar','panadería'],
+          ['la del bar','la panadera'],['Ir al panadería','Ir a la panadería'],['al panadería','a la panadería'],['la cuchara','el rodillo'],['una cuchara','un rodillo'],
+          ['la barra','el mostrador de pan'],['golpea la barra','golpea el mostrador']] },
+      { id:'cafeteria', job:'la de la cafetería', image:'marta', placeImage:'bar',
+        look:'moño, delantal, voz de sargento', hook:'quiere mantener la cafetera encendida hasta el final',
+        line:'La cafetería tiene las mesas puestas como si fuera a entrar gente normal. {name} limpia la misma taza tres veces: «Aquí se desayuna aunque se acabe el mundo. Es la norma.»',
+        repl:[['Bar de Marta','Cafetería de {name}'],['el bar de Marta','la cafetería de {name}'],
+          ['el bar','la cafetería'],['El bar','La cafetería'],['bar','cafetería'],['Ir al cafetería','Ir a la cafetería'],['al cafetería','a la cafetería'],['la del bar','la de la cafetería']] },
+    ],
+    tomas: [
+      { id:'vecino', job:'tu vecino', image:'tomas', look:'chaleco de bolsillos, linterna en la frente',
+        hook:'quiere asegurarse de que su mujer, fuera de la ciudad, sabe que está bien', line:null, repl:[] },
+      { id:'portero', job:'el portero de tu bloque', image:'tomas', look:'llavero enorme, chaleco, linterna en la frente',
+        hook:'quiere cerrar el portal por última vez sabiendo que no queda nadie dentro',
+        line:'{name} conoce cada puerta, cada ruido y cada vecino por el paso. «Este bloque lo cierro yo», dice, «y lo abro yo. Que conste.»',
+        repl:[['tu vecino','el portero de tu bloque'],['Casa de Tomás','Portería de {name}']] },
+      { id:'jubilado', job:'el jubilado del huerto', image:'tomas', look:'gorra, manos de tierra, linterna en la frente',
+        hook:'quiere recoger la última cosecha de su huerto y repartirla',
+        line:'{name} habla de tomates en pleno apocalipsis, y no es locura: es método. «La tierra sigue. Nosotros, ya veremos.»',
+        repl:[['tu vecino','el jubilado del huerto'],['Casa de Tomás','Casa de {name}']] },
+    ],
+    elena: [
+      { id:'tecnica', job:'técnica de laboratorio', image:'elena', look:'gorra roja inconfundible, ojeras',
+        hook:'quiere que su nombre quede limpio cuando esto se cuente', line:null, repl:[] },
+      { id:'epidemiologa', job:'epidemióloga', image:'elena', look:'gorra roja, libreta de contactos, ojeras',
+        hook:'quiere terminar el mapa de contagios aunque ya no sirva de nada',
+        line:'{name} dibuja flechas entre nombres como quien ordena una batalla perdida. «Si entiendo cómo se movió, igual entiendo cómo pararlo.»',
+        repl:[['técnica de laboratorio','epidemióloga'],['la técnica','la epidemióloga']] },
+      { id:'quimica', job:'química forense', image:'elena', look:'gorra roja, guantes en el bolsillo, ojeras',
+        hook:'quiere una prueba que nadie pueda tapar con un comunicado',
+        line:'{name} huele un vial, lo etiqueta y lo guarda como una prueba judicial. «Esto, en un juicio, vale más que mil comunicados.»',
+        repl:[['técnica de laboratorio','química forense'],['la técnica','la química']] },
+    ],
+    noa: [
+      { id:'astronoma', job:'astrónoma aficionada', image:'noa', look:'gorro de lana amarillo, telescopio al hombro',
+        hook:'quiere que alguien diga en voz alta que ella tenía razón', line:null, repl:[] },
+      { id:'profesora_fisica', job:'profesora de física', image:'noa', look:'gorro de lana amarillo, pizarra portátil, tiza en los dedos',
+        hook:'quiere dar su última clase, aunque sea a una sola persona',
+        line:'{name} explica el pulso con ecuaciones en una servilleta. «No es magia. Es frecuencia. Y la frecuencia se apaga.»',
+        repl:[['astrónoma aficionada','profesora de física'],['la astrónoma','la profesora'],['la del telescopio','la de la pizarra']] },
+      { id:'radioaficionada', job:'radioaficionada', image:'noa', look:'gorro de lana amarillo, auriculares enormes, antena casera',
+        hook:'quiere que su señal llegue fuera del cerco una última vez',
+        line:'{name} escucha el pulso por los auriculares y marca el ritmo con un dedo. «Lo oigo. Late. Y todo lo que late se puede desafinar.»',
+        repl:[['astrónoma aficionada','radioaficionada'],['la astrónoma','la radioaficionada'],['la del telescopio','la de los auriculares']] },
+    ],
+    ines: [
+      { id:'bibliotecaria', job:'la bibliotecaria', image:'ines', look:'gafas de media luna, moño con un lápiz clavado',
+        hook:'quiere devolver cada libro a su sitio antes del final', line:null, repl:[] },
+      { id:'archivera', job:'la archivera municipal', image:'ines', look:'gafas de media luna, guantes de algodón, moño con un lápiz',
+        hook:'quiere que el archivo cuente la verdad cuando nadie quede para contarla',
+        line:'{name} ordena legajos como quien apuntala una casa. «Si esto se acaba, que quede escrito cómo fue. Sin comunicados.»',
+        repl:[['la bibliotecaria','la archivera'],['Bibliotecaria','Archivera']] },
+      { id:'librera', job:'la librera de viejo', image:'ines', look:'gafas de media luna, chal, moño con un lápiz clavado',
+        hook:'quiere salvar tres libros. Solo tres. Ya sabe cuáles',
+        line:'{name} acaricia los lomos como quien cuenta cabezas en un refugio. «Cada libro que se pierde es una persona que deja de hablar.»',
+        repl:[['la bibliotecaria','la librera'],['Bibliotecaria','Librera']] },
+    ],
+    hector: [
+      { id:'guarda', job:'guarda forestal', image:'hector', look:'uniforme verde, hacha al cinturón, barba canosa',
+        hook:'quiere que el bosque sobreviva aunque la ciudad no', line:null, repl:[] },
+      { id:'bombero_forestal', job:'bombero forestal', image:'hector', look:'uniforme chamuscado, hacha al cinturón, barba canosa',
+        hook:'quiere apagar el último fuego del bosque con sus manos',
+        line:'{name} mira el humo como un parte meteorológico. «El fuego avisa. Los muertos, no. Por eso prefiero el fuego.»',
+        repl:[['guarda forestal','bombero forestal'],['el guarda','el bombero']] },
+    ],
+    dario: [
+      { id:'piloto', job:'piloto sanitario', image:'dario', look:'mono de vuelo, pierna vendada, gafas de sol en la frente',
+        hook:'quiere sacar a su hermana de la ciudad cueste lo que cueste', line:null, repl:[] },
+      { id:'lector', job:'el que leyó el hechizo', image:'dario', look:'joven, ojeras de tres noches, manos manchadas de tinta',
+        hook:'quiere deshacer lo que hizo aunque le cueste el nombre', line:null, repl:[] },
+    ],
+    ruiz: [
+      { id:'cura', job:'el cura', image:'casa_vieja', look:'sotana remangada, manos de albañil',
+        hook:'quiere creer una última vez, pero de verdad', line:null, repl:[] },
+    ],
+    sara: [
+      { id:'periodista', job:'periodista', image:'bar', look:'grabadora, libreta, ojeras de guardia',
+        hook:'quiere publicar la historia aunque la lea una sola persona', line:null, repl:[] },
+      { id:'fotografa', job:'fotógrafa de prensa', image:'bar', look:'cámara al cuello, libreta, ojeras de guardia',
+        hook:'quiere una foto que nadie pueda desmentir',
+        line:'{name} dispara la cámara sin flash, por costumbre y por respeto. «Si no hay foto, dirán que no pasó.»',
+        repl:[['periodista','fotógrafa de prensa'],['la periodista','la fotógrafa']] },
+    ],
+    bruno: [
+      { id:'guardia', job:'guardia de seguridad', image:'cerco', look:'uniforme arrugado, porra',
+        hook:'quiere terminar su turno como si nada, una última vez', line:null, repl:[] },
+    ],
+    andres: [
+      { id:'marido', job:'marido de Lucía', image:'zombi2', look:'gorra de la planta, barba de tres días',
+        hook:'—', line:null, repl:[] },
+    ],
+    ivan: [
+      { id:'cazador', job:'cazador', image:'zombi1', look:'chaqueta de camuflaje, mano vendada con un trapo',
+        hook:'quiere que su perro lo reconozca una última vez', line:null, repl:[] },
+      { id:'setero', job:'setero', image:'zombi1', look:'cesta al brazo, mano vendada con un trapo',
+        hook:'quiere volver al bosque sin que el bosque lo llame',
+        line:'{name} conoce cada rincón húmedo del bosque. «Entré a por setas. Salí con un pulso en la cabeza. Mal cambio.»',
+        repl:[['cazador','setero'],['el cazador','el setero']] },
+    ],
+  };
+  // En grimorio, Darío es el lector y Héctor cabo del cerco; en meteorito,
+  // Darío pilota y Héctor guarda el bosque. La variante se elige entre las
+  // que encajan con el origen para no romper la historia.
+  var VARIANT_BY_ORIGIN = {
+    grimorio: { dario: 'lector', hector: null },
+    meteorito: { dario: 'piloto' },
+    laboratorio: {},
+  };
+  function assignCast(state) {
+    var def = originDef(state);
+    var used = {};
+    state.cast = {};
+    Object.keys(def.npcs).forEach(function (id) {
+      var gender = NPC_GENDER[id] || 'f';
+      var pool = NAME_POOLS[gender].filter(function (n) { return !used[n]; });
+      var name = pool[Math.floor(rngNext(state) * pool.length)] || CANONICAL[id] || id;
+      used[name] = true;
+      if (id === 'ruiz') name = 'Padre ' + SURNAMES[Math.floor(rngNext(state) * SURNAMES.length)];
+      var variants = ROLE_VARIANTS[id] || [{ id:'base', job:'', image:null, look:def.npcs[id].look || '', hook:'', line:null, repl:[] }];
+      var forced = (VARIANT_BY_ORIGIN[state.origin] || {})[id];
+      var variant = forced ? (variants.find(function (v) { return v.id === forced; }) || variants[0])
+        : variants[Math.floor(rngNext(state) * variants.length)];
+      // Héctor en grimorio es cabo del cerco: variante propia sin renombrar rol.
+      if (state.origin === 'grimorio' && id === 'hector') {
+        variant = { id:'cabo', job:'cabo del cerco', image:'cerco',
+          look:'uniforme arrugado, barba de guardia larga',
+          hook:'quiere no tener que disparar a un vecino',
+          line:'{name} lleva el uniforme como quien lleva una deuda. «Órdenes», dice, y suena a disculpa.',
+          repl:[['guarda forestal','cabo del cerco']] };
+      }
+      if (state.origin === 'grimorio' && id === 'noa') {
+        variant = { id:'mensajera', job:'la mensajera', image:'noa',
+          look:'quince años, mochila enorme, zapatillas rotas',
+          hook:'quiere que los adultos la escuchen una vez entera',
+          line:'{name} llega sin aliento, con la mochila golpeándole la espalda. «Sé un camino que no sale en vuestros mapas. Escuchadme esta vez.»',
+          repl:[['astrónoma aficionada','mensajera'],['la astrónoma','la mensajera']] };
+      }
+      state.cast[id] = { name: name, variant: variant.id, job: variant.job,
+        image: variant.image, placeImage: variant.placeImage || null,
+        look: variant.look, hook: variant.hook, line: variant.line, repl: variant.repl || [] };
+    });
+    return state.cast;
+  }
+  function castOf(state, id) {
+    if (!state.cast) assignCast(state);
+    return state.cast[id] || null;
+  }
+  function firstName(state, id) {
+    var c = castOf(state, id);
+    return c ? c.name.replace(/^Padre /, '') : (CANONICAL[id] || id);
+  }
+  // Reescribe un texto canónico con el reparto de esta partida: primero las
+  // frases de variante (farmacia→clínica veterinaria…) y luego los nombres.
+  function narrate(state, text) {
+    if (text == null) return text;
+    var out = String(text);
+    if (!state.cast) return out;
+    Object.keys(state.cast).forEach(function (id) {
+      var c = state.cast[id];
+      (c.repl || []).forEach(function (pair) {
+        out = out.split(pair[0]).join(pair[1].split('{name}').join(firstName(state, id)));
+      });
+    });
+    // Dos pasadas con marcadores: si el nuevo Héctor se llama Darío y el
+    // nuevo Darío se llama Pablo, no deben pisarse entre sí.
+    Object.keys(state.cast).forEach(function (id) {
+      var canon = CANONICAL[id];
+      if (canon) out = out.split(canon).join('\u0001' + id + '\u0002');
+    });
+    Object.keys(state.cast).forEach(function (id) {
+      out = out.split('\u0001' + id + '\u0002').join(firstName(state, id));
+    });
+    // «Padre Ruiz» con apellido nuevo, y «marido de X» ya resuelto arriba.
+    if (state.cast.ruiz) out = out.split('Padre ' + firstName(state, 'ruiz')).join(state.cast.ruiz.name);
+    return out;
+  }
+
+  // Vínculo personal del protagonista: alguien a quien buscar o proteger.
+  var BONDS = {
+    hermana: { name: 'Tu hermana, al otro lado del cerco', desc: 'Está fuera. Cada día sin noticias pesa más que el miedo.',
+      line: 'Piensas en tu hermana, al otro lado del cerco, mirando las vallas desde fuera. Eso también es una brújula.' },
+    hijo: { name: 'Tu hijo, con su abuela en el barrio alto', desc: 'No sabes si el barrio alto sigue en pie. Tienes que saberlo.',
+      line: 'Piensas en tu hijo, con su abuela en el barrio alto. Cada decisión pasa primero por esa puerta.' },
+    madre: { name: 'Tu madre, que no quiso evacuar', desc: '«De mi casa no me echa ni el ejército», dijo. Y era verdad.',
+      line: 'Piensas en tu madre, atrincherada en su casa con la radio y su orgullo. Eso también hay que salvarlo.' },
+    pareja: { name: 'Tu pareja, de guardia la noche del brote', desc: 'No volvió del turno. Nadie sabe decirte por qué.',
+      line: 'Piensas en tu pareja, que no volvió del turno. Buscar respuestas también es una forma de seguir.' },
+  };
+
+
+  // ---- Acompañante que aporta y se nota ----
+  var COMPANION_SKILLS = {
+    marta: { skill: 'cocina y refugio', combat: 'cubre tu espalda con lo que tenga a mano',
+      registrar: 'vigila la puerta mientras registras y tose si viene alguien',
+      social: 'conoce a todo el barrio y eso abre bocas',
+      noche: 'hace el primer turno de guardia sin que se lo pidas' },
+    lucia: { skill: 'medicina y calma', combat: 'te aparta de un tirón cuando el zombi se abalanza',
+      registrar: 'distingue qué medicinas valen y cuáles son peso muerto',
+      social: 'su bata y su libreta imponen respeto',
+      noche: 'te revisa las heridas antes de dormir, sin hacer drama' },
+    tomas: { skill: 'barrio y despensa', combat: 'grita el aviso justo antes de que te agarren',
+      registrar: 'sabe qué cajón mirar primero en cada casa del barrio',
+      social: 'todo el mundo le debe o le ha debido algo',
+      noche: 'atranca la puerta con muebles y con método' },
+    hector: { skill: 'bosque y fuerza', combat: 'mete el hacha entre tú y el zombi',
+      registrar: 'escucha el bosque mientras tú revuelves',
+      social: 'su uniforme abre controles y cierra discusiones',
+      noche: 'duerme con un ojo abierto, como los guardas de verdad' },
+    noa: { skill: 'percepción y datos', combat: 'cuenta el ritmo del pulso y te avisa del agarre',
+      registrar: 'nota el detalle que no encaja antes que tú',
+      social: 'dice la verdad con datos, y eso desarma',
+      noche: 'escucha la noche y distingue qué ruidos son gente' },
+    elena: { skill: 'ciencia', combat: 'sabe dónde no hay que tocar a un infectado',
+      registrar: 'reconoce reactivos y muestras al primer vistazo',
+      social: 'habla el idioma de la planta y de los comunicados',
+      noche: 'revisa notas hasta que se le cierran los ojos' },
+    ines: { skill: 'saber y memoria', combat: 'recita la frase que hace dudar a lo que sea que te ataca',
+      registrar: 'recuerda en qué estantería estaba cada cosa',
+      social: 'cita de memoria y la gente escucha',
+      noche: 'lee en voz baja y la noche parece menos noche' },
+    dario: { skill: 'pilotaje y nervio', combat: 'se mueve como quien ha salido de sitios peores',
+      registrar: 'revisa salidas y tejados mientras tú buscas',
+      social: 'su mono de vuelo hace que le crean lo imposible',
+      noche: 'duerme a ratos, como en los turnos de guardia' },
+    sara: { skill: 'preguntas y contactos', combat: 'grita y graba: hasta un zombi duda un segundo',
+      registrar: 'fotografía lo importante y descarta lo demás',
+      social: 'pregunta hasta que la verdad se cansa',
+      noche: 'transcribe notas y te cuenta lo que ha oído' },
+    ruiz: { skill: 'calma y manos', combat: 'se interpone con una serenidad que descoloca',
+      registrar: 'apuntala y ordena mientras tú buscas',
+      social: 'la gente le confiesa cosas sin darse cuenta',
+      noche: 'reza en voz baja, por si acaso, y duermes mejor' },
+    ivan: { skill: 'bosque y sigilo', combat: 'conoce cómo se mueven los que siguen el pulso',
+      registrar: 'huele el peligro antes de oírlo',
+      social: 'los del refugio le escuchan porque volvió de allí',
+      noche: 'escucha el pulso y avisa si cambia' },
+    bruno: { skill: 'fuerza y control', combat: 'pone la porra donde tiene que estar',
+      registrar: 'cubre la puerta con el cuerpo entero',
+      social: 'su uniforme todavía significa algo para algunos',
+      noche: 'hace rondas como si siguiera de servicio' },
+    andres: { skill: '—', combat: '—', registrar: '—', social: '—', noche: '—' },
+  };
+  function companionInfo(state) {
+    if (!state.companion) return null;
+    var id = state.companion;
+    var info = COMPANION_SKILLS[id] || { skill: 'compañía', combat: 'te cubre', registrar: 'vigila', social: 'te respalda', noche: 'hace guardia' };
+    return { id: id, name: firstName(state, id), skill: info.skill, info: info,
+      hook: (castOf(state, id) || {}).hook || '' };
+  }
+  function noteHelp(state, line) {
+    if (!state.stats.companionHelps) state.stats.companionHelps = 0;
+    state.stats.companionHelps++;
+    state.stats.lastHelp = line;
+    addLog(state, 'mech', 'Acompañante: ' + line + ' (ayudas registradas: ' + state.stats.companionHelps + ').');
+    return line;
+  }
+  // Intervención visible del acompañante según la acción elegida.
+  function companionIntervene(state, opt) {
+    var c = companionInfo(state);
+    if (!c || !opt) return null;
+    var id = opt.id || '';
+    if (id.indexOf('registrar_') === 0) {
+      var place = state.place;
+      if (state.places[place]) state.places[place].noise = Math.max(0, state.places[place].noise - 1);
+      return noteHelp(state, c.name + ' ' + c.info.registrar + ': menos ruido y manos más rápidas.');
+    }
+    if (/barricar|descansar|comer|sopa/.test(id)) {
+      state.fear = clamp(state.fear - 3, 0, 100);
+      return noteHelp(state, c.name + ' echa una mano y la cabeza se te ordena un poco: miedo −3.');
+    }
+    if (opt.move && optionRisk(state, opt).level >= 2) {
+      return noteHelp(state, c.name + ' te agarra del brazo antes de salir: «Espera. Escucha.» Y tenía razón: algo se movía fuera.');
+    }
+    if (optionIcon(state, opt) && state.stats.escenas % 3 === 0) {
+      return noteHelp(state, c.name + ' opina sobre el paso clave: «Eso nos acerca. No lo dejemos para mañana.»');
+    }
+    return null;
+  }
+
+  // ---- Iconos de paso clave y riesgo de la decisión ----
+  var KEY_ICONS = [
+    [/bater[ií]a/, '🔋'], [/contenedor/, '🧰'], [/combustible|garrafa/, '⛽'],
+    [/helic[oó]ptero|despeg|pilote|piloto/, '🚁'], [/llave/, '🔑'],
+    [/muestra|vial/, '🧪'], [/cuaderno|datos|transcrip/, '📓'],
+    [/grimorio/, '📕'], [/ritual|contrahechizo|velas|sal gruesa|c[ií]rculo/, '🕯️'],
+    [/fragmento|meteorito|cr[aá]ter/, '☄️'], [/guantes/, '🧤'],
+    [/cura|ant[ií]doto|sintetiz|neutralizar/, '💊'], [/cerco|convoy|pase/, '🪖'],
+    [/t[uú]nel/, '🕳️'], [/campana/, '🔔'], [/reactivos|laboratorio/, '⚗️'],
+    [/antibi[oó]ticos|medicinas|vendas/, '🩹'], [/pistola|balas/, '🔫'],
+    [/radio|locuci/, '📻'], [/mapa/, '🗺️'],
+  ];
+  function optionIcon(state, o) {
+    if (o.icon) return o.icon;
+    var hay = ((o.id || '') + ' ' + (o.label || '')).toLowerCase();
+    var fx = JSON.stringify(o.effects || []) + JSON.stringify(o.check || {});
+    for (var i = 0; i < KEY_ICONS.length; i++) {
+      if (KEY_ICONS[i][0].test(hay)) return KEY_ICONS[i][1];
+    }
+    // Objeto clave que la opción entrega o exige.
+    var keyItems = { bateria:'🔋', contenedor:'🧰', combustible:'⛽', llave:'🔑',
+      llave_biblioteca:'🔑', muestra:'🧪', cuaderno:'📓', datos:'📓', grimorio:'📕',
+      transcripcion:'📓', guantes:'🧤', reactivos:'⚗️', pase_convoy:'🪖',
+      mapa_tunel:'🗺️', campana:'🔔', fragmento:'☄️' };
+    var ids = Object.keys(keyItems);
+    for (var j = 0; j < ids.length; j++) {
+      if (fx.indexOf('"' + ids[j] + '"') >= 0 || fx.indexOf("'" + ids[j] + "'") >= 0) return keyItems[ids[j]];
+    }
+    return null;
+  }
+  var RISK_PROB = [0, 0.12, 0.32, 0.75];
+  // Nivel 0-3: 🧟 baja, 🧟🧟 media, 🧟🧟🧟 casi seguro. La percepción
+  // (propia o del acompañante) da la estimación exacta; sin ella, la
+  // estimación puede irse un nivel y se marca con «?».
+  function optionRisk(state, o) {
+    var level = 0, id = o.id || '', label = (o.label || '').toLowerCase();
+    if (o.combat || o.goto === 'encuentro') level = 3;
+    else if (/colarse|forzar|despeg|cruzar|neutralizar|sintesis|ritual/.test(id) ||
+             /colarte|forzar|cruzar el cerco|despegar/.test(label)) level = 2;
+    else if (id.indexOf('registrar_') === 0) {
+      level = state.day >= 2 ? 2 : state.day >= 1 ? 1 : 0;
+      var p = state.places[state.place];
+      if (p && p.noise >= 4) level = Math.min(3, level + 1);
+    } else if (o.move) {
+      var dest = state.places[o.goto];
+      level = state.day >= 3 ? 2 : state.day >= 1 ? 1 : 0;
+      if (dest && dest.noise >= 4) level = Math.min(3, level + 1);
+      if (o.goto === 'cerco' || o.goto === 'crater' || o.goto === 'bosque') level = Math.max(level, state.day >= 1 ? 2 : 1);
+    } else if (/pelea|defender|cruzar/.test(id)) level = 3;
+    if (phaseOf(state) === 'noche' && level > 0) level = Math.min(3, level + 1);
+    if (state.day === 0 && !o.combat) level = Math.min(level, 1);
+    var c = companionInfo(state);
+    var exact = hasTag(state, 'percepcion') || (c && /percepción|bosque|sigilo/.test(c.skill));
+    var shown = level;
+    if (!exact && level > 0) {
+      // Estimación borrosa determinista: puede quedarse corta o pasarse.
+      var h = 0, key = state.sceneId + '|' + id + '|' + state.day;
+      for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+      shown = clamp(level + (h % 3) - 1, 1, 3);
+    }
+    return { level: level, shown: shown, prob: o.combat ? 1 : RISK_PROB[level],
+      exact: !!exact, label: ['sin riesgo','riesgo bajo','riesgo medio','casi seguro'][level] };
+  }
+
+  // ---- Rumores, reputación y consecuencias retardadas ----
+  function makeRumors(state) {
+    var byOrigin = {
+      laboratorio: [
+        { text: 'La planta tenía una segunda salida por el polígono. Nadie la ha visto abierta.', true: true },
+        { text: 'El ejército evacuará el barrio alto mañana. Lo ha dicho un soldado a su prima.', true: false },
+        { text: 'La periodista tiene una fuente dentro de la planta y guarda grabaciones.', true: true },
+      ],
+      meteorito: [
+        { text: 'El fragmento llama más fuerte de noche. Los muertos lo siguen como polillas.', true: true },
+        { text: 'Hay otro fragmento en el río. Quien lo toque, se cura.', true: false },
+        { text: 'El helicóptero del hospital aún puede volar si alguien se atreve.', true: true },
+      ],
+      grimorio: [
+        { text: 'Las campanas suenan cuando la llamada busca un nombre nuevo.', true: true },
+        { text: 'Si cruzas el cerco recitando al revés, los muertos no te ven.', true: false },
+        { text: 'El túnel del colegio sigue abierto bajo el colector.', true: true },
+      ],
+    };
+    return (byOrigin[state.origin] || []).map(function (r) {
+      return { text: r.text, true: r.true, known: false };
+    });
+  }
+  function reputation(state) {
+    var vecinos = (state.stats.ayudaste.length * 2) - (state.stats.robaste.length * 3);
+    var trustAvg = 0, met = 0;
+    Object.keys(state.npcs).forEach(function (id) {
+      if (state.npcs[id].met) { trustAvg += state.npcs[id].trust; met++; }
+    });
+    if (met) vecinos += Math.round((trustAvg / met - 45) / 10);
+    var militares = (state.flags.oficialTeDebe ? 2 : 0) - (state.stats.robaste.some(function (x) { return /cerco|vehículo/.test(x); }) ? 3 : 0);
+    function label(v) { return v >= 4 ? 'te deben favores' : v >= 1 ? 'hablan bien de ti' : v <= -4 ? 'te tienen marcado' : v <= -1 ? 'desconfían de ti' : 'ni fu ni fa'; }
+    return { vecinos: vecinos, militares: militares,
+      vecinosLabel: label(vecinos), militaresLabel: label(militares) };
+  }
+  function scheduleDelayed(state, kind, what) {
+    if (!state.pending) state.pending = [];
+    var key = kind + '|' + what;
+    if (state.pending.some(function (x) { return x.key === key; })) return;
+    if (kind === 'ayudaste') {
+      state.pending.push({ key: key, day: state.day + 1, kind: kind, what: what,
+        text: 'Consecuencia retardada: porque ayudaste (' + what + '), hoy alguien te devuelve el favor sin hacer ruido: comida, vendas y un «gracias» que vale más que todo eso.',
+        effects: [['item', 'comida'], ['item', 'vendas'], ['fear', -6]] });
+    } else if (kind === 'robaste') {
+      state.pending.push({ key: key, day: state.day + 1, kind: kind, what: what,
+        text: 'Consecuencia retardada: lo de ' + what + ' ya se sabe en el barrio. Hoy las miradas duran un segundo más y una puerta que ayer se abría, hoy no.',
+        effects: [['fear', 8]] });
+    }
+  }
+  function processDelayed(state) {
+    if (!state.pending) return;
+    var due = state.pending.filter(function (x) { return x.day <= state.day; });
+    state.pending = state.pending.filter(function (x) { return x.day > state.day; });
+    due.forEach(function (x) {
+      addLog(state, x.kind === 'ayudaste' ? 'info' : 'danger', x.text);
+      applyEffects(state, x.effects);
+    });
+  }
+
   function newGame(opts) {
     opts = opts || {};
     // Origen aleatorio y secreto si no se fuerza (tests): se deduce de la semilla.
@@ -121,7 +584,11 @@
       npcs: {}, places: {}, clocks: { infeccion: 0, cerco: 0, horda: 0 },
       companion: null, place: def.startPlace, sceneId: def.startScene, outcome: null, pendingOutcome: null, prevOutcome: null,
       returnTo: null, ending: null, dead: false, finished: false,
-      stats: { ayudaste: [], robaste: [], promesas: [], combates: 0, escenas: 0, decisiones: [] }, sinceCombat: 0,
+      stats: { ayudaste: [], robaste: [], promesas: [], combates: 0, escenas: 0, decisiones: [],
+        companionHelps: 0, lastHelp: null },
+      bond: opts.bond && BONDS[opts.bond] ? opts.bond
+        : Object.keys(BONDS)[Math.abs(opts.seed || 1) % Object.keys(BONDS).length],
+      reputation: { vecinos: 0, militares: 0 }, pending: [], rumors: [], optionUse: {}, sinceCombat: 0,
       cure: { verdad: false, muestra: false, cuaderno: false, cientifica: false, alternativa: false, laboratorio: false, sintetizada: false },
       beatsDone: {}, nightPending: false,
     };
@@ -132,14 +599,16 @@
     Object.keys(def.places).forEach(function (id) {
       state.places[id] = { visits: 0, noise: 0, looted: 0, known: !!def.places[id].known0, danger: 0 };
     });
+    assignCast(state);
     addLog(state, 'info', 'Día 0. Origen desconocido. Profesión: ' + PROFESSIONS[profession].name +
       '; rasgos: ' + traits.map(function (t) { return TRAITS[t].name; }).join(', ') + '.');
+    state.rumors = makeRumors(state);
     enterScene(state, state.sceneId, true);
     return state;
   }
 
   function addLog(state, type, text) {
-    state.log.push({ type: type, text: text, day: state.day, phase: phaseOf(state) });
+    state.log.push({ type: type, text: narrate(state, text), day: state.day, phase: phaseOf(state) });
     if (state.log.length > 220) state.log.splice(0, state.log.length - 220);
   }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -165,7 +634,9 @@
     else if (k === 'cure') { state.cure[ef[1]] = ef.length > 2 ? ef[2] : true;
       var th = (originDef(state).thread || []).find(function (x) { return x[0] === ef[1]; });
       addLog(state, 'mech', 'Hilo principal: «' + (th ? th[1] : ef[1]) + '» conseguido.'); }
-    else if (k === 'stat') { var arr = state.stats[ef[1]]; if (Array.isArray(arr) && !arr.includes(ef[2])) arr.push(ef[2]); }
+    else if (k === 'stat') { var arr = state.stats[ef[1]];
+      if (Array.isArray(arr) && !arr.includes(ef[2])) { arr.push(ef[2]);
+        if (ef[1] === 'ayudaste' || ef[1] === 'robaste') scheduleDelayed(state, ef[1], ef[2]); } }
     else if (k === 'log') addLog(state, ef[1], ef[2]);
     else if (k === 'place') { state.place = ef[1]; if (state.places[ef[1]]) state.places[ef[1]].known = true; }
     else if (k === 'loot') { var lp = state.places[ef[1]]; if (lp) { lp.looted++; addLog(state, 'mech', 'Registro nº ' + lp.looted + ' en ' + placeName(state, ef[1]) + ': ' + (lp.looted >= 3 ? 'ya no queda casi nada útil.' : 'cada vez queda menos.')); } }
@@ -181,21 +652,57 @@
       if (state.npcs[state.companion]) state.npcs[state.companion].companion = false;
     }
     state.companion = npcId || null;
+    if (npcId) { state.flags.companionSinceDay = state.day; state.flags.companionMoment = false; }
     if (npcId && state.npcs[npcId]) {
       state.npcs[npcId].companion = true; state.npcs[npcId].met = true;
       addLog(state, 'info', npcName(state, npcId) + ' se queda a tu lado. A partir de ahora, lo que pase os pasa a los dos.');
     }
   }
 
-  function npcName(state, id) { var d = originDef(state).npcs[id]; return d ? d.name : id; }
-  function placeName(state, id) { var d = originDef(state).places[id]; return d ? d.name : id; }
-  function itemName(state, id) { var d = (originDef(state).items || {})[id]; return d ? d.name : id; }
+  function npcName(state, id) {
+    var d = originDef(state).npcs[id]; if (!d) return id;
+    var c = castOf(state, id);
+    if (!c) return d.name;
+    return c.name + (c.job ? ', ' + c.job : '');
+  }
+  function placeName(state, id) {
+    var d = originDef(state).places[id]; if (!d) return id;
+    return narrate(state, d.name);
+  }
+  function itemName(state, id) {
+    var d = (originDef(state).items || {})[id];
+    return d ? narrate(state, d.name) : id;
+  }
 
   function sceneDef(state, id) {
     var def = originDef(state);
     var sc = def.scenes[id];
+    if (!sc && id === 'companero_momento') return companionMomentScene(state);
     if (!sc) throw new Error('Escena desconocida: ' + id);
     return sc;
+  }
+  // Momento personal del acompañante: su mini-historia, una vez por partida.
+  function companionMomentScene(state) {
+    var c = companionInfo(state) || { name: 'Tu acompañante', skill: 'compañía', hook: 'tiene algo pendiente que no ha contado' };
+    return {
+      title: 'Un momento con ' + c.name, place: state.place,
+      art: { priority: 'npc', actors: state.companion ? [state.companion] : [], ono: null,
+        bubble: '¿Tienes un minuto? Es importante.' },
+      text: c.name + ' te aparta un momento del ruido y de los planes. «Antes de que esto siga», dice, «tengo algo pendiente: ' +
+        c.hook + '. No te lo pido como estrategia. Te lo pido como persona.» No es el plan de escape ni la cura: es lo que le queda a ' +
+        c.name + ' de su vida de antes, y te lo está confiando a ti.',
+      options: [
+        { id: 'companero_ayudar', label: 'Ayudarle con eso, aunque cueste tiempo', cost: 2, goto: '__return__',
+          effects: [['flag', 'companionMoment'], ['fear', -8],
+            ['log', 'narr', 'Lo hacéis juntos, sin prisa y sin testigos. ' + c.name + ' respira como no respiraba desde el día 0. «Vale. Ahora sí: a por tu final, que también es el mío.»']] },
+        { id: 'companero_escuchar', label: 'Escucharle y prometerle que, si salís, lo haréis', cost: 1, goto: '__return__',
+          effects: [['flag', 'companionMoment'], ['stat', 'promesas', 'lo pendiente de ' + c.name], ['fear', -4],
+            ['log', 'narr', '«Prometido queda», dice ' + c.name + '. Y en esta ciudad, una promesa apuntada vale como una barricada.']] },
+        { id: 'companero_posponer', label: 'Posponerlo: primero sobrevivir', cost: 1, goto: '__return__',
+          effects: [['flag', 'companionMoment'], ['fear', 6],
+            ['log', 'narr', c.name + ' asiente demasiado rápido. «Claro. Primero sobrevivir.» Lo dice como quien guarda algo en un cajón que ya no abrirá.']] },
+      ],
+    };
   }
   function enterScene(state, id, silent) {
     state.sceneId = id;
@@ -211,21 +718,70 @@
   }
 
   // Render de la escena actual: texto, arte y opciones visibles (3-5).
+  // Opciones repetibles que, repetidas el mismo día, solo dan vueltas:
+  // se retiran tras el primer uso del día (descansar, si estás agotado, no).
+  var REPEAT_LIMIT = { sopa_bar: 1, observar_fragmento: 1, observar_ciudad: 1,
+    mirar_bosque_cerco: 1, descansar: 1, descansar_caseta: 1, descansar_colegio: 1 };
   function currentScene(state) {
     var sc = sceneDef(state, state.sceneId);
     var text = typeof sc.text === 'function' ? sc.text(state) : sc.text;
+    // Línea propia de la variante del rol en su local, la primera visita:
+    // la veterinaria no suena como la farmacéutica aunque haga lo mismo.
+    var place = sc.place || state.place;
+    var roleByPlace = { farmacia: 'lucia', bar: 'marta' };
+    var role = roleByPlace[place];
+    if (role && castOf(state, role) && castOf(state, role).line &&
+        state.places[place] && state.places[place].visits <= 1) {
+      text = text + '\n\n' + castOf(state, role).line.split('{name}').join(firstName(state, role));
+    }
+    var keySceneRole = { elena_escena: 'elena', noa_escena: 'noa', ines_escena: 'ines' }[state.sceneId];
+    if (keySceneRole && castOf(state, keySceneRole) && castOf(state, keySceneRole).line &&
+        !state.flags['variantLine_' + state.sceneId]) {
+      text = text + '\n\n' + castOf(state, keySceneRole).line.split('{name}').join(firstName(state, keySceneRole));
+    }
     // La consecuencia de la última decisión se lee en la escena, no solo en el log.
     if (state.outcome) text = state.outcome + '\n\n' + text;
     var opts = (typeof sc.options === 'function' ? sc.options(state) : sc.options) || [];
     opts = opts.filter(function (o) { return !o.if || o.if(state); });
+    // Auditoría de opciones: sin duplicados de etiqueta+destino ni dos
+    // salidas al mismo sitio; cada opción debe aportar algo distinto.
+    var seen = {};
+    opts = opts.filter(function (o) {
+      var key = o.move ? 'move|' + o.goto : (o.label || '') + '|' + (o.goto || '');
+      if (seen[key]) return false;
+      seen[key] = true;
+      return true;
+    });
+    opts = opts.filter(function (o) {
+      // Una persuasión ya conseguida no se repite para farmear confianza.
+      if ((state.doneOptions || {})[state.sceneId + '|' + (o.id || '')]) return false;
+      // Pedir/negociar/convencer: una vez al día por persona y asunto.
+      if (/^(pedir_|negociar_|convencer_|comprometer_|intercambio_)/.test(o.id || '') &&
+          (state.optionUse || {})[state.sceneId + '|' + o.id] === state.day) return false;
+      if (!REPEAT_LIMIT[o.id]) return true;
+      var used = (state.optionUse || {})[state.sceneId + '|' + o.id];
+      if (used !== state.day) return true;
+      return o.id.indexOf('descansar') === 0 && state.tired >= 55;
+    });
     var art = typeof sc.art === 'function' ? sc.art(state) : (sc.art || {});
+    art = Object.assign({ place: place, priority: 'estancia', actors: [], ono: null, bubble: null }, art);
+    // Imagen de la variante: la veterinaria no sale con foto de farmacia.
+    if (role && castOf(state, role)) {
+      var c = castOf(state, role);
+      if (art.image === role || art.image === place) art.image = c.image || art.image;
+      if (!art.image && art.priority === 'npc') art.image = c.image;
+      if (art.priority === 'estancia' && c.placeImage) art.image = c.placeImage;
+    }
+    if (art.bubble) art.bubble = narrate(state, art.bubble);
     return {
       id: state.sceneId,
-      title: typeof sc.title === 'function' ? sc.title(state) : sc.title,
-      text: text, outcome: state.outcome || null,
-      art: Object.assign({ place: sc.place || state.place, priority: 'estancia', actors: [], ono: null, bubble: null }, art),
+      title: narrate(state, typeof sc.title === 'function' ? sc.title(state) : sc.title),
+      text: narrate(state, text), outcome: state.outcome ? narrate(state, state.outcome) : null,
+      art: art,
       options: opts.map(function (o, i) {
-        return { index: i, id: o.id || ('opt' + i), label: o.label, cost: optionCost(state, o), hint: o.hint || null };
+        return { index: i, id: o.id || ('opt' + i), label: narrate(state, o.label),
+          cost: optionCost(state, o), hint: o.hint ? narrate(state, o.hint) : null,
+          icon: optionIcon(state, o), risk: optionRisk(state, o) };
       }),
       _raw: opts,
     };
@@ -249,6 +805,11 @@
       var applies = b.flag ? !!state.flags[b.flag] : b.tag ? hasTag(state, b.tag) : b.item ? state.items.includes(b.item) : true;
       if (applies) { total += b.value; parts.push(b.label + ' +' + b.value); }
     });
+    var comp = companionInfo(state);
+    if (comp && check.npc !== state.companion) {
+      total += 6; parts.push(comp.name + ' te respalda +6');
+      noteHelp(state, comp.name + ' ' + comp.info.social + ': persuasión +6.');
+    }
     if (state.fear >= 60) { total -= 8; parts.push('miedo alto −8'); }
     var ok = total >= check.threshold;
     addLog(state, 'mech', (check.label || 'Persuasión') + (ok ? ' éxito' : ' fallida') + ': ' +
@@ -326,16 +887,22 @@
     state.prevOutcome = state.outcome;
     state.outcome = null; state.pendingOutcome = null;
     addLog(state, 'narr', '▸ ' + opt.label);
+    if (!state.optionUse) state.optionUse = {};
+    state.optionUse[state.sceneId + '|' + (opt.id || '')] = state.day;
+    var riskBefore = optionRisk(state, opt);
     if (!state.stats.decisiones) state.stats.decisiones = [];
     state.stats.decisiones.push({ day: state.day, label: opt.label });
     var goto = opt.goto;
     if (opt.check) {
       var ok = runCheck(state, opt.check);
+      if (ok) { if (!state.doneOptions) state.doneOptions = {};
+        state.doneOptions[beforeSceneId + '|' + (opt.id || '')] = true; }
       applyEffects(state, ok ? opt.check.successEffects : opt.check.failEffects);
       goto = ok ? opt.check.successGoto : opt.check.failGoto;
     }
     applyEffects(state, opt.effects);
     if (state.dead) { setOutcome(state, beforeSet, null); return { scene: currentScene(state) }; }
+    var helpLine = companionIntervene(state, opt);
     advanceTime(state, cost);
     if (opt.combat) {
       var combat = createCombat(state, opt.combat, opts);
@@ -343,12 +910,30 @@
       state.pendingOutcome = outcomeLines(state, beforeSet);
       return { combat: combat };
     }
+    // Riesgo real de encuentro: el indicador 🧟 no es decoración. Con
+    // percepción ves las señales; sin ella, la sorpresa es sorpresa.
+    var specialGoto = ['noche','encuentro','sintesis','final_cura','final','amanecer_final','__return__'];
+    if (!opt.combat && state.day >= 1 && state.day < 5 && riskBefore.level >= 2 &&
+        specialGoto.indexOf(goto) < 0 && !state.nightPending &&
+        rngNext(state) < riskBefore.prob) {
+      state.returnTo = goto || state.sceneId;
+      state.sinceCombat = 0;
+      var warned = riskBefore.exact;
+      addLog(state, 'danger', warned
+        ? 'Lo viste venir: señales claras, y aun así no bastó. Te ha olido.'
+        : 'Sin aviso: el ruido te ha delatado y algo sale de las sombras.');
+      if (warned) state.fear = clamp(state.fear - 4, 0, 100);
+      enterScene(state, 'encuentro');
+      setOutcome(state, beforeSet, null, helpLine ? [helpLine] : []);
+      return { scene: currentScene(state) };
+    }
     var moved = moveTo(state, goto);
     // Si la escena no cambia (o cambia pero hubo consecuencia narrada),
     // la consecuencia encabeza el texto; si te mueves sin más, la nueva
     // escena ya es la consecuencia.
     setOutcome(state, beforeSet,
-      state.sceneId === beforeSceneId ? outcomeFallback(opt) : null);
+      state.sceneId === beforeSceneId ? outcomeFallback(opt) : null,
+      helpLine ? [helpLine] : []);
     return { scene: currentScene(state) };
   }
 
@@ -371,6 +956,13 @@
       state.sinceCombat = 0; // huir también cuenta: sin bucle de encuentros
       addLog(state, 'danger', 'La calle lleva demasiado rato en silencio. Algo te ha olido.');
       enterScene(state, 'encuentro');
+      return { scene: currentScene(state) };
+    }
+    if (state.companion && !state.flags.companionMoment && state.day >= 1 && state.day < 5 &&
+        state.day > (state.flags.companionSinceDay || 0) &&
+        ['noche','encuentro','sintesis','final_cura','final','amanecer_final'].indexOf(goto) < 0) {
+      state.returnTo = goto || state.sceneId;
+      enterScene(state, 'companero_momento');
       return { scene: currentScene(state) };
     }
     var beat = directorIntercept(state);
@@ -401,8 +993,17 @@
     state.flags.horaVista = false;
     // El ruido se enfría un poco; la infección, no.
     Object.keys(state.places).forEach(function (id) { state.places[id].noise = Math.max(0, state.places[id].noise - 2); });
+    var comp = companionInfo(state);
+    if (comp) {
+      state.fear = clamp(state.fear - 6, 0, 100);
+      noteHelp(state, comp.name + ' ' + comp.info.noche + ': miedo −6.');
+    }
     addLog(state, 'mech', 'Duermes (' + quality + '): miedo ' + (fearDelta >= 0 ? '+' : '') + fearDelta +
       ' → ' + state.fear + ', cansancio → ' + state.tired + '. Amanece el día ' + state.day + '.');
+    if (state.bond && BONDS[state.bond] && state.day === 2) {
+      addLog(state, 'narr', BONDS[state.bond].line);
+    }
+    processDelayed(state);
   }
 
   // ---- Combate por ritmo con medidores ----
@@ -474,7 +1075,11 @@
       if (a.id === 'cuerpo' && hasTag(state, 'fuerza')) { bonus += 1; notes.push('fuerza +1 si sumas bien'); }
       if ((a.id === 'huida' || a.id === 'esquiva') && hasTag(state, 'huida')) { bonus += 1; notes.push('piernas/barrio +1 si sumas bien'); }
       if (a.id === 'disparo' && hasTag(state, 'ritmo')) { bonus += 1; notes.push('ritmo +1 si sumas bien'); }
-      if (state.companion && (a.id === 'esquiva' || a.id === 'huida')) { bonus += 1; notes.push('acompañante cubre +1 si sumas bien'); }
+      if (state.companion && (a.id === 'esquiva' || a.id === 'huida')) {
+        bonus += 1;
+        var ci = companionInfo(state);
+        notes.push((ci ? ci.name : 'acompañante') + ' cubre +1 si sumas bien');
+      }
       meters[a.id] = { value: 0, partial: a.partial, total: a.total, bonus: bonus, notes: notes };
     });
     var threatThreshold = spec.threatThreshold || 6;
@@ -510,6 +1115,11 @@
       practice: !!(opts && opts.practice),
     };
     if (!combat.practice) { state.stats.combates++; state.sinceCombat = 0; }
+    var compC = companionInfo(state);
+    if (compC && !combat.practice) {
+      combat.companionLine = compC.name + ' ' + compC.info.combat + '.';
+      noteHelp(state, combat.companionLine + ' Esquiva y huida suman más si aciertas bien.');
+    }
     addLog(state, 'danger', 'Combate: ' + spec.enemy + ' — ' + timing.count +
       ' círculos cerrándose a la vez (cada uno tarda ' + (timing.duration / 1000).toFixed(1) +
       ' s y sale ' + Math.round(timing.interval) + ' ms después del anterior). Medidores: ' +
@@ -684,7 +1294,11 @@
     lines.push('Sobreviviste ' + state.day + ' día(s) como ' + PROFESSIONS[state.profession].name.toLowerCase() + '.');
     if (state.stats.ayudaste.length) lines.push('Ayudaste a: ' + state.stats.ayudaste.join(', ') + '.');
     if (state.stats.robaste.length) lines.push('Robaste o forzaste: ' + state.stats.robaste.join(', ') + '. El barrio lo recuerda.');
-    if (state.companion) lines.push('A tu lado, hasta el final: ' + npcName(state, state.companion) + '.');
+    if (state.companion) lines.push('A tu lado, hasta el final: ' + npcName(state, state.companion) +
+      (state.stats.companionHelps ? ', que te echó una mano ' + state.stats.companionHelps + ' veces por el camino.' : '.'));
+    if (state.bond && BONDS[state.bond]) lines.push('Y en tu cabeza, hasta el final: ' + BONDS[state.bond].name.toLowerCase() + '.');
+    var rep = reputation(state);
+    lines.push('En el barrio, al final, ' + rep.vecinosLabel + '; en el cerco, ' + rep.militaresLabel + '.');
     lines.push(state.clues.length ? 'Fuiste juntando señales hasta que el dibujo se vio entero.' : 'Nunca llegaste a juntar las señales del todo.');
     lines.push('El origen era: ' + (def.name || state.origin) + '.');
     var dec = state.stats.decisiones || [];
@@ -694,7 +1308,7 @@
       var n = state.npcs[id];
       if (n.met) lines.push(npcName(state, id) + ': ' + (!n.alive ? 'murió' : n.infected ? 'quedó infectado/a' : 'seguía en pie') + '.');
     });
-    return lines;
+    return lines.map(function (l) { return narrate(state, l); });
   }
 
   // Diario de indicios e hilos + relaciones, para la interfaz.
@@ -703,18 +1317,25 @@
     var thread = (def.thread || [['verdad','Saber la verdad'],['muestra','La pieza clave'],
       ['cuaderno','Los datos'],['cientifica','Aliada comprometida'],['alternativa','Vía alternativa'],
       ['sintetizada','Desenlace preparado']]).map(function (x) {
-        return { key: x[0], label: x[1], done: !!state.cure[x[0]] };
+        return { key: x[0], label: narrate(state, x[1]), done: !!state.cure[x[0]] };
       });
     var relations = Object.keys(def.npcs).filter(function (id) { return state.npcs[id].met; })
       .map(function (id) {
         var n = state.npcs[id];
+        var cast = castOf(state, id) || {};
         return { id: id, name: npcName(state, id), trust: n.trust, alive: n.alive,
           infected: n.infected, companion: state.companion === id,
-          look: def.npcs[id].look || '', fear: def.npcs[id].fear || '' };
+          look: cast.look || def.npcs[id].look || '', fear: narrate(state, def.npcs[id].fear || '') };
       });
+    var comp = companionInfo(state);
     return { clues: state.clues.slice(), thread: thread,
+      bond: state.bond && BONDS[state.bond] ? BONDS[state.bond] : null,
+      reputation: reputation(state),
+      rumors: (state.rumors || []).map(function (r) { return { text: narrate(state, r.text), known: r.known }; }),
+      companion: comp ? { id: comp.id, name: comp.name, skill: comp.skill, hook: comp.hook,
+        helps: state.stats.companionHelps || 0, lastHelp: state.stats.lastHelp || null } : null,
       routes: (Array.isArray(def.routes) ? def.routes : Object.values(def.routes || {})).map(function (r) {
-        return typeof r === 'string' ? r : (r.title ? r.title + ': ' : '') + (r.text || '');
+        return narrate(state, typeof r === 'string' ? r : (r.title ? r.title + ': ' : '') + (r.text || ''));
       }),
       relations: relations, decisions: (state.stats.decisiones || []).slice(-8) };
   }
@@ -727,6 +1348,13 @@
     if (s.prevOutcome === undefined) s.prevOutcome = null;
     if (s.sinceCombat === undefined) s.sinceCombat = 0;
     if (s.stats && !s.stats.decisiones) s.stats.decisiones = [];
+    if (!s.pending) s.pending = [];
+    if (!s.optionUse) s.optionUse = {};
+    if (!s.doneOptions) s.doneOptions = {};
+    if (!s.reputation) s.reputation = { vecinos: 0, militares: 0 };
+    if (!s.rumors) s.rumors = makeRumors(s);
+    if (!s.bond) s.bond = Object.keys(BONDS)[Math.abs(s.seed || 1) % Object.keys(BONDS).length];
+    if (!s.cast) assignCast(s);
     return s;
   }
 
@@ -742,8 +1370,11 @@
     CREATION_COUNTS: CREATION_COUNTS, sampleCreation: sampleCreation,
     sleep: sleep, die: die, finish: finish, summary: summary,
     serialize: serialize, deserialize: deserialize, addLog: addLog,
-    applyEffects: applyEffects, hasTag: hasTag, rngNext: rngNext, pick: pick,
+    applyEffects: applyEffects, setCompanion: setCompanion, hasTag: hasTag, rngNext: rngNext, pick: pick,
     npcName: npcName, placeName: placeName, itemName: itemName, diary: diary,
+    BONDS: BONDS, ROLE_VARIANTS: ROLE_VARIANTS, narrate: narrate, castOf: castOf,
+    firstName: firstName, companionInfo: companionInfo, optionIcon: optionIcon,
+    optionRisk: optionRisk, RISK_PROB: RISK_PROB, reputation: reputation,
   };
   root.QueVienen4 = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

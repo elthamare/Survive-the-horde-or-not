@@ -93,3 +93,26 @@ node test/engine.test.js   # tres orígenes: rutas, garantía de desenlace, muer
 node test/art.test.js      # 24 imágenes generadas, prioridad de ilustración y viñeta en todas las fases
 node test/audio.test.js    # WebAudio simulado: eventos, gemidos presentes, silencio/volumen
 ```
+
+## Feedback del 1 de enero de 2027 (tras pasarse meteorito/helicóptero)
+
+- Arreglado «ahora no hay botón»: el resultado de la práctica/combate
+  scrollea por dentro y sus botones quedan fijos al fondo visible.
+- Opciones auditadas en los tres orígenes: máximo 5, sin duplicados de
+  etiqueta ni de salida, y lo repetible beneficioso (sopa, descanso,
+  observar, pedir/negociar) no se farmea el mismo día.
+- Acompañante que aporta y se nota: vigila al registrar, respalda al
+  negociar (+6), cubre en combate con su nombre, hace guardia de noche,
+  opina en pasos clave y tiene un momento personal con su asunto pendiente.
+  El diario cuenta en qué te está ayudando.
+- Iconos en opciones de paso clave (🔋 🧰 ⛽ 🚁 🔑 🕯️…) y riesgo de
+  encuentro con 🧟/🧟🧟/🧟🧟🧟 ligado a probabilidad real; la percepción
+  (propia o del acompañante) da la estimación exacta, sin ella va con «?».
+  Los encuentros se introducen con señales si se ven venir y sorpresa si no.
+- Nombres aleatorios por partida sin duplicados y variantes «iguales pero
+  diferentes»: la farmacéutica puede ser veterinaria, dentista o tendera
+  de ultramarinos (local, imagen y líneas propias); la del bar, panadera o
+  de cafetería; y variantes de oficio para el resto de roles clave.
+- Profundidad extra: vínculo personal elegido al crear personaje,
+  consecuencias retardadas que vuelven al día siguiente, reputación con
+  vecinos/militares en el diario y rumores sin confirmar (alguno falso).
