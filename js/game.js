@@ -35,7 +35,7 @@
   function sfx(name) { if (Audio) Audio.event(name); }
 
   // ---------- creación de personaje ----------
-  var chosenProfession = null, chosenTraits = [];
+  var chosenProfession = null, chosenTraits = [], lastCreationDesc = '';
   function renderCreation() {
     var prof = $('professions'); prof.innerHTML = '';
     Object.keys(E.PROFESSIONS).forEach(function (id) {
@@ -43,7 +43,7 @@
       var b = document.createElement('button');
       b.innerHTML = '<b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small>';
       b.className = chosenProfession === id ? 'sel' : '';
-      b.onclick = function () { chosenProfession = id; sfx('recoger'); renderCreation(); };
+      b.onclick = function () { chosenProfession = id; lastCreationDesc = p.desc; sfx('recoger'); renderCreation(); };
       prof.appendChild(b);
     });
     var tr = $('traits'); tr.innerHTML = '';
@@ -57,6 +57,7 @@
         if (i >= 0) chosenTraits.splice(i, 1);
         else if (chosenTraits.length < 2) chosenTraits.push(id);
         else chosenTraits = [chosenTraits[1], id];
+        lastCreationDesc = t.desc;
         sfx('recoger'); renderCreation();
       };
       tr.appendChild(b);
@@ -64,8 +65,8 @@
     var ready = chosenProfession && chosenTraits.length === 2;
     $('btn-play').disabled = !ready;
     $('creation-note').textContent = ready
-      ? E.PROFESSIONS[chosenProfession].name + ' · ' + chosenTraits.map(function (t) { return E.TRAITS[t].name; }).join(' · ') + '. La ciudad no sabe lo que viene. Tú, un poco.'
-      : 'Elige una profesión y dos rasgos.';
+      ? E.PROFESSIONS[chosenProfession].name + ' · ' + chosenTraits.map(function (t) { return E.TRAITS[t].name; }).join(' · ') + '.'
+      : lastCreationDesc || 'Elige una profesión y dos rasgos. Toca una opción para ver qué aporta.';
   }
 
   function startGame(newState) {
@@ -82,10 +83,12 @@
     var sc = E.currentScene(state);
     var phase = E.phaseOf(state);
     var clock = E.clockText(state);
-    var marks = '✕'.repeat(Math.max(0, state.actionsLeft));
+    var left = Math.max(0, Math.min(state.actionsPerDay, state.actionsLeft));
+    var marks = '<span class="marks" aria-hidden="true"><span class="on">' + '●'.repeat(left) +
+      '</span><span class="off">' + '○'.repeat(state.actionsPerDay - left) + '</span></span>';
     $('stats').innerHTML =
       'Día ' + state.day + ' · ' + phase + (clock ? ' · ' + clock : '') +
-      ' <span class="marks" title="Acciones que quedan hoy">' + marks + '</span><br>' +
+      ' · Acciones ' + left + '/' + state.actionsPerDay + ' ' + marks + '<br>' +
       '<span class="dim">❤️ ' + state.health + ' · 😱 miedo ' + state.fear + ' · 🥱 ' + state.tired +
       (state.companion ? ' · 🤝 ' + esc(E.npcName(state, state.companion).split(',')[0]) : '') +
       ' · 🎒 ' + state.items.length + '</span>';

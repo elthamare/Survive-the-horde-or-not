@@ -245,6 +245,44 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   assert.throws(() => E.deserialize(JSON.stringify({ v: 3 })), /no válido/); n++;
 }
 
+// --- correcciones de presentación: consecuencia visible, contracciones, HUD, portada ---
+{
+  const s = newState(67);
+  chooseId(s, 'escuchar');
+  const antes = E.currentScene(s).text;
+  chooseId(s, 'tomas0');
+  const despues = E.currentScene(s);
+  ok(despues.text !== antes, 'preguntar a Tomás cambia el texto de escena');
+  ok(despues.text.includes('El marido de Lucía trabaja en la planta'),
+    'la consecuencia se lee en la escena, no solo en el log');
+  ok(despues.outcome && despues.text.startsWith(despues.outcome), 'la consecuencia encabeza el texto');
+  ok(despues.art.bubble.includes('no volvió'), 'la viñeta también refleja la conversación');
+  chooseId(s, 'ir_farmacia');
+  const labels = E.currentScene(s).options.map(o => o.label);
+  ok(labels.includes('Ir al bar de Marta'), 'contracción correcta: ' + labels.join(' | '));
+  ok(!labels.some(l => /\ba el\b/.test(l)), 'ninguna opción con «a el»');
+  // decisión sin línea narrativa en el log: consecuencia de reserva visible
+  const s2 = newState(71);
+  chooseId(s2, 'salir');
+  chooseId(s2, 'ir_casa');
+  const t0 = E.currentScene(s2).text;
+  chooseId(s2, 'descansar');
+  ok(E.currentScene(s2).text !== t0 && E.currentScene(s2).text.startsWith('Descansas un rato'),
+    'descansar muestra su consecuencia en la escena');
+  // HUD y portada (comprobación estática de la interfaz)
+  const gameSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'game.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
+  const contentSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'content-lab.js'), 'utf8');
+  ok(gameSrc.includes("' · Acciones ' + left + '/' + state.actionsPerDay"), 'HUD con acciones n/total');
+  ok(gameSrc.includes("'●'.repeat(left)") && gameSrc.includes("'○'.repeat(state.actionsPerDay - left)"),
+    'marcas llenas/vacías de acciones');
+  ok(!gameSrc.includes("'✕'.repeat"), 'sin fila de ✕ para las acciones');
+  ok(!/\b(a|de) el\b/.test(contentSrc), 'contenido sin contracciones mal hechas');
+  ok(/#cover\{[^}]*overflow:hidden/.test(cssSrc), 'portada sin desplazamiento de página');
+  ok(/\.cover-card\{[^}]*height:100%[^}]*display:flex/.test(cssSrc), 'tarjeta de creación a altura completa');
+  ok(cssSrc.includes('@media (max-width:560px),(max-height:780px)'), 'portada compacta en móvil vertical');
+}
+
 // --- integridad del contenido: goto existentes ---
 {
   const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'content-lab.js'), 'utf8');

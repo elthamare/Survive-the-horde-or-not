@@ -13,7 +13,9 @@ button{font-family:inherit;cursor:pointer}
 /* HUD */
 #hud{display:flex;align-items:center;gap:6px;padding:2px 0 6px}
 #stats{flex:1;font-size:13.5px;font-weight:bold;line-height:1.35}
-#stats .marks{letter-spacing:2px;color:var(--blood)}
+#stats .marks{letter-spacing:1px;font-size:11px;vertical-align:1px}
+#stats .marks .on{color:var(--sick)}
+#stats .marks .off{opacity:.32}
 #stats .dim{font-weight:normal;opacity:.75}
 #hudbtns{display:flex;gap:5px}
 #hudbtns button{width:38px;height:38px;font-size:18px;background:var(--paper2);
@@ -58,34 +60,56 @@ button{font-family:inherit;cursor:pointer}
 .log-entry.info{border-color:var(--gold)}
 .log-entry.narr{border-color:#8a7c66;font-style:italic}
 
-/* Portada y creación */
-#cover{position:fixed;inset:0;overflow-y:auto;background:#100d0a;z-index:50;
-  padding:calc(14px + var(--sat)) 12px calc(18px + var(--sab))}
-.cover-card{max-width:540px;margin:0 auto;background:var(--paper);border:4px solid var(--ink);
-  border-radius:6px 18px 8px 20px;box-shadow:6px 6px 0 var(--blood);padding:18px 18px 14px}
-.cover-kicker{text-align:center;font-family:"Comic Sans MS",cursive;font-weight:bold;font-size:13px;letter-spacing:.4px}
-.cover-card h1{text-align:center;margin:6px 0 10px;font-family:"Comic Sans MS","Segoe Print",cursive;
-  font-size:52px;font-weight:900;letter-spacing:1px;color:var(--ink);
+/* Portada y creación: cabe sin desplazamiento en móvil vertical,
+   con el botón de empezar siempre visible. */
+#cover{position:fixed;inset:0;overflow:hidden;background:#100d0a;z-index:50;
+  padding:calc(8px + var(--sat)) 10px calc(10px + var(--sab))}
+.cover-card{max-width:540px;height:100%;margin:0 auto;background:var(--paper);border:4px solid var(--ink);
+  border-radius:6px 18px 8px 20px;box-shadow:6px 6px 0 var(--blood);padding:14px 16px 12px;
+  display:flex;flex-direction:column;overflow:hidden}
+.cover-kicker{text-align:center;font-family:"Comic Sans MS",cursive;font-weight:bold;font-size:12.5px;letter-spacing:.4px}
+.cover-card h1{text-align:center;margin:4px 0 8px;font-family:"Comic Sans MS","Segoe Print",cursive;
+  font-size:clamp(36px,7dvh,52px);font-weight:900;letter-spacing:1px;color:var(--ink);
   text-shadow:3px 3px 0 var(--blood),6px 6px 0 rgba(20,16,12,.35);transform:rotate(-1.5deg)}
-.story{font-size:16px;line-height:1.5}
-#creation h2{font-family:"Comic Sans MS",cursive;margin:14px 0 4px;font-size:21px}
-.creation-label{font-weight:bold;font-size:13px;text-transform:uppercase;letter-spacing:1px;margin:10px 0 5px;opacity:.75}
-.chips{display:flex;flex-wrap:wrap;gap:7px}
+.story{font-size:clamp(13.5px,2dvh,16px);line-height:1.42;flex:0 1 auto;min-height:0;overflow-y:auto}
+.story p{margin:.45em 0}
+#creation{flex:0 0 auto;margin-top:auto}
+#creation h2{font-family:"Comic Sans MS",cursive;margin:10px 0 2px;font-size:20px}
+.creation-label{font-weight:bold;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:8px 0 4px;opacity:.75}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .chips button{background:#fff8e6;border:3px solid var(--ink);border-radius:4px 11px 5px 12px;
-  box-shadow:2px 2px 0 var(--ink);padding:8px 11px;font-size:15px;text-align:left}
-.chips button small{display:block;font-size:12px;opacity:.75;max-width:220px;line-height:1.3;margin-top:2px}
+  box-shadow:2px 2px 0 var(--ink);padding:7px 9px;font-size:14.5px;text-align:left}
+.chips button small{display:block;font-size:11.5px;opacity:.75;line-height:1.25;margin-top:2px}
 .chips button.sel{background:var(--ink);color:var(--paper2);transform:rotate(-.6deg)}
 .chips button.sel small{opacity:.85}
-#creation-note{margin:10px 0 2px;font-style:italic;font-size:14.5px;min-height:1.4em}
-#btn-play{width:100%;margin-top:12px;background:var(--blood);color:#fff8e6;border:4px solid var(--ink);
-  border-radius:5px 14px 6px 15px;box-shadow:4px 4px 0 var(--ink);padding:15px;font-size:20px;
+#creation-note{margin:8px 0 0;font-style:italic;font-size:13.5px;line-height:1.35;min-height:2.7em}
+#btn-play{flex:0 0 auto;width:100%;margin-top:8px;background:var(--blood);color:#fff8e6;border:4px solid var(--ink);
+  border-radius:5px 14px 6px 15px;box-shadow:4px 4px 0 var(--ink);padding:13px;font-size:19px;
   font-family:"Comic Sans MS",cursive;font-weight:900}
 #btn-play:disabled{opacity:.45}
 #btn-play:active:not(:disabled){transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
-.cover-row{display:flex;gap:8px;margin-top:10px}
+.cover-row{flex:0 0 auto;display:flex;gap:8px;margin-top:8px}
 .cover-row button{flex:1;background:var(--paper2);border:3px solid var(--ink);border-radius:4px 11px 5px 12px;
-  box-shadow:2px 2px 0 var(--ink);padding:11px;font-size:15px;font-weight:bold}
-.cover-foot{text-align:center;font-size:12.5px;opacity:.7;margin-top:12px;line-height:1.4}
+  box-shadow:2px 2px 0 var(--ink);padding:9px;font-size:14.5px;font-weight:bold}
+.cover-foot{flex:0 0 auto;text-align:center;font-size:11.5px;opacity:.7;margin-top:8px;line-height:1.35}
+/* Móvil vertical / pantallas bajas: historia breve y chips sin descripción
+   (la descripción de lo tocado sale en la nota de creación). */
+@media (max-width:560px),(max-height:780px){
+  .story p:nth-child(n+2){display:none}
+  .chips button small{display:none}
+  .cover-foot{display:none}
+}
+@media (max-height:640px){
+  .cover-kicker{display:none}
+  .cover-card h1{font-size:34px;margin:2px 0 6px}
+  .story{font-size:13px;line-height:1.35}
+  #creation h2{font-size:18px;margin-top:6px}
+  .creation-label{margin:6px 0 3px}
+  .chips button{padding:6px 8px;font-size:13.5px}
+  #creation-note{font-size:13px;min-height:2.6em;margin-top:6px}
+  #btn-play{padding:11px;font-size:18px}
+  .cover-row button{padding:7px;font-size:13.5px}
+}
 
 /* Modal */
 #modal{position:fixed;inset:0;background:rgba(10,8,6,.72);z-index:60;display:flex;align-items:center;justify-content:center;padding:14px}

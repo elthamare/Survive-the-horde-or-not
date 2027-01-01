@@ -9,7 +9,9 @@
   // ---------- ayudas de autoría ----------
   function exits(list) {
     return list.map(function (x) {
-      return { id: 'ir_' + x[0], label: x[2] || ('Ir a ' + x[1]), cost: x[3] || 1, move: true,
+      // Contracción obligada ante artículo masculino: «Ir al bar».
+      var label = x[2] || (/^el /.test(x[1]) ? 'Ir al ' + x[1].slice(3) : 'Ir a ' + x[1]);
+      return { id: 'ir_' + x[0], label: label, cost: x[3] || 1, move: true,
         goto: x[0], effects: [['place', x[0]]] };
     });
   }
@@ -128,7 +130,7 @@
     art: function (s) {
       return { priority: s.day >= 1 ? 'peligro' : 'estancia', actors: s.day >= 1 ? ['zombi'] : ['tomas'],
         ono: s.day === 0 ? '¡BIP BIP!' : s.day >= 3 ? '¡GRRR!' : '¡EH!',
-        bubble: s.day === 0 ? '¿Has oído lo de la planta?' : null };
+        bubble: s.day === 0 ? (s.flags.hablasteTomas0 ? 'El marido de Lucía no volvió anoche.' : '¿Has oído lo de la planta?') : null };
     },
     text: function (s) {
       return dia(s, [

@@ -77,7 +77,7 @@
       health: 100, fear: 10, tired: 15,
       items: [], flags: {}, clues: [], log: [],
       npcs: {}, places: {}, clocks: { infeccion: 0, cerco: 0, horda: 0 },
-      companion: null, place: def.startPlace, sceneId: def.startScene,
+      companion: null, place: def.startPlace, sceneId: def.startScene, outcome: null, pendingOutcome: null, prevOutcome: null,
       returnTo: null, ending: null, dead: false, finished: false,
       stats: { ayudaste: [], robaste: [], promesas: [], combates: 0, escenas: 0 },
       cure: { verdad: false, muestra: false, cuaderno: false, cientifica: false, alternativa: false, laboratorio: false, sintetizada: false },
@@ -170,13 +170,15 @@
   function currentScene(state) {
     var sc = sceneDef(state, state.sceneId);
     var text = typeof sc.text === 'function' ? sc.text(state) : sc.text;
+    // La consecuencia de la última decisión se lee en la escena, no solo en el log.
+    if (state.outcome) text = state.outcome + '\n\n' + text;
     var opts = (typeof sc.options === 'function' ? sc.options(state) : sc.options) || [];
     opts = opts.filter(function (o) { return !o.if || o.if(state); });
     var art = typeof sc.art === 'function' ? sc.art(state) : (sc.art || {});
     return {
       id: state.sceneId,
       title: typeof sc.title === 'function' ? sc.title(state) : sc.title,
-      text: text,
+      text: text, outcome: state.outcome || null,
       art: Object.assign({ place: sc.place || state.place, priority: 'estancia', actors: [], ono: null, bubble: null }, art),
       options: opts.map(function (o, i) {
         return { index: i, id: o.id || ('opt' + i), label: o.label, cost: optionCost(state, o), hint: o.hint || null };
@@ -239,6 +241,34 @@
       (clockText(state) ? ' (' + clockText(state) + ')' : ' (sin reloj: hora exacta desconocida)') + '.');
   }
 
+  // Consecuencia visible: líneas narrativas/info/peligro que la decisión
+  // añadió al log, para mostrarlas al principio del texto de escena.
+  function outcomeLines(state, beforeSet) {
+    return state.log.filter(function (e) {
+      return !beforeSet.has(e) && ['narr', 'info', 'danger'].includes(e.type) &&
+        !/^▸/.test(e.text) && !/^—/.test(e.text) && !/^Combate:/.test(e.text) &&
+        !/^Salud [+-]/.test(e.text) && !/^Desenlace:/.test(e.text) && !/^Mueres el día/.test(e.text);
+    }).map(function (e) { return e.text; });
+  }
+  function outcomeFallback(opt) {
+    var id = opt.id || '';
+    if (id.indexOf('registrar_') === 0) return 'Registras a fondo. Lo útil que queda ya lo llevas o no compensa el ruido de seguir revolviendo; cada registro deja el sitio más vacío y más oído.';
+    if (id === 'descansar') return 'Descansas un rato. El cuerpo afloja, el miedo baja un poco y la ciudad sigue moviéndose sin ti.';
+    if (id.indexOf('barricar') === 0) return 'Barricas la puerta. El martilleo se oye en todo el bloque, pero dormir detrás de tablones es otra cosa.';
+    if (id.indexOf('observar') === 0) return 'Observas con calma. Nada nuevo que no supieras ya, pero confirmarlo también es información.';
+    return 'Lo haces. A simple vista nada cambia, pero el tiempo ha pasado y eso también es una consecuencia.';
+  }
+  function setOutcome(state, beforeSet, fallback, extraLines) {
+    var lines = (extraLines || []).concat(outcomeLines(state, beforeSet));
+    state.outcome = lines.length ? lines.join('\n\n') : (fallback || null);
+    // Repetir la misma decisión no debe dejar el texto idéntico:
+    // se nota que el tiempo ha pasado otra vez.
+    if (state.outcome && state.outcome === state.prevOutcome && !state.finished) {
+      state.outcome += '\n\nOtra vez. El día sigue corriendo: quedan ' +
+        state.actionsLeft + ' acciones (' + phaseOf(state) + ').';
+    }
+  }
+
   // Elegir una opción de la escena actual. Devuelve {scene} o {combat}.
   function choose(state, optionIndex) {
     if (state.finished) throw new Error('La partida ya terminó');
@@ -246,6 +276,10 @@
     var opt = cur._raw[optionIndex];
     if (!opt) throw new Error('Opción inválida');
     var cost = optionCost(state, opt);
+    var beforeSceneId = state.sceneId;
+    var beforeSet = new Set(state.log);
+    state.prevOutcome = state.outcome;
+    state.outcome = null; state.pendingOutcome = null;
     addLog(state, 'narr', '▸ ' + opt.label);
     var goto = opt.goto;
     if (opt.check) {
@@ -254,14 +288,21 @@
       goto = ok ? opt.check.successGoto : opt.check.failGoto;
     }
     applyEffects(state, opt.effects);
-    if (state.dead) return { scene: currentScene(state) };
+    if (state.dead) { setOutcome(state, beforeSet, null); return { scene: currentScene(state) }; }
     advanceTime(state, cost);
     if (opt.combat) {
       var combat = createCombat(state, opt.combat);
       state.pendingCombat = { spec: opt.combat, returnGoto: goto };
+      state.pendingOutcome = outcomeLines(state, beforeSet);
       return { combat: combat };
     }
-    return moveTo(state, goto);
+    var moved = moveTo(state, goto);
+    // Si la escena no cambia (o cambia pero hubo consecuencia narrada),
+    // la consecuencia encabeza el texto; si te mueves sin más, la nueva
+    // escena ya es la consecuencia.
+    setOutcome(state, beforeSet,
+      state.sceneId === beforeSceneId ? outcomeFallback(opt) : null);
+    return { scene: currentScene(state) };
   }
 
   function moveTo(state, goto) {
@@ -368,6 +409,9 @@
     return combat;
   }
   function resolveCombat(state, combat) {
+    var beforeSet = new Set(state.log);
+    var pending = state.pendingOutcome || [];
+    state.pendingOutcome = null;
     while (combat.pulse < combat.pulses) combatPulse(state, combat, null, 'pass');
     var ranked = Object.keys(combat.meters).map(function (id) {
       var m = combat.meters[id];
@@ -405,9 +449,16 @@
     var goto = outcome.result === 'victoria' ? spec.winGoto :
       outcome.result === 'parcial' ? (spec.partialGoto || spec.winGoto) : spec.loseGoto;
     state.pendingCombat = null;
-    if (state.dead || state.finished) return { outcome: outcome, scene: currentScene(state) };
+    if (state.dead || state.finished) {
+      setOutcome(state, beforeSet, null, pending);
+      return { outcome: outcome, scene: currentScene(state) };
+    }
     var moved = moveTo(state, goto);
-    return { outcome: outcome, scene: moved.scene };
+    setOutcome(state, beforeSet,
+      outcome.result === 'victoria' ? 'Sales del encuentro entero. El corazón tarda en enterarse.' :
+      outcome.result === 'parcial' ? 'Sales de esta, tocado. No es una victoria: es una prórroga.' :
+      'Te alcanza. Sales como puedes, que ya es decir.', pending);
+    return { outcome: outcome, scene: currentScene(state) };
   }
 
   function die(state, cause) {
@@ -443,6 +494,9 @@
   function deserialize(json) {
     var s = JSON.parse(json);
     if (!s || s.v !== 4) throw new Error('Guardado no válido para la 4.0');
+    if (s.outcome === undefined) s.outcome = null;
+    if (s.pendingOutcome === undefined) s.pendingOutcome = null;
+    if (s.prevOutcome === undefined) s.prevOutcome = null;
     return s;
   }
 
