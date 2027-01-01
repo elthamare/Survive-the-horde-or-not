@@ -333,26 +333,29 @@
 
   // Encuentro reutilizable: vuelve a donde ibas con __return__.
   SCENES.encuentro = {
-    title: 'Algo en el callejón', place: null,
+    title: 'Algo se gira hacia ti', place: null,
     art: { priority: 'peligro', actors: ['zombi2'], image: 'calle', ono: '¡GRRR…!', bubble: null },
-    text: 'El callejón huele a incienso, a humedad y a un hedor dulce que se pega a la ropa. A mitad de camino, una figura se gira hacia ti con la lentitud de quien escucha una voz que tú no oyes. Tiene las manos manchadas de tinta, como Darío, pero no es Darío: ya no es nadie, y aun así viene hacia ti llamándote por un nombre que casi es el tuyo.',
+    text: function (s) {
+      return 'En ' + E.placePhrase(s, s.place) +
+        ' huele a incienso, a humedad y a un hedor dulce que se pega a la ropa. Una figura se gira hacia ti con la lentitud de quien escucha una voz que tú no oyes. Tiene las manos manchadas de tinta, como Darío, pero no es Darío: ya no es nadie, y aun así viene hacia ti llamándote por un nombre que casi es el tuyo.';
+    },
     options: function (s) {
       var o = [
-        combatOpt('pelea_encuentro', 'Hacerle frente en el callejón', 1,
-          spec(s, 'El muerto del callejón', 8, 'calle', '__return__', '__return__', 'casa', { noise: 2,
+        combatOpt('pelea_encuentro', 'Hacerle frente aquí mismo', 1,
+          spec(s, 'El muerto que te ha oído', 8, s.place, '__return__', '__return__', 'casa', { noise: 2,
             win: [['fear', -4], ['log', 'narr', 'Cae sobre los adoquines mojados y, por un segundo, parece solo una persona dormida; luego recuerdas que los muertos de la llamada no duermen, solo esperan.']],
             partial: [['health', -10], ['fear', 12]],
             lose: [['health', -18, 'El muerto del callejón te alcanzó.'], ['fear', 16], ['place', 'casa']] })),
       ];
       if (s.items.includes('campana') || s.items.includes('sal')) {
         o.push(combatOpt('objeto_encuentro', 'Romperle la frase con la campana o la sal y pasar', 1,
-          spec(s, 'El muerto del callejón, distraído', 7, 'calle', '__return__', '__return__', 'casa', { noise: 2,
+          spec(s, 'El muerto que te ha oído, distraído', 7, s.place, '__return__', '__return__', 'casa', { noise: 2,
             win: [['fear', 4], ['log', 'narr', 'El tañido de la campana o el puñado de sal lo detienen como una mano firme en el pecho, y pasas pegado a la pared mientras él escucha otra cosa que no eres tú.']],
             partial: [['health', -8], ['fear', 12]],
             lose: [['health', -16, 'Te agarró de la chaqueta en el callejón y su aliento frío te rozó la nuca.'], ['fear', 16], ['place', 'casa']] })));
       }
       o.push(combatOpt('huir_encuentro', 'Retroceder y correr sin darle la espalda', 1,
-        spec(s, 'El muerto del callejón, detrás de ti', 7, 'calle', '__return__', '__return__', 'casa', { noise: 2,
+        spec(s, 'El muerto que te ha oído, detrás de ti', 7, s.place, '__return__', '__return__', 'casa', { noise: 2,
           win: [['fear', 6], ['log', 'narr', 'Corres sin darle la espalda y él se queda mirando el sitio donde estabas, con la boca abierta, como si la llamada tardara en decirle que ya no estás ahí.']],
           partial: [['health', -8], ['fear', 14], ['tired', 10]],
           lose: [['health', -18, 'Te alcanzó corriendo y sus dedos muertos se cerraron sobre tu hombro.'], ['fear', 16], ['place', 'casa']] })));
@@ -1159,22 +1162,22 @@
     art: function (s) { return { priority: 'peligro', actors: [], image: 'bosque', ono: '¡DON… GRRR…!', bubble: null }; },
     text: function (s) {
       var seguro = (s.flags.casaBarricada && s.place === 'casa') || s.place === 'colegio' || s.place === 'bar' ||
-        s.place === 'iglesia' || s.place === 'biblioteca' || (s.flags.refugioFarmacia && s.place === 'farmacia') ||
+        s.place === 'iglesia' || s.place === 'biblioteca' || s.place === 'residencia' || s.place === 'cochera' || (s.flags.refugioFarmacia && s.place === 'farmacia') ||
         (s.flags.salPuerta && s.place === 'casa');
-      return 'La noche cae de golpe sobre la ciudad cercada y las calles cambian de dueño. La llamada sube con la oscuridad, porque no se oye con los oídos sino que se nota en la nuca, como una mano fría que busca tu nombre. ' +
+      return 'La noche cae de golpe sobre la ciudad cercada y te alcanza en ' + E.placePhrase(s, s.place) + '. La llamada sube con la oscuridad, porque no se oye con los oídos sino que se nota en la nuca, como una mano fría que busca tu nombre. ' +
         (seguro ? 'Donde estás se puede dormir con la puerta cerrada, la sal trazada en el umbral y alguien de guardia escuchando los gemidos de fuera. Tu cuerpo lo sabe antes que tú: se te cierran los ojos entre un gemido y el siguiente, rendido.' :
           'Donde estás no es un buen sitio para dormir, y lo sabes en cuanto apoyas la espalda. Fuera, algo recita en voz baja entre las sombras y las campanas le contestan sin viento. Dormir aquí es una apuesta contra la horda, y seguir despierto, otra apuesta todavía peor.') +
         ' Mañana será el día ' + (s.day + 1) + (s.day + 1 >= 7 ? ': el amanecer del desenlace.' : '.');
     },
     options: function (s) {
       var seguro = (s.flags.casaBarricada && s.place === 'casa') || s.place === 'colegio' || s.place === 'bar' ||
-        s.place === 'iglesia' || s.place === 'biblioteca' || (s.flags.refugioFarmacia && s.place === 'farmacia') ||
+        s.place === 'iglesia' || s.place === 'biblioteca' || s.place === 'residencia' || s.place === 'cochera' || (s.flags.refugioFarmacia && s.place === 'farmacia') ||
         (s.flags.salPuerta && s.place === 'casa');
       var o = [
         { id: 'dormir', label: seguro ? 'Dormir aquí, a salvo tras la puerta cerrada' : 'Dormir aquí, pase lo que pase fuera', cost: 0, goto: '__return__',
           effects: [['sleep', seguro ? 'seguro' : (s.place === 'casa' || s.place === 'farmacia' ? 'regular' : 'intemperie')]] },
       ];
-      if (s.day < 6) o.push({ id: 'seguir_despierto', label: 'Seguir despierto unas horas más, aunque el miedo te haga errar', cost: 0, goto: '__return__',
+      if (s.day < 6 && s.flags.nocheRobada !== s.day) o.push({ id: 'seguir_despierto', label: 'Seguir despierto unas horas más, aunque el miedo te haga errar', cost: 0, goto: '__return__',
         effects: [['actions', 4], ['fear', 12], ['tired', 20], ['health', -4, 'Tu cuerpo, rendido de no dormir, dijo basta a mitad de la noche.'], ['log', 'mech', 'Robas unas horas a la noche con los ojos ardiendo y el corazón desbocado, mientras fuera la llamada se acerca y los muertos arañan las persianas. Ganarás tiempo esta noche. Mañana lo pagarás con las manos temblorosas y los reflejos de un sonámbulo, justo cuando más falta te hagan.']] });
       return o;
     },
@@ -1184,7 +1187,7 @@
   SCENES.beat_senal = {
     title: 'Por lo tanto… la señal', place: 'calle',
     art: { priority: 'descubrimiento', actors: ['noa'], image: 'calle', ono: '¡DON… DON…!', bubble: '¿Lo oyes? No hace nada de viento.' },
-    text: 'A media tarde, las campanas de la iglesia suenan tres veces sin viento y todos los cuervos de la calle giran la cabeza a la vez hacia la casa vieja, y durante un segundo la calle se queda sin ruidos de fondo, como si la ciudad contuviera el aliento para escuchar mejor. Noa, la chica de la mochila enorme, lo graba con el móvil sin que le tiemble la mano. «Esto no es el otoño», dice. «Esto es alguien llamando a los muertos, y lo que hay dentro de las casas está contestando dormido.» De la casa vieja sale un hilo de incienso, recto como una firma sobre el cielo.',
+    text: 'De pronto, las campanas de la iglesia suenan tres veces sin viento y todos los cuervos de la calle giran la cabeza a la vez hacia la casa vieja, y durante un segundo la calle se queda sin ruidos de fondo, como si la ciudad contuviera el aliento para escuchar mejor. Noa, la chica de la mochila enorme, lo graba con el móvil sin que le tiemble la mano. «Esto no es el otoño», dice. «Esto es alguien llamando a los muertos, y lo que hay dentro de las casas está contestando dormido.» De la casa vieja sale un hilo de incienso, recto como una firma sobre el cielo.',
     options: [
       { id: 'seguir_senal', label: 'Ir a la casa vieja a ver qué pasa', cost: 1, goto: 'casa_vieja',
         effects: [['clue', 'la casa vieja huele a incienso'], ['know', 'ritual', 1], ['rumor', 0], ['place', 'casa_vieja'], ['fear', 5]] },
@@ -1197,7 +1200,7 @@
   SCENES.beat_brote = {
     title: 'Pero… el brote', place: 'calle',
     art: { priority: 'peligro', actors: ['zombi1'], image: 'calle', ono: '¡GRRR! ¡CORRE!', bubble: null },
-    text: 'Amanece y la ciudad ya no finge normalidad. En la esquina, el marido de Lucía, todavía con la bata de casa, se abalanza sobre un repartidor que grita que lo conoce, que es su vecino de toda la vida. Ya no es su vecino, sino una boca muerta que recita entre mordidas mientras el pánico se extiende por la acera. La gente corre en todas direcciones, y tú estás demasiado cerca para fingir que no lo has visto.',
+    text: 'El brote estalla en plena calle y la ciudad ya no finge normalidad. En la esquina, el marido de Lucía, todavía con la bata de casa, se abalanza sobre un repartidor que grita que lo conoce, que es su vecino de toda la vida. Ya no es su vecino, sino una boca muerta que recita entre mordidas mientras el pánico se extiende por la acera. La gente corre en todas direcciones, y tú estás demasiado cerca para fingir que no lo has visto.',
     options: function (s) {
       return [
         combatOpt('pelea_brote', 'Interponerte: empujar, golpear, lo que sea', 1,
@@ -1280,11 +1283,11 @@
     },
   };
   SCENES.beat_ruiz_busca = {
-    title: 'Por lo tanto… el padre Ruiz te busca', place: 'iglesia',
+    title: 'Por lo tanto… el padre Ruiz te busca', place: null,
     art: { priority: 'npc', actors: ['ruiz'], image: 'casa', ono: null, bubble: 'Te he estado buscando. Escúchame bien.' },
     text: function (s) {
-      if (!know(s, 'ritual', 2)) return 'El padre Ruiz te encuentra donde estés, con la sotana remangada y una vela encendida en la mano en pleno día, cuya llama se inclina hacia ti. «Llevo días juntando piezas y todas apuntan a la casa vieja», te dice. «Algo se leyó en voz alta, los muertos obedecen una llamada y la gente recita dormida. Inés sabe más de lo que cuenta, porque fue ella quien prestó el libro. Si no lo persigues tú, no lo persigue nadie, y cuando amanezca el último día el ejército limpiará la ciudad con nosotros dentro». Te deja una nota con tres nombres, Inés, Darío y el suyo, y añade: «No me hagas enterrarte recitando».';
-      return 'El padre Ruiz te encuentra donde estés, con la sotana remangada y una vela encendida en la mano en pleno día, cuya llama se inclina hacia ti. «Llevo días juntando piezas y todas apuntan a lo mismo», te dice. «Darío leyó una página en voz alta, los muertos obedecen una llamada y la última página del grimorio lo deshace, con un círculo de sal y un precio. Si no lo persigues tú, no lo persigue nadie, y cuando amanezca el último día el ejército limpiará la ciudad con nosotros dentro». Te deja una nota con tres nombres, Inés, Darío y el suyo, y añade: «No me hagas enterrarte recitando».';
+      if (!know(s, 'ritual', 2)) return 'El padre Ruiz te encuentra donde estés, con la sotana remangada y una vela encendida en la mano, cuya llama se inclina hacia ti. «Llevo días juntando piezas y todas apuntan a la casa vieja», te dice. «Algo se leyó en voz alta, los muertos obedecen una llamada y la gente recita dormida. Inés sabe más de lo que cuenta, porque fue ella quien prestó el libro. Si no lo persigues tú, no lo persigue nadie, y cuando amanezca el último día el ejército limpiará la ciudad con nosotros dentro». Te deja una nota con tres nombres, Inés, Darío y el suyo, y añade: «No me hagas enterrarte recitando».';
+      return 'El padre Ruiz te encuentra donde estés, con la sotana remangada y una vela encendida en la mano, cuya llama se inclina hacia ti. «Llevo días juntando piezas y todas apuntan a lo mismo», te dice. «Darío leyó una página en voz alta, los muertos obedecen una llamada y la última página del grimorio lo deshace, con un círculo de sal y un precio. Si no lo persigues tú, no lo persigue nadie, y cuando amanezca el último día el ejército limpiará la ciudad con nosotros dentro». Te deja una nota con tres nombres, Inés, Darío y el suyo, y añade: «No me hagas enterrarte recitando».';
     },
     options: function (s) {
       var sabe = know(s, 'ritual', 2);
@@ -1366,7 +1369,7 @@
     options: function (s) {
       var o = [];
       if (ritualListo(s)) o.push({ id: 'preparar_final_ritual', label: 'Preparar el final y celebrar el ritual hoy', cost: 1, goto: 'sintesis',
-        effects: [['flag', 'sintesisEnMarcha']] });
+        effects: [['flag', 'sintesisEnMarcha'], ['flag', 'ritualLugar', lugarCirculo(s)], ['place', lugarCirculo(s)]] });
       else if (huidaPreparada(s)) o.push({ id: 'preparar_final_huida', label: 'Preparar el final y cruzar el cerco hoy', cost: 1, goto: 'cruce_cerco',
         effects: [] });
       o.push({ id: 'buscar_falta', label: 'Buscar lo que te falta, sin parar', cost: 1, goto: '__return__', effects: [['fear', 6], ['clock', 'horda', 2]] });
@@ -1554,7 +1557,7 @@
       if (s.cure.sintetizada) o.push({ id: 'entregar_amanecer', label: 'Salir a la calle con la llamada apagada', cost: 0, goto: 'final',
         effects: [['finish', { id: 'contrahechizo', title: 'El contrahechizo', cause: 'Leíste el ritual inverso hasta la última palabra, pagaste el precio y la llamada se apagó como una vela soplada. La ciudad amaneció en silencio por primera vez en siete días, y nadie supo muy bien qué hacer con tanto silencio de golpe.' }]] });
       else if (ritualListo(s)) o.push({ id: 'ultimo_ritual', label: 'Celebrar el último ritual inverso al amanecer', cost: 0, goto: 'sintesis',
-        requiresKnowledge: { ritual: 2 }, effects: [['flag', 'ritualLugar', lugarCirculo(s)]] });
+        requiresKnowledge: { ritual: 2 }, effects: [['flag', 'ritualLugar', lugarCirculo(s)], ['place', lugarCirculo(s)]] });
       else if (know(s, 'ritual', 2)) o.push({ id: 'ultimo_ritual_bloqueado', label: 'Celebrar el último ritual inverso al amanecer', cost: 0, goto: 'amanecer_final',
         requiresKnowledge: { ritual: 2 },
         blocked: 'El ritual no puede celebrarse, porque ' + faltaRitual(s, lugarCirculo(s)).join(' y ') + '.' });

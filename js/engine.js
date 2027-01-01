@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
 
-  var BUILD = '4.0-v55-ajuste-valla';
+  var BUILD = '4.0-v56-definitiva';
   var ORIGINS = {};
   function registerOrigin(def) { ORIGINS[def.id] = def; return def; }
   function originDef(state) { return ORIGINS[state.origin]; }
@@ -220,8 +220,14 @@
   }
 
   var PHASES = ['mañana', 'mediodía', 'tarde', 'anochecer', 'noche'];
+  // Acciones gastadas hoy contando las robadas a la noche: seguir
+  // despierto da acciones extra, pero no devuelve la tarde. Sin esto,
+  // actionsLeft 0→4 hacía retroceder la fase a anochecer (17:43).
+  function spentActions(state) {
+    return state.actionsPerDay - state.actionsLeft + (state.nightBonus || 0);
+  }
   function phaseOf(state) {
-    var spent = state.actionsPerDay - state.actionsLeft;
+    var spent = spentActions(state);
     var f = state.actionsPerDay ? spent / state.actionsPerDay : 1;
     if (f < 0.22) return 'mañana';
     if (f < 0.45) return 'mediodía';
@@ -232,7 +238,7 @@
   // Hora exacta solo con reloj (o si la escena la muestra: flag horaVista).
   function clockText(state) {
     if (!state.items.includes('reloj') && !state.flags.horaVista) return null;
-    var spent = state.actionsPerDay - state.actionsLeft;
+    var spent = spentActions(state);
     var mins = 7 * 60 + Math.round(spent * (15 * 60 / state.actionsPerDay));
     var h = Math.floor(mins / 60) % 24, m = mins % 60;
     return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
@@ -900,7 +906,8 @@
       reputation: { vecinos: 0, militares: 0 }, pending: [], rumors: [], optionUse: {}, sinceCombat: 0,
       cure: { verdad: false, muestra: false, cuaderno: false, cientifica: false, alternativa: false, laboratorio: false, sintetizada: false },
       knowledge: {}, routePlan: null, prepared: {}, attempts: {},
-      beatsDone: {}, nightPending: false, trace: [], tracePartial: false,
+      beatsDone: {}, nightPending: false, nightBonus: 0, aftermath: null,
+      cluesNarrated: true, trace: [], tracePartial: false, returnStack: [],
     };
     Object.keys(def.npcs).forEach(function (id) {
       var n = def.npcs[id];
@@ -940,7 +947,7 @@
     else if (k === 'tired') { state.tired = clamp(state.tired + ef[1], 0, 100); addLog(state, 'mech', 'Cansancio ' + (ef[1] >= 0 ? '+' : '') + ef[1] + ' → ' + state.tired + '.'); }
     else if (k === 'noise') { var p = state.places[ef[1]]; if (p) { p.noise += ef[2]; addLog(state, 'mech', 'Ruido en ' + placeName(state, ef[1]) + ': +' + ef[2] + ' → ' + p.noise + '. La horda derivará hacia allí.'); } }
     else if (k === 'clock') { state.clocks[ef[1]] = (state.clocks[ef[1]] || 0) + ef[2]; addLog(state, 'mech', 'Reloj «' + ef[1] + '» +' + ef[2] + ' → ' + state.clocks[ef[1]] + '.'); }
-    else if (k === 'clue') { if (!state.clues.includes(ef[1])) { state.clues.push(ef[1]); addLog(state, 'mech', 'Indicio del origen registrado: ' + ef[1] + ' (' + state.clues.length + ' en total).'); } }
+    else if (k === 'clue') { var clueText = narrate(state, ef[1]); if (!state.clues.includes(clueText)) { state.clues.push(clueText); addLog(state, 'mech', 'Indicio del origen registrado: ' + clueText + ' (' + state.clues.length + ' en total).'); } }
     else if (k === 'npcStage') { if (state.npcs[ef[1]]) state.npcs[ef[1]].stage = ef[2]; }
     else if (k === 'npcAlive') { if (state.npcs[ef[1]]) { state.npcs[ef[1]].alive = !!ef[2]; if (!ef[2]) addLog(state, 'danger', npcName(state, ef[1]) + ' ha muerto, y el silencio que deja atrás pesa más que los gemidos que se oyen en la calle.'); } }
     else if (k === 'npcInfected') { if (state.npcs[ef[1]]) state.npcs[ef[1]].infected = !!ef[2]; }
@@ -956,7 +963,7 @@
     else if (k === 'place') { state.place = ef[1]; if (state.places[ef[1]]) state.places[ef[1]].known = true; }
     else if (k === 'loot') { var lp = state.places[ef[1]]; if (lp) { lp.looted++; addLog(state, 'mech', 'Registro nº ' + lp.looted + ' en ' + placeName(state, ef[1]) + ': ' + (lp.looted >= 3 ? 'ya no queda casi nada útil.' : 'cada vez queda menos.')); } }
     else if (k === 'sleep') sleep(state, ef[1]);
-    else if (k === 'actions') { state.actionsLeft += ef[1]; addLog(state, 'mech', 'Acciones +' + ef[1] + ' → quedan ' + state.actionsLeft + ' (robadas a la noche).'); }
+    else if (k === 'actions') { state.actionsLeft += ef[1]; state.nightBonus = (state.nightBonus || 0) + ef[1]; state.flags.nocheRobada = state.day; addLog(state, 'mech', 'Acciones +' + ef[1] + ' → quedan ' + state.actionsLeft + ' (robadas a la noche; sigue siendo de noche).'); }
     else if (k === 'know') learn(state, ef[1], ef[2] == null ? 2 : ef[2]);
     else if (k === 'rumor') { var r = (state.rumors || [])[ef[1]]; if (r && !r.known) { r.known = true; addLog(state, 'info', 'Rumores que has oído: ' + r.text); } }
     else if (k === 'prepared') { if (!state.prepared) state.prepared = {}; state.prepared[ef[1]] = ef.length > 2 ? ef[2] : true; }
@@ -983,6 +990,17 @@
     var c = castOf(state, id);
     if (!c) return d.name;
     return c.name + (c.job ? ', ' + c.job : '');
+  }
+  var PLACE_PHRASE = { hospital: 'el hospital', colegio: 'el colegio refugio',
+    poligono: 'el polígono', laboratorio: 'el sótano del hospital',
+    mercado: 'el mercado de trueque', barrio: 'las calles del barrio',
+    crater: 'la zona acordonada del bosque', tejado: 'el tejado del hospital',
+    subestacion: 'la subestación', cochera: 'la cochera', residencia: 'la residencia' };
+  function placePhrase(state, id) {
+    if (PLACE_PHRASE[id]) return narrate(state, PLACE_PHRASE[id]);
+    var name = placeName(state, id);
+    return /^(La|El|Las|Los|Tu) /.test(name)
+      ? name.charAt(0).toLowerCase() + name.slice(1) : name;
   }
   function placeName(state, id) {
     var d = originDef(state).places[id]; if (!d) return id;
@@ -1050,7 +1068,12 @@
   function rememberScene(state, scene) {
     if (!scene) return;
     state.prevScene = { id: scene.id, title: scene.title,
+      place: scene.place || state.place, day: state.day, phase: phaseOf(state),
       text: scene.sceneText || scene.text || '' };
+  }
+  function splitSentences(text) {
+    return String(text || '').replace(/\s+/g, ' ').trim()
+      .match(/[^.!?…]+[.!?…]+[»”"]?/g) || [];
   }
   function currentScene(state) {
     var sc = sceneDef(state, state.sceneId);
@@ -1113,20 +1136,48 @@
     }
     if (art.bubble) art.bubble = conceal(state, narrate(state, art.bubble));
     var sceneText = conceal(state, narrate(state, text)) + (variantLine ? '\n\n' + conceal(state, variantLine) : '');
-    var sameScene = !!(state.prevScene && state.prevScene.id === state.sceneId && state.outcome);
-    // La consecuencia y la escena vigente van separadas: mezclarlas hacía
-    // que la descripción arrastrara la anterior. Si sigues en el mismo
-    // sitio, la escena se resume en su primera frase y el texto completo
-    // queda en el bloque «Antes», en gris, para quien quiera releerlo.
-    var displayText = sameScene ? firstSentence(sceneText) : sceneText;
+    // «Ahora» se regenera siempre desde el estado real (lugar, día y fase
+    // tras la acción), nunca desde la descripción anterior. Si sigues en
+    // la misma escena el mismo día, se muestran las frases que han
+    // cambiado respecto a antes de actuar —el después, no el antes— y,
+    // si nada cambió en el texto, la primera frase como resumen situado.
+    var prev = state.prevScene;
+    var sameScene = !!(prev && prev.id === state.sceneId && state.outcome &&
+      (prev.day == null || prev.day === state.day) &&
+      (!prev.place || prev.place === state.place));
+    var displayText = sceneText;
+    if (sameScene) {
+      var beforeSentences = splitSentences(prev.text).map(function (x) { return x.trim(); });
+      var changed = splitSentences(sceneText).map(function (x) { return x.trim(); })
+        .filter(function (x) { return x && beforeSentences.indexOf(x) < 0; });
+      displayText = changed.length ? changed.slice(0, 3).join(' ') : firstSentence(sceneText);
+    }
+    // Tras un combate, «Ahora» sitúa el después en el lugar real: si te
+    // desplazó, lo dice; si sigues ahí, no repite la descripción de antes
+    // como si nada hubiera pasado.
+    var after = state.aftermath;
+    if (after && after.sceneId === state.sceneId && after.day === state.day && state.outcome) {
+      var here = placePhrase(state, state.place);
+      var afterLine = after.result === 'victoria'
+        ? 'Sigues en ' + here + ', con el silencio de después pegado a las paredes y el cuerpo todavía esperando otro golpe.'
+        : after.result === 'parcial'
+          ? 'Sigues en ' + here + ', tocado y sin aliento, mientras el sitio recupera su ruido de siempre como si no te debiera nada.'
+          : 'Estás en ' + here + ', arañado y temblando, y el lugar ya no parece el mismo que antes del encuentro.';
+      if (displayText.indexOf(afterLine) < 0) displayText += '\n\n' + afterLine;
+    }
     return {
       id: state.sceneId,
+      place: state.place, placeName: placeName(state, state.place),
+      day: state.day, phase: phaseOf(state),
       title: conceal(state, narrate(state, typeof sc.title === 'function' ? sc.title(state) : sc.title)),
       text: displayText,
       sceneText: sceneText,
       outcome: state.outcome ? conceal(state, state.outcome) : null,
-      previous: state.prevScene && (state.outcome || state.prevScene.id !== state.sceneId)
-        ? { id: state.prevScene.id, title: conceal(state, state.prevScene.title), text: conceal(state, state.prevScene.text) } : null,
+      previous: prev && (state.outcome || prev.id !== state.sceneId)
+        ? { id: prev.id, title: conceal(state, prev.title), place: prev.place || null,
+            placeName: prev.place ? placeName(state, prev.place) : null,
+            day: prev.day == null ? null : prev.day, phase: prev.phase || null,
+            text: conceal(state, prev.text) } : null,
       chapter: chapterOf(state),
       art: art,
       options: opts.map(function (o, i) {
@@ -1203,13 +1254,62 @@
 
   // Consecuencia visible: líneas narrativas/info/peligro que la decisión
   // añadió al log, para mostrarlas al principio del texto de escena.
+  var SYSTEM_LOG = /^(▸|—|Combate:|Salud [+-]|Desenlace:|Mueres el día|Indicio|Director|Tiempo:|Conocimiento:|Confianza de |Miedo [+-]|Cansancio [+-]|Ruido en |Registro nº|Reloj «|Hilo principal:|Persuasión|Resolución:|Círculo \d|Acciones [+-]|Intento consumido:|Duermes \(|Gastas una bala)/;
   function outcomeLines(state, beforeSet) {
-    return state.log.filter(function (e) {
-      return !beforeSet.has(e) && ['narr', 'info', 'danger'].includes(e.type) &&
-        !/^▸/.test(e.text) && !/^—/.test(e.text) && !/^Combate:/.test(e.text) &&
-        !/^Salud [+-]/.test(e.text) && !/^Desenlace:/.test(e.text) && !/^Mueres el día/.test(e.text) &&
-        !/^Indicio/.test(e.text) && !/^Director/.test(e.text);
+    var lines = state.log.filter(function (e) {
+      if (beforeSet.has(e) || SYSTEM_LOG.test(e.text)) return false;
+      if (['narr', 'info', 'danger'].includes(e.type)) return true;
+      // Parte del contenido guarda su consecuencia narrativa como 'mech':
+      // excluirla dejaba el cartel amarillo vacío o genérico mientras el
+      // texto inferior contaba otra cosa. Las líneas de sistema, fuera;
+      // la narrativa larga, dentro.
+      return e.type === 'mech' && e.text.length > 80;
     }).map(function (e) { return e.text; });
+    // Objetos ganados: la plantilla por objeto se repite y luego el
+    // resumen narrativo la duplica. Con narrativa, la plantilla sobra;
+    // sin narrativa, varios objetos se colapsan en una sola línea.
+    var itemRe = /^Guardas (.+) en la mochila, con el cuidado de quien sabe/;
+    var items = lines.filter(function (l) { return itemRe.test(l); });
+    if (items.length) {
+      var hasNarrative = lines.some(function (l) { return !itemRe.test(l); });
+      lines = lines.filter(function (l) { return !itemRe.test(l); });
+      if (!hasNarrative) {
+        var names = items.map(function (l) { return l.match(itemRe)[1]; });
+        lines.unshift(names.length === 1 ? items[0]
+          : 'Guardas en la mochila ' + names.slice(0, -1).join(', ') +
+            ' y ' + names[names.length - 1] +
+            ', con el cuidado de quien sabe que cualquier objeto puede marcar la diferencia entre salir o quedarse.');
+      }
+    }
+    return lines;
+  }
+  // Desplazamiento que el jugador no eligió (beat, noche, encuentro,
+  // momento del acompañante o vuelta de una intercepción): se narra en el
+  // cartel de consecuencia para que «Ahora» no parezca un teletransporte.
+  function displacementLine(state, moved, beforePlace, intendedGoto) {
+    if (!moved || state.finished || state.dead) return null;
+    var here = placePhrase(state, state.place);
+    var before = beforePlace ? placePhrase(state, beforePlace) : null;
+    function de(x) { return /^el /.test(x) ? 'del ' + x.slice(3) : 'de ' + x; }
+    function a(x) { return /^el /.test(x) ? 'al ' + x.slice(3) : 'a ' + x; }
+    if (moved.intercepted === 'beat') {
+      return state.place === beforePlace
+        ? 'No llegas a salir ' + de(here) + ': algo te retiene ahí antes de que puedas seguir tu camino.'
+        : 'Antes de llegar a donde ibas, el día te desvía y acabas en ' + here + '.';
+    }
+    if (moved.intercepted === 'noche') {
+      return 'La noche te alcanza en ' + here + ' y ya no hay camino que valga hasta decidir dónde cerrar los ojos.';
+    }
+    if (moved.intercepted === 'encuentro') {
+      return 'El encuentro te corta el paso en ' + here + ', antes de que puedas llegar a donde ibas.';
+    }
+    if (moved.intercepted === 'companero') {
+      return 'Te apartan un momento en ' + here + ' antes de que sigas tu camino.';
+    }
+    if (intendedGoto === '__return__' && beforePlace && state.place !== beforePlace) {
+      return 'Retomas el camino y llegas ' + a(here) + '.';
+    }
+    return null;
   }
   function outcomeFallback(opt) {
     var id = opt.id || '';
@@ -1219,8 +1319,9 @@
     if (id.indexOf('observar') === 0) return 'Observas la calle con calma, contando sombras y escuchando el arrastre de la carne muerta, y aunque no descubres nada nuevo, confirmar que sigue ahí también es información.';
     return 'Lo haces y, a simple vista, nada cambia en la habitación, pero el tiempo ha pasado y en una ciudad que se pudre eso también es una consecuencia.';
   }
-  function setOutcome(state, beforeSet, fallback, extraLines) {
-    var lines = (extraLines || []).concat(outcomeLines(state, beforeSet));
+  function setOutcome(state, beforeSet, fallback, extraLines, afterLines) {
+    var lines = (extraLines || []).concat(outcomeLines(state, beforeSet))
+      .concat(afterLines || []);
     state.outcome = lines.length ? lines.join('\n\n') : (fallback || null);
     // Repetir la misma decisión no debe dejar el texto idéntico:
     // se nota que el tiempo ha pasado otra vez.
@@ -1239,6 +1340,8 @@
     if (blocked) throw new Error('Opción bloqueada: ' + blocked);
     var cost = optionCost(state, opt);
     var beforeSceneId = state.sceneId;
+    var beforePlace = state.place;
+    state.aftermath = null;
     rememberScene(state, cur);
     var beforeSet = new Set(state.log);
     var beforeSnap = traceSnapshot(state);
@@ -1262,15 +1365,28 @@
     if (!state.stats.decisiones) state.stats.decisiones = [];
     state.stats.decisiones.push({ day: state.day, label: opt.label });
     var goto = opt.goto;
+    // El efecto «place» de una salida no se aplica hasta llegar: si la
+    // noche, un encuentro o un beat te interceptan, sigues donde estabas
+    // y el texto de la intercepción te sitúa en el lugar real.
+    var deferredPlace = null;
+    function applyDeferred(effects) {
+      if (!effects) return;
+      var rest = [];
+      effects.forEach(function (ef) {
+        if (ef[0] === 'place') deferredPlace = ef[1]; else rest.push(ef);
+      });
+      applyEffects(state, rest);
+    }
     if (opt.check) {
       var ok = runCheck(state, opt.check);
       if (ok) { if (!state.doneOptions) state.doneOptions = {};
         state.doneOptions[beforeSceneId + '|' + (opt.id || '')] = true; }
-      applyEffects(state, ok ? opt.check.successEffects : opt.check.failEffects);
+      applyDeferred(ok ? opt.check.successEffects : opt.check.failEffects);
       goto = ok ? opt.check.successGoto : opt.check.failGoto;
       traceEvent.checkResult = ok ? 'exito' : 'fallo';
     }
-    applyEffects(state, opt.effects);
+    applyDeferred(opt.effects);
+    if (goto === 'encuentro') pushReturn(state, beforeSceneId);
     if (state.dead) { setOutcome(state, beforeSet, null); traceFinish(state, traceEvent, beforeSnap, beforeSet, { result: 'muerte' }); return { scene: currentScene(state) }; }
     var helpLine = companionIntervene(state, opt);
     advanceTime(state, cost);
@@ -1288,7 +1404,7 @@
     if (!opt.combat && state.day >= 1 && state.day < DAWN_DAY && riskBefore.level >= 2 &&
         specialGoto.indexOf(goto) < 0 && !state.nightPending &&
         rngNext(state) < riskBefore.prob * (weatherOf(state).id === 'lluvia' ? 0.75 : weatherOf(state).id === 'tormenta' ? 1.15 : 1)) {
-      state.returnTo = goto || state.sceneId;
+      pushReturn(state, goto);
       state.sinceCombat = 0;
       var warned = riskBefore.exact;
       addLog(state, 'danger', warned
@@ -1296,65 +1412,85 @@
         : 'No ha habido aviso que valga: el ruido te ha delatado y algo sale de las sombras con las manos por delante y la boca abierta.');
       if (warned) state.fear = clamp(state.fear - 4, 0, 100);
       enterScene(state, 'encuentro');
-      setOutcome(state, beforeSet, null, helpLine ? [helpLine] : []);
+      setOutcome(state, beforeSet, null, helpLine ? [helpLine] : [], [
+        'Te corta el paso en ' + placePhrase(state, state.place) +
+        ', de camino a donde ibas, y ya no hay manera de fingir que no te ha visto.']);
       traceFinish(state, traceEvent, beforeSnap, beforeSet, { result: 'encuentro_riesgo',
         risk: { level: riskBefore.level, prob: riskBefore.prob, exact: !!riskBefore.exact } });
       return { scene: currentScene(state) };
     }
     var moved = moveTo(state, goto);
+    if (!moved.intercepted && deferredPlace) state.place = deferredPlace;
+    if (!moved.intercepted && goto && goto !== '__return__' && goto !== 'encuentro') clearReturns(state);
     // Si la escena no cambia (o cambia pero hubo consecuencia narrada),
     // la consecuencia encabeza el texto; si te mueves sin más, la nueva
-    // escena ya es la consecuencia.
+    // escena ya es la consecuencia. Si algo te desvía de tu destino
+    // (beat, noche, encuentro), el desvío se narra: «Ahora» nunca debe
+    // situarte en un sitio sin que el cartel explique cómo llegaste.
+    var disp = displacementLine(state, moved, beforePlace, goto);
     setOutcome(state, beforeSet,
       state.sceneId === beforeSceneId ? outcomeFallback(opt) : null,
-      helpLine ? [helpLine] : []);
+      helpLine ? [helpLine] : [], disp ? [disp] : []);
     traceFinish(state, traceEvent, beforeSnap, beforeSet,
       { result: state.finished ? 'final' : 'escena', goto: goto || null });
     return { scene: currentScene(state) };
   }
 
+  // Pila de retornos: una intercepción dentro de otra no debe perder el
+  // destino original, y salir por un goto fijo limpia lo obsoleto.
+  function pushReturn(state, goto) {
+    if (!state.returnStack) state.returnStack = [];
+    state.returnStack.push(goto || state.sceneId);
+    state.returnTo = state.returnStack[state.returnStack.length - 1];
+  }
+  function clearReturns(state) { state.returnStack = []; state.returnTo = null; }
   function moveTo(state, goto) {
-    if (state.finished || state.dead) return { scene: currentScene(state) };
+    if (state.finished || state.dead) return { scene: currentScene(state), intercepted: null };
     if (goto === '__return__') return returnFromBeat(state, state.place);
-    if (state.day >= DAWN_DAY && ['amanecer_final', 'sintesis', 'final_cura', 'final', 'salida_mateo', 'defensa_refugio', 'trato_militares', 'ritual_parcial', 'ritual_fallido', 'sintesis_fallida', 'cura_parcial', 'datos_sin_cura'].indexOf(goto) < 0) { enterScene(state, 'amanecer_final'); return { scene: currentScene(state) }; }
+    if (state.day >= DAWN_DAY && ['amanecer_final', 'sintesis', 'final_cura', 'final', 'salida_mateo', 'defensa_refugio', 'trato_militares', 'ritual_parcial', 'ritual_fallido', 'sintesis_fallida', 'cura_parcial', 'datos_sin_cura'].indexOf(goto) < 0) { enterScene(state, 'amanecer_final'); return { scene: currentScene(state), intercepted: null }; }
     // La noche manda: si se acabaron las acciones, escena de dormir.
     if (state.nightPending && goto !== 'noche' && state.day < DAWN_DAY) {
-      state.returnTo = goto || state.sceneId;
+      pushReturn(state, goto);
       state.nightPending = false;
       enterScene(state, 'noche');
-      return { scene: currentScene(state) };
+      return { scene: currentScene(state), intercepted: 'noche' };
     }
     var def = originDef(state);
     if (state.day >= 1 && state.day < DAWN_DAY && (state.sinceCombat || 0) >= 14 &&
         def.scenes.encuentro && goto !== 'encuentro' && goto !== 'noche' &&
         ['amanecer_final', 'sintesis', 'final_cura', 'final', 'salida_mateo', 'defensa_refugio', 'trato_militares', 'ritual_parcial', 'ritual_fallido', 'sintesis_fallida', 'cura_parcial', 'datos_sin_cura'].indexOf(goto) < 0) {
-      state.returnTo = goto || state.sceneId;
+      pushReturn(state, goto);
       state.sinceCombat = 0; // huir también cuenta: sin bucle de encuentros
       addLog(state, 'danger', 'La calle lleva demasiado rato en silencio, ese silencio espeso que precede a los gemidos, y de pronto entiendes que algo te ha olido.');
       enterScene(state, 'encuentro');
-      return { scene: currentScene(state) };
+      return { scene: currentScene(state), intercepted: 'encuentro' };
     }
     if (state.companion && !state.flags.companionMoment && state.day >= 1 && state.day < DAWN_DAY &&
         state.day > (state.flags.companionSinceDay || 0) &&
         ['noche','encuentro','sintesis','final_cura','final','amanecer_final'].indexOf(goto) < 0) {
-      state.returnTo = goto || state.sceneId;
+      pushReturn(state, goto);
       enterScene(state, 'companero_momento');
-      return { scene: currentScene(state) };
+      return { scene: currentScene(state), intercepted: 'companero' };
     }
     var beat = directorIntercept(state);
     if (beat && beat !== goto) {
-      state.returnTo = goto || state.sceneId;
+      pushReturn(state, goto);
       enterScene(state, beat);
-      return { scene: currentScene(state) };
+      return { scene: currentScene(state), intercepted: 'beat' };
     }
     enterScene(state, goto || state.sceneId);
-    return { scene: currentScene(state) };
+    return { scene: currentScene(state), intercepted: null };
   }
   // Salida de una escena interceptada / nocturna: vuelve a donde ibas.
   function returnFromBeat(state, fallback) {
-    var dest = state.returnTo || fallback;
-    state.returnTo = null;
-    return moveTo(state, dest);
+    var stack = state.returnStack || [];
+    var dest = stack.length ? stack.pop() : (state.returnTo || fallback || state.place);
+    state.returnStack = stack;
+    state.returnTo = stack.length ? stack[stack.length - 1] : null;
+    var moved = moveTo(state, dest);
+    // Si al volver intercepta otra cosa, esa intercepción manda y su
+    // destino queda en la pila; si no, el retorno se ha consumido.
+    return moved;
   }
 
   function sleep(state, quality) {
@@ -1366,6 +1502,8 @@
     if (quality !== 'intemperie') state.health = clamp(state.health + 6, 0, 100);
     state.day += 1;
     state.actionsLeft = state.actionsPerDay;
+    state.nightBonus = 0;
+    state.nightPending = false;
     state.flags.horaVista = false;
     // El ruido se enfría un poco; la infección, no.
     Object.keys(state.places).forEach(function (id) { state.places[id].noise = Math.max(0, state.places[id].noise - 2); });
@@ -1608,6 +1746,7 @@
     };
   }
   function resolveCombat(state, combat) {
+    var beforePlace = state.place;
     var beforeSet = new Set(state.log);
     var beforeSnap = traceSnapshot(state);
     var traceEvent = { t: 'combate', day: state.day, phase: phaseOf(state),
@@ -1655,10 +1794,21 @@
       return { outcome: outcome, scene: currentScene(state) };
     }
     var moved = moveTo(state, goto);
+    if (!moved.intercepted && goto && goto !== '__return__') clearReturns(state);
+    state.aftermath = { sceneId: state.sceneId, place: state.place, day: state.day,
+      result: outcome.result, main: main ? main.id : null };
+    var afterCombat = [];
+    var dispCombat = displacementLine(state, moved, beforePlace, goto);
+    if (dispCombat) afterCombat.push(dispCombat);
+    else if (state.place !== beforePlace) {
+      afterCombat.push('Sales de ' + placePhrase(state, beforePlace) +
+        ' y acabas en ' + placePhrase(state, state.place) +
+        ', con el encuentro todavía zumbándote en los oídos.');
+    }
     setOutcome(state, beforeSet,
       outcome.result === 'victoria' ? 'Sales del encuentro entero. El corazón, en cambio, tarda un buen rato en enterarse de que el peligro ya ha pasado y sigue golpeando como si el muerto siguiera delante.' :
       outcome.result === 'parcial' ? 'Sales de esta tocado y sin aliento, porque no ha sido una victoria, sino una prórroga que la horda te ha concedido sin querer.' :
-      'El muerto te alcanza. Sales como puedes, arañado y temblando, que en esta ciudad ya es decir mucho, y su gemido te sigue media calle más de lo que debería.', pending);
+      'El muerto te alcanza. Sales como puedes, arañado y temblando, que en esta ciudad ya es decir mucho, y su gemido te sigue media calle más de lo que debería.', pending, afterCombat);
     traceFinish(state, traceEvent, beforeSnap, beforeSet, { result: outcome.result,
       meters: traceClone(combat.meters), threat: combat.threat,
       threatThreshold: combat.threatThreshold,
@@ -1974,6 +2124,102 @@
     return L.join('\n');
   }
 
+
+  // Log resumido para pegar entero en un mensaje: misma auditoría que el
+  // crudo, una línea por decisión. El crudo puede pasar de 250 KB y
+  // WhatsApp lo corta; este debe caber sin perder lo diagnosticable.
+  function exportSummaryLog(state, meta) {
+    meta = meta || {};
+    traceEnsure(state);
+    var def = originDef(state);
+    var L = [];
+    function line(x) { L.push(x == null ? '' : String(x)); }
+    function short(x, n) {
+      var t = String(x == null ? '' : x).replace(/\s+/g, ' ').trim();
+      return t.length > (n || 70) ? t.slice(0, (n || 70) - 1) + '…' : t;
+    }
+    function changes(diff) {
+      diff = diff || {};
+      var parts = [];
+      if (diff.day) parts.push('día ' + diff.day[0] + '→' + diff.day[1]);
+      if (diff.place) parts.push('lugar ' + diff.place[0] + '→' + diff.place[1]);
+      if (diff.sceneId) parts.push('escena→' + diff.sceneId[1]);
+      if (diff.itemsGained) parts.push('+' + diff.itemsGained.join(',+'));
+      if (diff.itemsLost) parts.push('-' + diff.itemsLost.join(',-'));
+      if (diff.knowledge) Object.keys(diff.knowledge).forEach(function (k) {
+        parts.push('sabe:' + k + ' ' + (diff.knowledge[k][0] || 0) + '→' + diff.knowledge[k][1]);
+      });
+      if (diff.prepared) Object.keys(diff.prepared).forEach(function (k) {
+        if (diff.prepared[k][1]) parts.push('preparado:' + k);
+      });
+      if (diff.cure) Object.keys(diff.cure).forEach(function (k) {
+        if (diff.cure[k][1]) parts.push('hilo:' + k);
+      });
+      if (diff.npcs) Object.keys(diff.npcs).forEach(function (id) {
+        var c = diff.npcs[id];
+        if (c.alive && c.alive[1] === false) parts.push('muere:' + id);
+        if (c.met && c.met[1]) parts.push('conoce:' + id);
+        if (c.companion && c.companion[1]) parts.push('acompaña:' + id);
+      });
+      if (diff.health) parts.push('salud ' + diff.health[0] + '→' + diff.health[1]);
+      if (diff.ending) parts.push('FINAL ' + diff.ending.id);
+      return parts.length ? ' | ' + parts.join(' · ') : '';
+    }
+    line('QUE VIENEN - LOG RESUMIDO v1');
+    line('build=' + BUILD + ' | semilla=' + state.seed + ' | origen=' + state.origin +
+      ' | final=' + (state.ending ? state.ending.id + ' («' + state.ending.title + '»)' : 'sin_final') +
+      ' | dia_final=' + state.day + ' | muerto=' + !!state.dead +
+      ' | traza_parcial=' + !!state.tracePartial);
+    line('personaje=' + state.profession + ' | rasgos=' + state.traits.join(',') +
+      ' | vinculo=' + state.bond + ' | acompanante=' + (state.companion || 'ninguno'));
+    line('rutas: ' + routeIdsOf(def).map(function (id) {
+      var plan = state.routePlan && state.routePlan[id];
+      return id + '=' + (plan ? plan.mode + '(día ' + plan.day + ')' : '?');
+    }).join(' · '));
+    if (state.tracePartial) line('AVISO: traza parcial (partida migrada).');
+    line('[TRAZA RESUMIDA]');
+    (state.trace || []).forEach(function (ev) {
+      if (ev.t === 'inicio') { line('#' + ev.seq + ' INICIO día 0 ' + (ev.snapshot && ev.snapshot.sceneId)); return; }
+      if (ev.t === 'inicio_migrado') {
+        line('#' + ev.seq + ' INICIO_MIGRADO día ' + ev.day + ' | decisiones previas: ' +
+          (ev.decisionesPrevias || []).map(function (d) { return 'd' + d.day + ' ' + short(d.label, 40); }).join(' · '));
+        return;
+      }
+      if (ev.t === 'combate') {
+        line('#' + ev.seq + ' d' + ev.day + ' ' + ev.phase + ' COMBATE ' +
+          (ev.scene && ev.scene.id) + '@' + (ev.scene && ev.scene.place) +
+          ' «' + short(ev.enemy, 40) + '» → ' + ev.result +
+          (ev.main ? ' (' + ev.main.id + ' ' + ev.main.level + ')' : '') +
+          ' amenaza ' + ev.threat + '/' + ev.threatThreshold +
+          ' → ' + (ev.sceneAfter ? ev.sceneAfter.id + '@' + ev.sceneAfter.place : '?') +
+          changes(ev.diff));
+        return;
+      }
+      var blocked = (ev.offered || []).filter(function (o) { return o.blocked; })
+        .map(function (o) { return o.id; });
+      line('#' + ev.seq + ' d' + ev.day + ' ' + ev.phase + ' ' +
+        (ev.scene && ev.scene.id) + '@' + (ev.scene && ev.scene.place) +
+        ' → ' + (ev.chosen && ev.chosen.id) + ' «' + short(ev.chosen && ev.chosen.label, 55) + '»' +
+        (ev.checkResult ? ' chequeo=' + ev.checkResult : '') +
+        ' [' + (ev.result || '') + ']' +
+        (blocked.length ? ' bloqueadas:' + blocked.join(',') : '') +
+        ' → ' + (ev.sceneAfter ? ev.sceneAfter.id + '@' + ev.sceneAfter.place +
+          ' d' + ev.sceneAfter.day + ' ' + ev.sceneAfter.phase : '?') +
+        changes(ev.diff));
+    });
+    line('[AUDITORIA_FINALES]');
+    auditRoutes(state).forEach(function (r) {
+      line(r.id + ': ' + r.status + ' | conocimiento ' + r.knowledge + '/' + r.knowledgeNeeded +
+        ' | falta=' + (r.falta == null ? 'sin_auditoria' : JSON.stringify(r.falta)));
+    });
+    line('[ANOMALIAS]');
+    var anomalies = traceAnomalies(state);
+    if (!anomalies.length) line('Sin anomalías automáticas.');
+    else anomalies.forEach(function (a) { line('- ' + a); });
+    line('[FIN_DEL_LOG_RESUMIDO]');
+    return L.join('\n');
+  }
+
   // Diario de indicios e hilos + relaciones, para la interfaz.
   function diary(state) {
     var def = originDef(state);
@@ -1993,7 +2239,7 @@
           look: conceal(state, cast.look || def.npcs[id].look || ''), fear: state.npcs[id].trust >= 60 ? conceal(state, narrate(state, def.npcs[id].fear || '')) : '' };
       });
     var comp = companionInfo(state);
-    return { weather: weatherOf(state), clues: state.clues.map(function (c) { return conceal(state, narrate(state, c)); }), thread: thread,
+    return { weather: weatherOf(state), clues: state.clues.map(function (c) { return conceal(state, c); }), thread: thread,
       bond: state.bond && BONDS[state.bond] ? BONDS[state.bond] : null,
       reputation: reputation(state),
       rumors: (state.rumors || []).filter(function (r) { return r.known; }).map(function (r) { return { text: conceal(state, narrate(state, r.text)), known: true }; }),
@@ -2017,6 +2263,9 @@
     if (s.pendingOutcome === undefined) s.pendingOutcome = null;
     if (s.prevOutcome === undefined) s.prevOutcome = null;
     if (s.prevScene === undefined) s.prevScene = null;
+    if (s.nightBonus === undefined) s.nightBonus = 0;
+    if (s.aftermath === undefined) s.aftermath = null;
+    if (!Array.isArray(s.returnStack)) s.returnStack = s.returnTo ? [s.returnTo] : [];
     if (s.chapterSeenDay === undefined) s.chapterSeenDay = null;
     if (s.sinceCombat === undefined) s.sinceCombat = 0;
     if (s.stats && !s.stats.decisiones) s.stats.decisiones = [];
@@ -2080,6 +2329,12 @@
         s.stats.lastHelp = narrate(s, s.stats.lastHelp);
       }
     }
+    if (!s.cluesNarrated) {
+      // Indicios antiguos guardados con nombres canónicos: se reescriben
+      // una sola vez con el reparto de esta partida.
+      s.clues = (s.clues || []).map(function (c) { return narrate(s, c); });
+      s.cluesNarrated = true;
+    }
     traceEnsure(s, true);
     return s;
   }
@@ -2097,14 +2352,15 @@
     sleep: sleep, die: die, finish: finish, summary: summary,
     serialize: serialize, deserialize: deserialize, addLog: addLog,
     applyEffects: applyEffects, setCompanion: setCompanion, hasTag: hasTag, rngNext: rngNext, pick: pick,
-    npcName: npcName, placeName: placeName, itemName: itemName, diary: diary,
+    npcName: npcName, placeName: placeName, placePhrase: placePhrase, itemName: itemName, diary: diary,
     BONDS: BONDS, ROLE_VARIANTS: ROLE_VARIANTS, narrate: narrate, castOf: castOf,
     firstName: firstName, companionInfo: companionInfo, optionIcon: optionIcon,
     optionRisk: optionRisk, RISK_PROB: RISK_PROB, reputation: reputation, chapterOf: chapterOf, CHAPTERS: CHAPTERS,
     LAST_DAY: LAST_DAY, DAWN_DAY: DAWN_DAY, weatherOf: weatherOf, WEATHERS: WEATHERS,
     know: know, knowLevel: knowLevel, learn: learn, conceal: conceal,
     routeMode: routeMode, routeDirect: routeDirect, routeDay: routeDay, generateRoutePlan: generateRoutePlan,
-    BUILD: BUILD, exportLog: exportLog, auditRoutes: auditRoutes, traceAnomalies: traceAnomalies,
+    BUILD: BUILD, exportLog: exportLog, exportSummaryLog: exportSummaryLog,
+    auditRoutes: auditRoutes, traceAnomalies: traceAnomalies,
   };
   root.QueVienen4 = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

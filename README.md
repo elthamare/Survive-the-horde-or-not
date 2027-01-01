@@ -102,6 +102,7 @@ node test/art.test.js      # imágenes generadas, prioridad de ilustración y vi
 node test/audio.test.js    # WebAudio simulado: eventos, gemidos presentes, silencio/volumen
 node test/style.test.js    # guía de estilo §17: frases completas, sin patrones robóticos en descripciones
 node test/log.test.js      # log en crudo, traza persistida/migrada y trato con el oficial
+node test/presentation.test.js # presentación definitiva: cartel/«Ahora» situados, noche, indicios, log resumido
 ```
 
 ## Feedback del 1 de enero de 2027 (tras pasarse meteorito/helicóptero)
@@ -169,3 +170,15 @@ node test/log.test.js      # log en crudo, traza persistida/migrada y trato con 
   cuaderno de Elena incluido) y qué pierdes al entregarla. Saberlo a
   medias sin prueba no basta: hace falta comprenderlo del todo, traer
   la prueba o llevar un pase firmado.
+
+## Versión definitiva v56 (1 de enero de 2027)
+
+- Presentación de escena coherente: el cartel amarillo narra también
+  los desvíos (beat, noche, encuentro) y el «Ahora» se regenera desde
+  el lugar/día/fase reales, con el después del combate y encabezado
+  situado. Noche sin retroceso de fase, indicios con nombre de
+  variante y plantilla de objetos sin duplicar. Detalle en
+  `DISENO-4.0.md` §22.
+- Botón **«Copiar log resumido»** junto al crudo: una línea por
+  decisión y combate, con auditoría de finales y anomalías, para
+  pegarse entero en un mensaje.

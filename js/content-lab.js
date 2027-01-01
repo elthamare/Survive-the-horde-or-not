@@ -1208,7 +1208,7 @@
     art: function (s) { return { priority: 'peligro', actors: [], ono: '¡GRRR…!', bubble: null }; },
     text: function (s) {
       var seguro = s.flags.casaBarricada && s.place === 'casa' || s.place === 'colegio' || s.place === 'bar' || s.flags.refugioFarmacia && s.place === 'farmacia';
-      return 'La noche cae de golpe sobre la ciudad cercada y las calles cambian de dueño, porque en la oscuridad los gemidos se escuchan antes de ver de dónde vienen. ' +
+      return 'La noche cae de golpe sobre la ciudad cercada y te alcanza en ' + E.placePhrase(s, s.place) + ', porque en la oscuridad los gemidos se escuchan antes de ver de dónde vienen. ' +
         (seguro ? 'Donde estás puedes dormir con la puerta cerrada y alguien de guardia al otro lado, y tu cuerpo lo sabe, porque empieza a apagarse solo en cuanto te sientas.' :
           'Donde estás no es un buen sitio para dormir: fuera, los ruidos ya no son de gente viva. Dormir aquí es una apuesta contra la horda, y aguantar despierto hasta el amanecer es otra todavía peor.') +
         ' Cuando amanezca será el día ' + (s.day + 1) + (s.day + 1 >= 7 ? ', el amanecer en el que todo se decide de una vez.' : ' de una ciudad que cada mañana amanece un poco menos ciudad.') +
@@ -1223,7 +1223,7 @@
         { id: 'dormir', label: seguro ? 'Dormir aquí, a salvo' : 'Dormir aquí, sea lo que sea', cost: 0, goto: '__return__',
           effects: [['sleep', seguro ? 'seguro' : (s.place === 'casa' || s.place === 'farmacia' ? 'regular' : 'intemperie')]] },
       ];
-      if (s.day < 6) o.push({ id: 'seguir_despierto', label: 'Seguir despierto unas horas más (miedo y errores)', cost: 0, goto: '__return__',
+      if (s.day < 6 && s.flags.nocheRobada !== s.day) o.push({ id: 'seguir_despierto', label: 'Seguir despierto unas horas más (miedo y errores)', cost: 0, goto: '__return__',
         effects: [['actions', 4], ['fear', 12], ['tired', 20], ['health', -4, 'Tu cuerpo, exhausto y sin dormir, dijo basta en mitad de la noche y te obligó a sentarte contra la pared.'], ['log', 'mech', 'Le robas unas horas a la noche a fuerza de café frío y de miedo, y cada ruido de la calle te mantiene despierto un poco más; mañana tu cuerpo te pasará la factura entera.']] });
       return o;
     },
@@ -1246,7 +1246,7 @@
   SCENES.beat_brote = {
     title: 'Pero… el brote', place: 'calle',
     art: { priority: 'peligro', actors: ['zombi'], ono: '¡GRRR! ¡CORRE!', bubble: null },
-    text: 'Amanece el primer día del brote y la ciudad ya no finge normalidad. En la esquina, un hombre con la gorra de la planta se abalanza sobre un repartidor que grita que lo conoce, que es su primo y que le suelte, por favor. Pero ya no es su primo: es carne muerta con la cara de su primo, y muerde sin prisa y sin hambre, como quien cumple un encargo. La gente echa a correr en todas direcciones y tú estás demasiado cerca para fingir que no lo has visto.',
+    text: 'El brote estalla en plena calle y la ciudad ya no finge normalidad. En la esquina, un hombre con la gorra de la planta se abalanza sobre un repartidor que grita que lo conoce, que es su primo y que le suelte, por favor. Pero ya no es su primo: es carne muerta con la cara de su primo, y muerde sin prisa y sin hambre, como quien cumple un encargo. La gente echa a correr en todas direcciones y tú estás demasiado cerca para fingir que no lo has visto.',
     options: [
       combatOpt('pelea_brote', 'Interponerte: empujar, golpear, lo que sea', 1, {
         enemy: 'El primer zombi, a plena luz', pulses: 7, noisePlace: 'calle', noise: 3,
@@ -1392,7 +1392,7 @@
     },
   };
   SCENES.beat_sara = {
-    title: 'Por lo tanto… Sara te busca', place: 'bar',
+    title: 'Por lo tanto… Sara te busca', place: null,
     art: { priority: 'npc', actors: ['sara'], ono: null, bubble: 'Te he estado buscando. Escucha.' },
     text: function (s) {
       return 'Sara te encuentra donde estés, con la libreta empapada por la humedad de la calle y la grabadora en alto, como una antorcha pequeña. ' +
@@ -1660,12 +1660,15 @@
   };
 
   SCENES.encuentro = {
-    title: '¡Que vienen!', place: 'calle',
+    title: '¡Que vienen!', place: null,
     art: { priority: 'peligro', actors: ['zombi'], ono: '¡GRRR!', bubble: null },
-    text: 'El silencio de la calle se rompe por el sitio equivocado: entre dos coches abandonados, una figura se incorpora con la lentitud pesada de quien ya no tiene prisa porque ya no tiene nada que perder. Levanta la cabeza, husmea el aire con la boca entreabierta y sabes que te ha olido. Con eso no hay negociación posible, solo queda moverse, y moverse rápido.',
-    options: [
+    text: function (s) {
+      return 'El silencio de ' + E.placePhrase(s, s.place) +
+        ' se rompe por el sitio equivocado: una figura se incorpora con la lentitud pesada de quien ya no tiene prisa porque ya no tiene nada que perder. Levanta la cabeza, husmea el aire con la boca entreabierta y sabes que te ha olido. Con eso no hay negociación posible, solo queda moverse, y moverse rápido.';
+    },
+    options: function (s) { return [
       combatOpt('pelea_encuentro', 'Plantarte: empujar, golpear, esquivar, huir', 0, {
-        enemy: 'Un zombi que te ha olido', pulses: 8, noisePlace: 'calle', noise: 2,
+        enemy: 'Un zombi que te ha olido', pulses: 8, noisePlace: s.place, noise: 2,
         actions: [{ id: 'empujon', partial: 4, total: 7 }, { id: 'cuerpo', partial: 5, total: 9 },
           { id: 'esquiva', partial: 4, total: 7 }, { id: 'huida', partial: 4, total: 8 }],
         winGoto: '__return__', partialGoto: '__return__', loseGoto: '__return__',
@@ -1679,7 +1682,7 @@
           successGoto: '__return__', failGoto: '__return__',
           successEffects: [['fear', 8], ['tired', 10], ['log', 'narr', 'Corres hasta que el gruñido se queda atrapado en otra calle y solo se escucha tu respiración; hoy, al menos, tus piernas han hecho bien su trabajo.']],
           failEffects: [['health', -12, 'Su mano muerta se cerró sobre tu mochila y tiró de ti hacia atrás con una fuerza que no parecía de un cuerpo roto.'], ['fear', 14], ['log', 'danger', 'Consigues soltarte dejando media mochila entre sus manos muertas, y mientras corres te duele todo el cuerpo. El orgullo también, pero ese no sangra.']] } },
-    ],
+    ]; },
   };
 
   // ================= DIRECTOR =================

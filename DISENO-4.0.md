@@ -883,3 +883,75 @@ en los tres orígenes:
   la cura, a apagar lo que cayó o al contrahechizo.
 - Lo que no prueba nada ya no compra paso: los frascos de Lucía y el
   recipiente vacío salen de la lista de pruebas.
+
+## 22. Presentación definitiva y log resumido (v56, 1 de enero de 2027)
+
+Última modificación pedida por Ithmn tras pegar el log de una partida
+laboratorio (semilla 65427477): el cartel amarillo indicaba bien el
+resultado, pero el texto inferior a veces no cuadraba con la escena o
+con el resultado —salía del hospital y tras un combate el texto le
+situaba otra vez en el hospital—. Con esto queda la **versión
+definitiva**, sin capas nuevas.
+
+### Causa
+
+El «Ahora» se regeneraba desde la escena, pero tres cosas lo
+descuadraban: (1) si seguías en la misma escena se resumía a la primera
+frase de la descripción, estática y anterior a la acción; (2) las
+intercepciones (beat del director, noche, encuentro por riesgo,
+momento del acompañante) cambiaban escena y lugar sin que el cartel
+narrara el desplazamiento, así que registrar el polígono terminaba en
+la calle o salir del hospital acababa retenido dentro sin explicación;
+(3) el efecto «place» de una salida se aplicaba antes de interceptar,
+con lo que la noche o el encuentro ya te situaban en el destino sin
+haber llegado. A eso se sumaban un único `returnTo` que quedaba
+obsoleto o se sobrescribía, y consecuencias narrativas guardadas como
+líneas mecánicas que el cartel excluía.
+
+### Cómo queda la presentación
+
+- **Cartel amarillo (consecuencia)**: consecuencia primero y situación
+  después. Si algo te desvía, lo narra («No llegas a salir del
+  hospital…», «Antes de llegar a donde ibas, el día te desvía y acabas
+  en la calle», «Te corta el paso en…»). Incluye la narrativa larga
+  aunque el contenido la guarde como línea mecánica y colapsa la
+  plantilla de objetos: preparar la mochila ya no repite «Guardas X en
+  la mochila…» por objeto antes del resumen.
+- **«Ahora»**: regenerado siempre desde el lugar/día/fase reales tras
+  la acción, con encabezado situado («Ahora · título · lugar · día X,
+  fase») también en la franja resumen. Si sigues en la misma escena,
+  muestra las frases que han cambiado respecto a la descripción
+  anterior; tras un combate añade el después según el resultado
+  (victoria/parcial/derrota) nombrando el lugar real, en vez de repetir
+  la descripción de antes como si nada hubiera pasado.
+- **«Antes» en gris**: conserva título, lugar y día de la descripción
+  anterior, plegada, nunca mezclada con la vigente.
+- **Encuentro y noche** nombran el lugar real donde estás (ya no fuerzan
+  calle ni callejón); los beats «te encuentra donde estés» no imponen
+  lugar; brote/señal ya no narran una hora que puede no ser la fase.
+- **Retornos**: pila de destinos en vez de un hueco único; salir por un
+  goto fijo limpia lo obsoleto y entrar en un encuentro explícito fija
+  su retorno.
+- **Noche**: seguir despierto roba horas sin retroceder la fase a
+  anochecer (las acciones robadas cuentan como gastadas), no se puede
+  robar dos veces la misma noche y dormir resetea el bonus. Dormir en
+  la residencia o la cochera ya no cuenta como intemperie.
+- **Indicios** se guardan ya con el nombre de la variante («El marido
+  de Rosa…», «Manuel vio…»), con migración única de guardados antiguos;
+  compatibilidad de partidas intacta.
+
+### Log resumido
+
+Junto a «Copiar log de la partida» (crudo, como estaba) hay **«Copiar
+log resumido (para pegar en un mensaje)»**: cabecera con build,
+semilla, origen y final, personaje, rutas en una línea, una línea por
+decisión y por combate con día/fase/escena@lugar/elección/cambios
+clave, auditoría de finales y anomalías. Pensado para pegarse entero
+en un mensaje de WhatsApp, que cortaba el crudo. El último resumen
+también se puede recopiar desde la portada.
+
+Regresiones en `test/presentation.test.js`: semilla de Ithmn, salida
+del hospital retenida por beat, combate en cada resultado con «Ahora»
+coincidiendo en lugar/día/fase, encuentro dentro de un edificio, noche
+sin retroceso en los tres orígenes, indicios con variante, log
+resumido completo y corto, migración de guardados y UI.

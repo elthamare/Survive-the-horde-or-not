@@ -9,7 +9,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var state = null, combat = null, combatRaf = null, combatStart = 0, combatLastFrame = 0;
   var practice = false, practiceState = null;
-  var exportFallbackVisible = false, exportFeedback = '';
+  var exportFallbackVisible = false, exportFeedback = '', exportSummary = false;
   var settings = { textSize: 1, wideWindow: false, sound: true, vibrate: true };
   try { Object.assign(settings, JSON.parse(localStorage.getItem('qv4-settings') || '{}')); } catch (e) {}
   if (settings.textBig) settings.textSize = 2;
@@ -37,6 +37,8 @@
         // su propia clave: cerrar en la pantalla final no debe perderlo.
         try { localStorage.setItem('qv4-last-log', E.exportLog(state, {
           exportedAt: new Date().toISOString(), settings: settings })); } catch (e2) {}
+        try { localStorage.setItem('qv4-last-log-summary', E.exportSummaryLog(state, {
+          exportedAt: new Date().toISOString(), settings: settings })); } catch (e3) {}
         localStorage.removeItem(SAVE_KEY);
       } else localStorage.setItem(SAVE_KEY, E.serialize(state));
     } catch (e) {}
@@ -173,9 +175,12 @@
       }).catch(fallback);
     } else fallback();
   }
-  function copyRunLog() {
+  function copyRunLog(summary) {
     if (!state) return;
-    var text = E.exportLog(state, { exportedAt: new Date().toISOString(), settings: settings });
+    exportSummary = !!summary;
+    var text = summary
+      ? E.exportSummaryLog(state, { exportedAt: new Date().toISOString(), settings: settings })
+      : E.exportLog(state, { exportedAt: new Date().toISOString(), settings: settings });
     copyTextToClipboard(text);
   }
 
@@ -196,7 +201,8 @@
       ' · 🎒 ' + state.items.length + '</span>';
     $('scene-title').textContent = sc.title;
     var txt = $('scene-text');
-    var sceneKey = sc.id + '|' + state.day + '|' + (sc.outcome || '');
+    var sceneKey = sc.id + '|' + state.day + '|' + state.place + '|' +
+      (sc.outcome || '') + '|' + (sc.text || '');
     var isNewScene = sceneKey !== render._sceneKey;
     if (isNewScene) render._sceneKey = sceneKey;
     render._scene = sc;
@@ -207,7 +213,8 @@
     // pegadas como si fueran una sola.
     $('scene-text-body').textContent = sc.outcome || sc.text;
     $('scene-text-body').scrollTop = 0;
-    $('scene-text-kicker').textContent = (sc.outcome ? 'Lo que acaba de pasar · ' : 'Ahora · ') + sc.title;
+    $('scene-text-kicker').textContent = (sc.outcome ? 'Lo que acaba de pasar · ' : 'Ahora · ') +
+      sc.title + ' · ' + (sc.placeName || state.place) + ' · día ' + state.day + ', ' + phase;
     $('scene-text-chev').textContent = '▸ leer en grande';
     txt.classList.add('compact');
     txt.setAttribute('aria-expanded', 'false');
@@ -232,8 +239,14 @@
       copyBtn.id = 'btn-copy-log';
       copyBtn.className = 'opt-btn copy-log-btn';
       copyBtn.innerHTML = '<span class="num">📋</span>Copiar log de la partida';
-      copyBtn.onclick = function () { sfx('recoger'); vibrate(15); copyRunLog(); };
+      copyBtn.onclick = function () { sfx('recoger'); vibrate(15); copyRunLog(false); };
       opts.appendChild(copyBtn);
+      var copySummaryBtn = document.createElement('button');
+      copySummaryBtn.id = 'btn-copy-log-summary';
+      copySummaryBtn.className = 'opt-btn copy-log-btn';
+      copySummaryBtn.innerHTML = '<span class="num">🧾</span>Copiar log resumido (para pegar en un mensaje)';
+      copySummaryBtn.onclick = function () { sfx('recoger'); vibrate(15); copyRunLog(true); };
+      opts.appendChild(copySummaryBtn);
       if (exportFeedback) {
         var fb = document.createElement('div');
         fb.className = 'export-feedback';
@@ -245,8 +258,12 @@
         ta.id = 'export-log-text';
         ta.className = 'export-log-text';
         ta.readOnly = true;
-        ta.value = E.exportLog(state, { exportedAt: new Date().toISOString(), settings: settings });
-        ta.setAttribute('aria-label', 'Log de la partida en crudo, listo para copiar');
+        ta.value = exportSummary
+          ? E.exportSummaryLog(state, { exportedAt: new Date().toISOString(), settings: settings })
+          : E.exportLog(state, { exportedAt: new Date().toISOString(), settings: settings });
+        ta.setAttribute('aria-label', exportSummary
+          ? 'Log resumido de la partida, listo para copiar'
+          : 'Log de la partida en crudo, listo para copiar');
         opts.appendChild(ta);
       }
     } else {
@@ -769,10 +786,14 @@
       html += '<section class="scene-block outcome"><h3>Lo que acaba de pasar</h3>' +
         sceneParagraphs(sc.outcome, false) + '</section>';
     }
-    html += '<section class="scene-block now"><h3>Ahora · ' + esc(sc.title) + '</h3>' +
+    html += '<section class="scene-block now"><h3>Ahora · ' + esc(sc.title) +
+      ' · ' + esc(sc.placeName || state.place) + ' · día ' + state.day + ', ' +
+      esc(sc.phase || E.phaseOf(state)) + '</h3>' +
       sceneParagraphs(sc.text, true) + '</section>';
     if (sc.previous && sc.previous.text) {
       html += '<details class="scene-previous"><summary>Antes · ' + esc(sc.previous.title) +
+        (sc.previous.placeName ? ' · ' + esc(sc.previous.placeName) : '') +
+        (sc.previous.day != null ? ' · día ' + sc.previous.day : '') +
         ' (descripción anterior)</summary><div class="scene-previous-text">' +
         sceneParagraphs(sc.previous.text, false) + '</div></details>';
     }
@@ -892,7 +913,7 @@
       '<div class="set-row"><b>Vibración:</b>' +
       '<button data-set="vibrate" data-val="1" class="' + (settings.vibrate ? 'sel' : '') + '">Sí</button>' +
       '<button data-set="vibrate" data-val="0" class="' + (!settings.vibrate ? 'sel' : '') + '">No</button></div>' +
-      '<p>Al terminar, sea como sea, podrás <b>copiar el log de la partida</b> en crudo para pegarlo y revisarlo: por dónde pasaste, qué se te ofreció, qué elegiste y qué cambió. Si algo te chirría, ese log es la mejor forma de contármelo.</p>' +
+      '<p>Al terminar, sea como sea, podrás <b>copiar el log de la partida</b> para pegarlo y revisarlo: el resumido cabe en un mensaje y el crudo lo guarda todo. Si algo te chirría, ese log es la mejor forma de contármelo.</p>' +
       '<p>Lo que no sabes todavía no aparece en ningún sitio: ni en las opciones, ni en el diario, ni aquí.</p>';
   }
   function bindSettings() {
@@ -953,6 +974,26 @@
   };
   try {
     var lastLog = localStorage.getItem('qv4-last-log');
+    var lastSummary = localStorage.getItem('qv4-last-log-summary');
+    if (lastSummary && $('btn-last-log-summary')) {
+      $('btn-last-log-summary').classList.remove('hidden');
+      $('btn-last-log-summary').onclick = function () {
+        var text = localStorage.getItem('qv4-last-log-summary') || '';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            $('btn-last-log-summary').textContent = '🧾 Log resumido copiado ✓';
+          }).catch(function () {
+            openModal('Log resumido de la última partida',
+              '<p>Selecciona el texto y cópialo a mano:</p>' +
+              '<textarea class="export-log-text" readonly>' + esc(text) + '</textarea>');
+          });
+        } else {
+          openModal('Log resumido de la última partida',
+            '<p>Selecciona el texto y cópialo a mano:</p>' +
+            '<textarea class="export-log-text" readonly>' + esc(text) + '</textarea>');
+        }
+      };
+    }
     if (lastLog) {
       $('btn-last-log').classList.remove('hidden');
       $('btn-last-log').onclick = function () {

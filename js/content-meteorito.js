@@ -973,7 +973,10 @@
   SCENES.encuentro = {
     title: 'Te ha oído', place: null,
     art: art('peligro', ['zombi1'], 'zombi1', '¡GRRR!', null),
-    text: 'El ruido te ha delatado y, de entre las sombras, sale una figura de carne muerta que camina hacia el brillo del bosque y, de paso, hacia ti. Su gemido marca un ritmo torcido y no hay tiempo de pensar, solo de moverse antes de que sus manos te alcancen.',
+    text: function (s) {
+      return 'El ruido te ha delatado en ' + E.placePhrase(s, s.place) +
+        ' y, de entre las sombras, sale una figura de carne muerta que camina hacia el brillo del bosque y, de paso, hacia ti. Su gemido marca un ritmo torcido y no hay tiempo de pensar, solo de moverse antes de que sus manos te alcancen.';
+    },
     options: function (s) {
       var spec = function (enemy, pulses) {
         return { enemy: enemy, pulses: pulses, noisePlace: s.place, noise: 2, actions: acts(s, false),
@@ -994,14 +997,14 @@
     title: 'Cae la noche', place: null,
     art: art('peligro', ['zombi2'], 'zombi2', '¡GRRR…!', null),
     text: function (s) {
-      var seguro = (s.flags.casaBarricada && s.place === 'casa') || s.place === 'colegio' || s.place === 'bar' || (s.flags.refugioFarmacia && s.place === 'farmacia');
-      return 'La noche cae de golpe y la ciudad cambia de dueño. Las calles se llenan de gemidos, el brillo violeta del bosque late más fuerte en la oscuridad y las siluetas de los muertos derivan hacia los pinos como una marea lenta. Tú tienes que decidir dónde cerrar los ojos. ' +
+      var seguro = (s.flags.casaBarricada && s.place === 'casa') || s.place === 'colegio' || s.place === 'bar' || s.place === 'residencia' || s.place === 'cochera' || (s.flags.refugioFarmacia && s.place === 'farmacia');
+      return 'La noche cae de golpe y te alcanza en ' + E.placePhrase(s, s.place) + '. Las calles se llenan de gemidos, el brillo violeta del bosque late más fuerte en la oscuridad y las siluetas de los muertos derivan hacia los pinos como una marea lenta. Tú tienes que decidir dónde cerrar los ojos. ' +
         (seguro ? 'Donde estás puedes dormir con la puerta cerrada y alguien montando guardia al otro lado de la barricada, y tu cuerpo lo sabe antes que tú, porque empieza a apagarse solo.' :
           'Donde estás no es un buen sitio para dormir y lo sabes en cuanto escuchas los arañazos y los gemidos que ya no son de gente. Dormir aquí es una apuesta contra la horda, pero seguir despierto hasta caer rendido puede ser otra apuesta peor.') +
         ' Mañana será el día ' + (s.day + 1) + (s.day + 1 >= 7 ? ': el amanecer del desenlace.' : '.');
     },
     options: function (s) {
-      var seguro = (s.flags.casaBarricada && s.place === 'casa') || s.place === 'colegio' || s.place === 'bar' || (s.flags.refugioFarmacia && s.place === 'farmacia');
+      var seguro = (s.flags.casaBarricada && s.place === 'casa') || s.place === 'colegio' || s.place === 'bar' || s.place === 'residencia' || s.place === 'cochera' || (s.flags.refugioFarmacia && s.place === 'farmacia');
       var o = [
         { id: 'dormir', label: seguro ? 'Dormir aquí, a salvo' : 'Dormir aquí, sea lo que sea', cost: 0, goto: '__return__',
           effects: [['sleep', seguro ? 'seguro' : (s.place === 'casa' || s.place === 'farmacia' ? 'regular' : 'intemperie')]] },
@@ -1009,9 +1012,9 @@
           effects: [['sleep', 'regular'], ['know', 'fragmento', s.day >= 1 ? 2 : 1], ['clue', 'de noche aquel ritmo acelera y los muertos caminan más deprisa hacia el bosque'],
             ['log', 'info', 'Durante la guardia descubres que de noche aquel ritmo acelera y los muertos caminan más deprisa hacia el bosque, guiados por un gemido colectivo que crece con la oscuridad. Es un dato feo, pero puede salvarte la vida.']] },
       ];
-      if (s.day < 6) o.push({ id: 'seguir_despierto', label: 'Seguir despierto unas horas más, aunque el miedo te haga cometer errores', cost: 0, goto: '__return__',
+      if (s.day < 6 && s.flags.nocheRobada !== s.day) o.push({ id: 'seguir_despierto', label: 'Seguir despierto unas horas más, aunque el miedo te haga cometer errores', cost: 0, goto: '__return__',
         effects: [['actions', 4], ['fear', 12], ['tired', 20], ['health', -4, 'Tu cuerpo, exhausto y tembloroso, dijo basta antes que tu voluntad.'], ['log', 'mech', 'Robas unas horas a la noche con los ojos ardiendo y el pulso desbocado, sabiendo que mañana el cansancio y el pánico te pasarán la factura.']] });
-      else o.push({ id: 'dormir_ultima', label: 'Dormir como puedas porque mañana se decide todo', cost: 0, goto: '__return__',
+      else if (s.day >= 6) o.push({ id: 'dormir_ultima', label: 'Dormir como puedas porque mañana se decide todo', cost: 0, goto: '__return__',
         effects: [['sleep', seguro ? 'seguro' : 'regular'], ['fear', -6]] });
       return o;
     },
@@ -1021,7 +1024,7 @@
   SCENES.beat_senal = {
     title: 'Por lo tanto… la señal', place: 'calle',
     art: art('descubrimiento', ['noa'], 'meteorito', '¡FSSSH! ¡CRAC!', '¿Lo oís? Late.'),
-    text: 'A media tarde, todas las radios del barrio crujen a la vez con un gemido eléctrico y un brillo violeta parpadea entre los pinos, visible incluso bajo la luz del día. Noa pasa con el telescopio al hombro y el gorro amarillo bien calado, grabando aquel ritmo con el móvil, y dice a quien quiera oírla: «No es un bólido sin importancia, porque algo cayó ahí dentro y todavía no sabemos qué hace».',
+    text: 'De pronto, todas las radios del barrio crujen a la vez con un gemido eléctrico y un brillo violeta parpadea entre los pinos, visible incluso bajo la luz del día. Noa pasa con el telescopio al hombro y el gorro amarillo bien calado, grabando aquel ritmo con el móvil, y dice a quien quiera oírla: «No es un bólido sin importancia, porque algo cayó ahí dentro y todavía no sabemos qué hace».',
     options: [
       { id: 'seguir_noa_beat', label: 'Seguir a Noa hasta el bosque', cost: 2, goto: 'bosque',
         effects: [['know', 'fragmento', 1], ['clue', 'algo cayó en el bosque y las radios crujen a su ritmo'], ['place', 'bosque'], ['met', 'noa'], ['fear', 5]] },
@@ -1035,7 +1038,7 @@
   SCENES.beat_brote = {
     title: 'Pero… el brote', place: 'calle',
     art: art('peligro', ['zombi1'], 'zombi1', '¡GRRR! ¡CORRE!', null),
-    text: 'Amanece el día 1 y la ciudad ya no puede fingir normalidad. En la esquina, un hombre con la mano vendada se abalanza sobre un repartidor que grita que lo conoce, que es su primo. Pero ya no es su primo. Cuando el muerto se levanta de nuevo no corre tras la gente: camina hacia el bosque, siguiendo un ritmo que solo él escucha. La gente huye en la otra dirección entre gritos de pánico, y tú estás demasiado cerca para fingir que no lo has visto.',
+    text: 'El brote estalla en plena calle y la ciudad ya no puede fingir normalidad. En la esquina, un hombre con la mano vendada se abalanza sobre un repartidor que grita que lo conoce, que es su primo. Pero ya no es su primo. Cuando el muerto se levanta de nuevo no corre tras la gente: camina hacia el bosque, siguiendo un ritmo que solo él escucha. La gente huye en la otra dirección entre gritos de pánico, y tú estás demasiado cerca para fingir que no lo has visto.',
     options: function (s) {
       return [
         combatOpt('pelea_brote', 'Interponerte: empujar, golpear, lo que sea', 1, {
@@ -1128,7 +1131,7 @@
     },
   };
   SCENES.beat_busca = {
-    title: 'Por lo tanto… Héctor te busca', place: 'calle',
+    title: 'Por lo tanto… Héctor te busca', place: null,
     art: art('npc', ['hector'], 'hector', null, 'Te he estado buscando por todo el barrio, escúchame.'),
     text: function (s) {
       return 'Héctor te encuentra donde estés, con el uniforme verde embarrado y el mapa del bosque en la mano. «Llevo días juntando piezas y todas apuntan a lo mismo: aquello llama a los muertos, Noa lleva las mediciones y yo conozco los senderos», te dice. «Si no lo persigues tú, no lo persigue nadie, y al amanecer del día 7 las vallas se cerrarán con nosotros dentro».' +
