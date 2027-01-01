@@ -22,7 +22,7 @@
     var item = loot[p.looted];
     var noise = E.hasTag(s, 'barrio') ? 1 : 2;
     return { id: 'registrar_' + place, label: (label || 'Registrar a fondo') +
-        (p.looted === 1 ? ' (ya registraste aquí: rendirá menos)' : p.looted >= 2 ? ' (tercera vez: casi nada útil)' : ''),
+        (p.looted === 1 ? ' (ya revolviste aquí; queda poco)' : p.looted >= 2 ? ' (ya casi no queda nada)' : ''),
       cost: 2, goto: place,
       effects: [['loot', place], ['noise', place, noise]].concat(item ? [['item', item]] : [['log', 'info', 'Solo polvo, papeles y un olor que no quieres identificar.']]) };
   }
@@ -61,10 +61,10 @@
   var ITEMS = {
     reloj: { name: 'Reloj de pulsera', desc: 'Sabes la hora exacta. Planificar deja de ser adivinar.' },
     linterna: { name: 'Linterna', desc: 'De noche ves; también te ven. Aun así, mejor que a ciegas.' },
-    comida: { name: 'Comida enlatada', desc: 'Comer baja cansancio y miedo. También sirve para negociar.' },
+    comida: { name: 'Comida enlatada', desc: 'Calma el estómago y, un poco, la cabeza. También sirve para negociar.' },
     antibioticos: { name: 'Antibióticos', desc: 'Para heridas e infecciones normales. No curan lo otro. Casi.' },
-    sarten: { name: 'Sartén de hierro', desc: '+1 a cuerpo a cuerpo por pulso. Suena a campana.' },
-    pistola: { name: 'Pistola', desc: 'Permite el pulsador de disparo. Cada tiro lo oye el barrio.' },
+    sarten: { name: 'Sartén de hierro', desc: 'Hierro macizo. En la mano pesa como una promesa; al golpear, suena a campana.' },
+    pistola: { name: 'Pistola', desc: 'Cada tiro lo oye el barrio entero.' },
     balas: { name: 'Balas', desc: 'Sin esto, la pistola es un pisapapeles con gatillo.' },
     tablones: { name: 'Tablones y clavos', desc: 'Barricar una puerta y dormir tranquilo. Una vez.' },
     muestra: { name: 'Muestra del patógeno', desc: 'Un vial frío con etiqueta azul. La mitad de la cura.' },
@@ -105,7 +105,7 @@
         'Tu casa huele a café y a normalidad. La radio murmura locuciones que no dicen nada con mucha convicción. Por la ventana se ve la calle de siempre, con una furgoneta sin rotular aparcada donde nunca aparca nadie.',
         'La casa ya no parece un refugio: parece un sitio donde esperar. Fuera suenan sirenas que se cortan. En la puerta, arañazos que ayer no estaban. O sí estaban y no quisiste verlos.',
         'El cerco ha convertido tu casa en una isla. Queda lo que queda en la despensa y el silencio de los vecinos que ya no ponen la tele.',
-        'La casa cruje de noche como si respirara. Cada ruido de la escalera es una pregunta. Barricar, descansar, salir: no hay cuarta opción.',
+        'La casa cruje de noche como si respirara. Cada ruido de la escalera es una pregunta. Barricar, descansar o salir. No queda mucho más.',
         'Último día en esta casa, pase lo que pase. Las paredes guardan la forma de una vida que ya no vuelve. Lo que hagas hoy decide cómo sales de aquí.',
       ]);
     },
@@ -254,7 +254,7 @@
       }));
       o.push({ id: 'dejar_andres', label: 'Marcharte y dejarla con su secreto', cost: 1, goto: 'calle',
         effects: [['flag', 'dejasteLucia'], ['trust', 'lucia', -12], ['place', 'calle'],
-          ['log', 'narr', 'La puerta se cierra. El hilo de Lucía sigue sin ti, y no de buena manera.']] });
+          ['log', 'narr', 'La puerta se cierra. Lucía se queda con su secreto, y tú con la sensación de haber llegado tarde.']] });
       return o;
     },
   };
@@ -464,7 +464,7 @@
               ['log', 'narr', '«Pruebas. Claro. Vuelve cuando muerdan a alguien que quieras.» Se va hacia el hospital.']] } },
         { id: 'dejar_elena', label: 'Alejarte: esto te queda grande', cost: 1, goto: 'calle',
           effects: [['flag', 'hablasteElena'], ['place', 'calle'], ['fear', 5],
-            ['log', 'narr', 'Su gorra roja se pierde entre las furgonetas. El hilo de la cura sigue sin ti… de momento. Algo te dice que volverá a cruzarse en tu camino, quieras o no.']] },
+            ['log', 'narr', 'Su gorra roja se pierde entre las furgonetas. Algo te dice que volverá a cruzarse en tu camino, quieras o no.']] },
       ];
     },
   };
@@ -539,7 +539,7 @@
             successGoto: 'hospital', failGoto: 'hospital',
             successEffects: [['cure', 'cientifica'], ['cure', 'verdad'], ['trust', 'elena', 15], ['stat', 'promesas', 'cubrir a Elena'],
               ['log', 'narr', '«Trato. Si caigo yo, coges el cuaderno y buscas a Lucía, la farmacéutica. Ella puede intentarlo. Peor, pero puede.»']],
-            failEffects: [['trust', 'elena', -5], ['log', 'narr', '«No me fío de los héroes de un día. Trae la muestra y hablamos.» La vía no se cierra: se encarece.']] } },
+            failEffects: [['trust', 'elena', -5], ['log', 'narr', '«No me fío de los héroes de un día. Trae la muestra y hablamos.» Todavía puede salir bien, pero cada vez costará más.']] } },
         { id: 'preguntar_alternativa', label: 'Preguntarle qué pasa si ella no puede hacerlo', cost: 1, goto: 'hospital',
           effects: [['cure', 'verdad'], ['log', 'narr', '«Lucía, la farmacéutica, con mi cuaderno y reactivos. Tardaría más y saldría peor, pero saldría. Que nadie dependa de una sola persona: ni siquiera yo.»']] },
         { id: 'dejar_elena_cura', label: 'Dejarlo para luego', cost: 1, goto: 'hospital', effects: [['fear', 3]] },
@@ -666,7 +666,7 @@
     art: function (s) { return { priority: 'peligro', actors: [], ono: '¡GRRR…!', bubble: null }; },
     text: function (s) {
       var seguro = s.flags.casaBarricada && s.place === 'casa' || s.place === 'colegio' || s.place === 'bar' || s.flags.refugioFarmacia && s.place === 'farmacia';
-      return 'Se acabaron las acciones de hoy y la ciudad cambia de dueño. ' +
+      return 'La noche cae de golpe y la ciudad cambia de dueño. ' +
         (seguro ? 'Donde estás se puede dormir con la puerta cerrada y alguien de guardia. El cuerpo lo sabe y empieza a apagarse solo.' :
           'Donde estás no es un buen sitio para dormir, y lo sabes. Fuera, los ruidos ya no son de gente. Dormir aquí es una apuesta; seguir despierto, otra peor.') +
         ' Mañana será el día ' + (s.day + 1) + (s.day + 1 >= 5 ? ': el amanecer del desenlace.' : '.');
@@ -743,7 +743,7 @@
           ['log', 'narr', 'La sacas de allí. «Vale», dice, sin aliento. «Tú mandas. Yo sintetizo.»']],
         partialEffects: [['health', -12], ['fear', 12], ['trust', 'elena', 15], ['cure', 'cientifica']],
         loseEffects: [['health', -20, 'La sala de espera te venció.'], ['fear', 18], ['place', 'calle'],
-          ['npcAlive', 'elena', false], ['log', 'danger', 'Elena no sale del hospital. Su cuaderno sigue en la taquilla: la cura no muere con ella, pero se encarece.']],
+          ['npcAlive', 'elena', false], ['log', 'danger', 'Elena no sale del hospital. Su cuaderno sigue en la taquilla: la cura no muere con ella, pero ahora será más difícil.']],
       }),
       { id: 'cuaderno_beat', label: 'Ir a por el cuaderno de la taquilla', cost: 1, goto: 'hospital',
         effects: [['item', 'cuaderno'], ['cure', 'cuaderno'], ['npcAlive', 'elena', false], ['fear', 14],
@@ -824,7 +824,7 @@
   SCENES.encuentro = {
     title: '¡Que vienen!', place: 'calle',
     art: { priority: 'peligro', actors: ['zombi'], ono: '¡GRRR!', bubble: null },
-    text: 'El silencio se rompe por el sitio equivocado: entre dos coches, una figura se incorpora con la lentitud de quien ya no tiene prisa porque ya no tiene nada. Te ha olido. No hay negociación posible con eso; hay medidores, ritmo y piernas.',
+    text: 'El silencio se rompe por el sitio equivocado: entre dos coches, una figura se incorpora con la lentitud de quien ya no tiene prisa porque ya no tiene nada. Te ha olido. No hay negociación posible con eso; solo queda moverse, y rápido.',
     options: [
       combatOpt('pelea_encuentro', 'Plantarte: empujar, golpear, esquivar, huir', 0, {
         enemy: 'Un zombi que te ha olido', pulses: 8, noisePlace: 'calle', noise: 2,
@@ -873,7 +873,7 @@
     thread: [['verdad', 'Saber la verdad de la planta'], ['muestra', 'La muestra del patógeno'],
       ['cuaderno', 'El cuaderno de Elena'], ['cientifica', 'Elena comprometida'],
       ['alternativa', 'Vía alternativa: Lucía con reactivos'], ['sintetizada', 'Cura sintetizada']],
-    routes: ['La cura: muestra o cuaderno, Elena (o Lucía por la vía cara) y el laboratorio del hospital.',
+    routes: ['La cura: muestra o cuaderno, Elena (o Lucía, si Elena no puede) y el laboratorio del hospital.',
       'Cruzar el cerco al amanecer del día 5: posible, amargo y sin cura para los que quedan.'],
   });
 })(typeof window !== 'undefined' ? window : globalThis);

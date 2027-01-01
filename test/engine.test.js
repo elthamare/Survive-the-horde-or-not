@@ -335,7 +335,7 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   const gameSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'game.js'), 'utf8');
   const cssSrc = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
   const indexSrc = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  ok(gameSrc.includes("scene-text').addEventListener('click'"), 'toggle del texto de evento');
+  ok(gameSrc.includes("scene-text').addEventListener('click'") && gameSrc.includes('openSceneModal'), 'texto de evento en modal');
   // evento ampliado ajustado al contenido (sin hueco muerto) y viñeta que
   // absorbe el sobrante; el canvas se mide tras aplicar el layout
   ok(/#scene-text\{flex:0 1 auto;[^}]*max-height:min\(36dvh,340px\)/.test(cssSrc),
@@ -345,7 +345,7 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   ok(gameSrc.includes('requestAnimationFrame') && gameSrc.indexOf('renderLog();') <
      gameSrc.indexOf('Art.drawPanel(canvas, sc.art'), 'viñeta dibujada tras el layout');
   ok(gameSrc.includes('btn-diary') && indexSrc.includes('btn-diary'), 'diario en la interfaz');
-  ok(gameSrc.includes('cuanto más cerca del centro, más sube su medidor'), 'combate explicado en pantalla');
+  ok(gameSrc.includes('varios círculos cerrándose a la vez'), 'combate de círculos explicado en pantalla');
   ok(gameSrc.includes('showFeedback'), 'feedback inmediato de combate');
   ok(!/#e8dcc0|#f4ecd8|#fff8e6/.test(cssSrc), 'fuera beige años 20');
   ok(cssSrc.includes('--blood:#e01e26') && cssSrc.includes('--gold:#ffd21f'), 'paleta cómic saturada');
@@ -387,6 +387,169 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
     n++;
   }
   console.log('  finales del fuzz:', JSON.stringify(endings));
+}
+
+
+// --- feedback 1 ene 2027: textos sin mecánicas, círculos simultáneos,
+//     repertorio aleatorio, práctica y modal ---
+{
+  // 1) En descripciones, consecuencias y diálogos no salen mecánicas directas.
+  const BANNED = [
+    /\+\d/, /[−-]\d+\s*(a|de|en)\b/, /umbral\s*\d/, /\bmedidor(es)?\b/i,
+    /\bacciones\b/i, /\bdirector\b/i, /\bbanderas?\s+(de estado|del juego)\b/i, /\bchequeo\b/i,
+    /\bmecánica/i, /\bconfianza\s*\d/i, /\bmiedo\s*[+−-]\s*\d/i,
+    /por pulso/i, /pulsador/i, /se encarece/i, /vía alternativa/i,
+    /hilo de (la|el|Lucía)/i, /cuarta opción/i, /cuarta pared/i,
+  ];
+  function scanText(t, where) {
+    if (!t || typeof t !== 'string') return;
+    for (const re of BANNED) {
+      assert(!re.test(t), 'mecánica directa en ' + where + ' [' + re + ']: ' + t.slice(0, 120));
+    }
+    n++;
+  }
+  for (const origin of ['laboratorio', 'meteorito', 'grimorio']) {
+    const def = E.ORIGINS[origin];
+    Object.values(def.items).forEach(it => scanText(it.desc, origin + ' objeto ' + it.name));
+    Object.values(def.npcs).forEach(npc => { scanText(npc.look, origin + ' npc'); scanText(npc.fear, origin + ' npc miedo'); });
+    for (let day = 0; day <= 5; day++) {
+      const s = E.newGame({ seed: 99, origin, profession: 'enfermera', traits: ['negociadora', 'oido_fino'] });
+      s.day = day;
+      for (const [id, sc] of Object.entries(def.scenes)) {
+        try {
+          const text = typeof sc.text === 'function' ? sc.text(s) : sc.text;
+          scanText(text, origin + '/' + id + ' día ' + day);
+          const opts = typeof sc.options === 'function' ? sc.options(s) : (sc.options || []);
+          opts.forEach(o => scanText(o.label, origin + '/' + id + ' opción'));
+        } catch (e) {
+          if (String(e.message).startsWith('mecánica directa')) throw e;
+          // escenas que exigen estado concreto: su texto literal se escanea abajo
+        }
+      }
+    }
+    // Consecuencias narrativas literales en el código (log narr/info/danger).
+    const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'content-' +
+      (origin === 'laboratorio' ? 'lab' : origin) + '.js'), 'utf8');
+    for (const m of src.matchAll(/\['log', '(?:narr|info|danger)', '((?:[^'\\]|\\.)*)'\]/g)) {
+      scanText(m[1], origin + ' consecuencia');
+    }
+  }
+  Object.values(E.PROFESSIONS).forEach(pr => scanText(pr.desc, 'profesión ' + pr.name));
+  Object.values(E.TRAITS).forEach(tr => scanText(tr.desc, 'rasgo ' + tr.name));
+  // La consecuencia repetida tampoco habla de acciones.
+  const sRep = newState(73);
+  chooseId(sRep, 'salir'); chooseId(sRep, 'ir_casa'); chooseId(sRep, 'descansar');
+  const out1 = E.currentScene(sRep).outcome;
+  chooseId(sRep, 'descansar');
+  ok(E.currentScene(sRep).outcome !== out1, 'repetir decisión cambia la consecuencia');
+  scanText(E.currentScene(sRep).outcome, 'consecuencia repetida');
+
+  // 2) Combate: varios círculos a la vez, todos aparecen y se resuelven.
+  const s = newState(79);
+  const spec = { enemy: 'Zombi de prueba', pulses: 9, noisePlace: 'calle', noise: 2,
+    actions: [{ id: 'empujon', partial: 4, total: 7 }, { id: 'cuerpo', partial: 5, total: 9 },
+      { id: 'esquiva', partial: 4, total: 8 }, { id: 'huida', partial: 4, total: 8 }],
+    winGoto: 'calle', partialGoto: 'calle', loseGoto: 'casa' };
+  const c = E.createCombat(s, spec);
+  eq(c.circles.length, 9, 'círculos según enemigo duro');
+  ok(c.circles.every((x, i) => i === 0 || x.startAt > c.circles[i - 1].startAt),
+    'círculos salen con diferencia pequeña, en orden');
+  const gap = c.circles[1].startAt - c.circles[0].startAt;
+  ok(gap > 0 && gap < c.timing.duration / 2, 'diferencia pequeña entre círculos: ' + gap + ' ms');
+  // En un instante dado hay varios activos a la vez (no solo el primero).
+  const midAt = c.circles[2].startAt + 50;
+  const actives = E.combatActiveAt(c, midAt);
+  ok(actives.length >= 3, 'varios círculos activos simultáneamente: ' + actives.length);
+  ok(new Set(actives.map(x => x.action)).size >= 2, 'círculos simultáneos de acciones distintas');
+  // Ciclo completo con temporizadores simulados: tocar al centro, tarde,
+  // demasiado pronto y dejar expirar; todos se resuelven.
+  const c0 = c.circles[0];
+  const hit0 = E.combatPressCircle(s, c, c0.id, c0.targetAt);
+  eq(hit0.quality, 'perfect', 'tocar en el centro es perfecto');
+  ok(c.meters[c0.action].value >= 3, 'perfecto sube el medidor de su acción');
+  const c1 = c.circles[1];
+  eq(E.combatPressCircle(s, c, c1.id, c1.targetAt + c.timing.perfectWin + 60).quality, 'good',
+    'cerca del centro es acierto');
+  const c2 = c.circles[2];
+  eq(E.combatPressCircle(s, c, c2.id, c2.targetAt + c.timing.goodWin - 30).quality, 'late',
+    'pasado el centro pero dentro de ventana es tarde');
+  eq(c2.gain, 1, 'tarde sube un poco');
+  const c3 = c.circles[3];
+  const threat0 = c.threat;
+  eq(E.combatPressCircle(s, c, c3.id, c3.startAt + 10).quality, 'miss', 'demasiado pronto es fallo');
+  ok(c.threat > threat0, 'fallar sube la amenaza');
+  // Concentrar el resto de aciertos en una acción y dejar expirar el último.
+  c.circles.slice(4, -1).forEach(x => { x.action = 'empujon'; E.combatPressCircle(s, c, x.id, x.targetAt); });
+  const expired = E.combatTick(s, c, c.circles[c.circles.length - 1].expiresAt + 1);
+  ok(expired.length >= 1, 'los no tocados expiran: ' + expired.length);
+  ok(E.combatDone(c), 'todos los círculos se resuelven, no solo el primero');
+  eq(c.pulse, c.circles.length, 'contador de círculos completo');
+  const outcome = E.combatOutcome(c);
+  ok(outcome.main && outcome.result !== 'derrota', 'con aciertos hay acción principal');
+  // Dificultad: enemigo duro = más círculos y cierre más rápido.
+  const easy = E.combatTiming(s, { pulses: 7 }, {});
+  const hard = E.combatTiming(s, { pulses: 10 }, {});
+  ok(hard.count > easy.count && hard.duration < easy.duration,
+    'más duro: más círculos (' + hard.count + '>' + easy.count + ') y más rápido (' +
+    hard.duration + '<' + easy.duration + ' ms)');
+  const wide = E.combatTiming(s, { pulses: 9 }, { wideWindow: true });
+  ok(wide.duration > E.combatTiming(s, { pulses: 9 }, {}).duration, 'ventana amplia da más tiempo');
+  // Práctica: mismo combate, sin tocar estadísticas de partida.
+  const combates0 = s.stats.combates;
+  const pc = E.createCombat(s, spec, { practice: true });
+  eq(s.stats.combates, combates0, 'la práctica no cuenta como combate de partida');
+  ok(pc.circles.length >= 7 && E.combatActiveAt(pc, pc.circles[2].startAt + 10).length >= 3,
+    'la práctica también tiene círculos simultáneos');
+
+  // 3) Repertorio amplio, muestra aleatoria del mismo tamaño, sin duplicados.
+  ok(Object.keys(E.PROFESSIONS).length >= 12, 'profesiones ampliadas: ' + Object.keys(E.PROFESSIONS).length);
+  ok(Object.keys(E.TRAITS).length >= 12, 'rasgos ampliados: ' + Object.keys(E.TRAITS).length);
+  eq(E.CREATION_COUNTS.professions, 4, 'se muestran las profesiones de siempre');
+  eq(E.CREATION_COUNTS.traits, 6, 'se muestran los rasgos de siempre');
+  const offers = new Set();
+  for (let i = 0; i < 60; i++) {
+    const offer = E.sampleCreation();
+    eq(offer.professions.length, 4, 'muestra de profesiones');
+    eq(offer.traits.length, 6, 'muestra de rasgos');
+    eq(new Set(offer.professions).size, 4, 'sin profesiones duplicadas');
+    eq(new Set(offer.traits).size, 6, 'sin rasgos duplicados');
+    offer.professions.forEach(id => ok(E.PROFESSIONS[id], 'profesión válida ' + id));
+    offer.traits.forEach(id => ok(E.TRAITS[id], 'rasgo válido ' + id));
+    offers.add(offer.professions.join(',') + '|' + offer.traits.join(','));
+  }
+  ok(offers.size > 30, 'la muestra varía entre visitas: ' + offers.size + ' combinaciones');
+  // Toda profesión/rasgo nuevo tiene efecto (etiquetas que el motor usa).
+  const USED_TAGS = ['medicina', 'calma', 'barrio', 'huida', 'manitas', 'fuerza', 'persuasion', 'percepcion', 'ritmo'];
+  Object.values(E.PROFESSIONS).concat(Object.values(E.TRAITS)).forEach(x => {
+    ok(x.tags.length >= 1 && x.tags.every(t => USED_TAGS.includes(t)),
+      x.name + ' con etiquetas con efecto: ' + x.tags.join(','));
+  });
+  // Y una partida con profesión/rasgos nuevos funciona.
+  const sNew = E.newGame({ seed: 3, origin: 'grimorio', profession: 'bombero', traits: ['bailarin', 'instinto'] });
+  ok(E.currentScene(sNew).options.length >= 1, 'partida con repertorio nuevo');
+
+  // 4) Interfaz: modal de descripción, práctica, confirmación propia, extras.
+  const gameSrc2 = fs.readFileSync(path.join(__dirname, '..', 'js', 'game.js'), 'utf8');
+  const indexSrc2 = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const cssSrc2 = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
+  ok(gameSrc2.includes('openSceneModal') && gameSrc2.includes("closeLabel: 'Seguir ▸'"),
+    'descripción en modal con foco');
+  ok(gameSrc2.includes('if (isNewScene && !combat) openSceneModal(sc)'),
+    'el modal se abre al llegar a la escena');
+  ok(!gameSrc2.includes('window.confirm'), 'sin diálogo del navegador');
+  ok(gameSrc2.includes('confirmModal('), 'confirmación de nueva partida propia');
+  ok(indexSrc2.includes('btn-practice') && gameSrc2.includes('startPractice'),
+    'botón de probar el combate en la portada');
+  ok(indexSrc2.includes('btn-endings') && gameSrc2.includes('qv4-endings'),
+    'galería de finales descubiertos');
+  ok(gameSrc2.includes("data-set=\"sound\"") && gameSrc2.includes("data-set=\"vibrate\""),
+    'ajustes de sonido y vibración');
+  ok(gameSrc2.includes('requestAnimationFrame(combatFrame)') && gameSrc2.includes('combatPressAction'),
+    'círculos dibujados por rAF según horario del motor');
+  ok(!indexSrc2.includes('ring-svg'), 'fuera el anillo único secuencial');
+  ok(cssSrc2.includes('.ring-move') && cssSrc2.includes('#meters{display:grid'),
+    'arena de círculos por acción');
+  ok(!gameSrc2.includes("' acciones</span>'"), 'coste de opción sin cifras');
 }
 
 console.log('engine.test.js OK — ' + n + ' comprobaciones');

@@ -38,20 +38,61 @@
     return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
   }
 
+  // Repertorio amplio; en la pantalla inicial solo se ofrece una muestra
+  // aleatoria (ver CREATION_COUNTS / sampleCreation), para que cada partida
+  // empiece con combinaciones distintas. Las descripciones son narrativas:
+  // las cifras viven en el registro, no en la ficción.
   var PROFESSIONS = {
     enfermera: { name: 'Enfermera', desc: 'Sabes estabilizar, curar y leer un parte médico. La gente herida te cree antes.', tags: ['medicina', 'calma'] },
-    repartidor: { name: 'Repartidor', desc: 'Conoces cada callejuela y cada portal. Moverte por la ciudad te cuesta menos y huir, también.', tags: ['barrio', 'huida'] },
+    repartidor: { name: 'Repartidor', desc: 'Conoces cada callejuela y cada portal. La ciudad, para ti, tiene atajos.', tags: ['barrio', 'huida'] },
     mecanico: { name: 'Mecánico', desc: 'Manos de taller: forzar, barricar y apañar máquinas es lo tuyo.', tags: ['manitas', 'fuerza'] },
-    profesora: { name: 'Profesora', desc: 'Sabes hablar a una sala en pánico y que te escuchen. Persuades y calmas.', tags: ['persuasion', 'calma'] },
+    profesora: { name: 'Profesora', desc: 'Sabes hablar a una sala en pánico y que te escuchen.', tags: ['persuasion', 'calma'] },
+    bibliotecaria: { name: 'Bibliotecaria', desc: 'Recuerdas dónde está cada cosa y notas lo que falta en una estantería.', tags: ['percepcion', 'persuasion'] },
+    bombero: { name: 'Bombero', desc: 'Puertas, humo y gente en pánico: tu trabajo era entrar donde otros salen.', tags: ['fuerza', 'calma'] },
+    cocinera: { name: 'Cocinera', desc: 'Con cuatro latas haces una cena, y con una cena, amigos.', tags: ['persuasion', 'calma'] },
+    taxista: { name: 'Taxista', desc: 'Has llevado a media ciudad a casa. Sabes qué calles evitan hasta los borrachos.', tags: ['barrio', 'huida'] },
+    electricista: { name: 'Electricista', desc: 'Cuadros, cables y cerraduras eléctricas: nada de eso te impone.', tags: ['manitas', 'percepcion'] },
+    guarda_forestal: { name: 'Guarda forestal', desc: 'Lees huellas, viento y silencios. El bosque no te esconde nada.', tags: ['percepcion', 'huida'] },
+    periodista: { name: 'Periodista', desc: 'Preguntas hasta que la verdad se cansa de esconderse.', tags: ['persuasion', 'percepcion'] },
+    albanil: { name: 'Albañil', desc: 'Sabes qué muro aguanta, qué puerta cede y cómo apuntalar lo demás.', tags: ['manitas', 'fuerza'] },
+    veterinaria: { name: 'Veterinaria', desc: 'Has cosido de todo y calmado a bichos que mordían. Y a sus dueños.', tags: ['medicina', 'calma'] },
+    cartero: { name: 'Cartero', desc: 'Cada portal, cada vecino, cada perro del barrio te conoce.', tags: ['barrio', 'persuasion'] },
   };
   var TRAITS = {
-    negociadora: { name: 'Buena negociadora', desc: '+12 a persuasión.', tags: ['persuasion'] },
-    manos_firmes: { name: 'Manos firmes', desc: 'Ventana de ritmo más ancha y +1 a cuerpo a cuerpo.', tags: ['ritmo', 'fuerza'] },
-    oido_fino: { name: 'Oído fino', desc: 'Oyes indicios y peligros antes que nadie.', tags: ['percepcion'] },
-    conoce_barrio: { name: 'Conoce el barrio', desc: 'Sabes dónde mirar y a quién evitar. Menos ruido al registrar.', tags: ['barrio', 'percepcion'] },
-    sangre_fria: { name: 'Sangre fría', desc: 'El miedo sube la mitad y baja el doble al descansar.', tags: ['calma'] },
-    piernas: { name: 'Piernas de corredor', desc: '+2 a huida y esquiva en combate.', tags: ['huida'] },
+    negociadora: { name: 'Buena negociadora', desc: 'La gente acaba diciendo que sí sin saber muy bien por qué.', tags: ['persuasion'] },
+    manos_firmes: { name: 'Manos firmes', desc: 'Ni el pulso ni el ánimo te tiemblan cuando importa.', tags: ['ritmo', 'fuerza'] },
+    oido_fino: { name: 'Oído fino', desc: 'Oyes lo que otros solo notan cuando ya es tarde.', tags: ['percepcion'] },
+    conoce_barrio: { name: 'Conoce el barrio', desc: 'Sabes dónde mirar, qué atajo tomar y a quién evitar.', tags: ['barrio', 'percepcion'] },
+    sangre_fria: { name: 'Sangre fría', desc: 'El pánico te llega tarde y se te pasa pronto.', tags: ['calma'] },
+    piernas: { name: 'Piernas de corredor', desc: 'Correr no es tu plan B: es tu plan A, y funciona.', tags: ['huida'] },
+    vista_aguda: { name: 'Vista aguda', desc: 'Ves el detalle que no encaja antes de saber por qué no encaja.', tags: ['percepcion'] },
+    espalda_fuerte: { name: 'Espalda fuerte', desc: 'Cargas, empujas y aguantas más que la media.', tags: ['fuerza'] },
+    manoso: { name: 'Mañoso', desc: 'Con alambre, cinta y paciencia arreglas casi cualquier cosa.', tags: ['manitas'] },
+    voz_serena: { name: 'Voz serena', desc: 'Tu tono baja las pulsaciones de quien te escucha.', tags: ['calma', 'persuasion'] },
+    instinto: { name: 'Instinto', desc: 'A veces ya estás corriendo antes de saber de qué.', tags: ['percepcion', 'huida'] },
+    primeros_auxilios: { name: 'Primeros auxilios', desc: 'Vendas, torniquetes y calma: sabes el orden de las cosas.', tags: ['medicina'] },
+    memoria: { name: 'Memoria fotográfica', desc: 'Lo que ves una vez, lo recuerdas tal cual era.', tags: ['percepcion', 'barrio'] },
+    bailarin: { name: 'Bailarín', desc: 'El ritmo se te da solo: esquivar es casi bailar.', tags: ['ritmo', 'huida'] },
+    cazador: { name: 'Cazador', desc: 'Paciencia, puntería y respeto por lo que se mueve entre árboles.', tags: ['percepcion', 'fuerza'] },
   };
+  // Cuántas opciones se muestran en la creación (como hasta ahora); salen
+  // al azar del repertorio completo en cada visita / nueva partida.
+  var CREATION_COUNTS = { professions: 4, traits: 6 };
+  function sampleCreation(rand) {
+    rand = rand || Math.random;
+    function sample(obj, count) {
+      var ids = Object.keys(obj).slice();
+      for (var i = ids.length - 1; i > 0; i--) {
+        var j = Math.floor(rand() * (i + 1));
+        var t = ids[i]; ids[i] = ids[j]; ids[j] = t;
+      }
+      return ids.slice(0, Math.min(count, ids.length));
+    }
+    return {
+      professions: sample(PROFESSIONS, CREATION_COUNTS.professions),
+      traits: sample(TRAITS, CREATION_COUNTS.traits),
+    };
+  }
   function hasTag(state, tag) {
     var p = PROFESSIONS[state.profession];
     if (p && p.tags.includes(tag)) return true;
@@ -107,7 +148,7 @@
     if (!ef) return;
     var k = ef[0];
     if (k === 'flag') state.flags[ef[1]] = ef.length > 2 ? ef[2] : true;
-    else if (k === 'item') { if (!state.items.includes(ef[1])) { state.items.push(ef[1]); addLog(state, 'info', 'A la mochila: ' + itemName(state, ef[1]) + '.'); } }
+    else if (k === 'item') { if (!state.items.includes(ef[1])) { state.items.push(ef[1]); addLog(state, 'info', 'Guardas en la mochila: ' + itemName(state, ef[1]).toLowerCase() + '.'); } }
     else if (k === 'removeItem') state.items = state.items.filter(function (i) { return i !== ef[1]; });
     else if (k === 'trust') { var n = state.npcs[ef[1]]; if (n) { n.trust = clamp(n.trust + ef[2], 0, 100); addLog(state, 'mech', 'Confianza de ' + npcName(state, ef[1]) + ' ' + (ef[2] >= 0 ? '+' : '') + ef[2] + ' → ' + n.trust + '.'); } }
     else if (k === 'fear') { var d = ef[1] > 0 && hasTag(state, 'calma') && state.traits.includes('sangre_fria') ? Math.ceil(ef[1] / 2) : ef[1]; state.fear = clamp(state.fear + d, 0, 100); addLog(state, 'mech', 'Miedo ' + (d >= 0 ? '+' : '') + d + ' → ' + state.fear + (d !== ef[1] ? ' (sangre fría: era +' + ef[1] + ')' : '') + '.'); }
@@ -115,9 +156,9 @@
     else if (k === 'tired') { state.tired = clamp(state.tired + ef[1], 0, 100); addLog(state, 'mech', 'Cansancio ' + (ef[1] >= 0 ? '+' : '') + ef[1] + ' → ' + state.tired + '.'); }
     else if (k === 'noise') { var p = state.places[ef[1]]; if (p) { p.noise += ef[2]; addLog(state, 'mech', 'Ruido en ' + placeName(state, ef[1]) + ': +' + ef[2] + ' → ' + p.noise + '. La horda derivará hacia allí.'); } }
     else if (k === 'clock') { state.clocks[ef[1]] = (state.clocks[ef[1]] || 0) + ef[2]; addLog(state, 'mech', 'Reloj «' + ef[1] + '» +' + ef[2] + ' → ' + state.clocks[ef[1]] + '.'); }
-    else if (k === 'clue') { if (!state.clues.includes(ef[1])) { state.clues.push(ef[1]); addLog(state, 'info', 'Indicio del origen registrado: ' + ef[1] + ' (' + state.clues.length + ' en total).'); } }
+    else if (k === 'clue') { if (!state.clues.includes(ef[1])) { state.clues.push(ef[1]); addLog(state, 'mech', 'Indicio del origen registrado: ' + ef[1] + ' (' + state.clues.length + ' en total).'); } }
     else if (k === 'npcStage') { if (state.npcs[ef[1]]) state.npcs[ef[1]].stage = ef[2]; }
-    else if (k === 'npcAlive') { if (state.npcs[ef[1]]) { state.npcs[ef[1]].alive = !!ef[2]; if (!ef[2]) addLog(state, 'danger', npcName(state, ef[1]) + ' ha muerto. Su hilo no desaparece: cambia.'); } }
+    else if (k === 'npcAlive') { if (state.npcs[ef[1]]) { state.npcs[ef[1]].alive = !!ef[2]; if (!ef[2]) addLog(state, 'danger', npcName(state, ef[1]) + ' ha muerto.'); } }
     else if (k === 'npcInfected') { if (state.npcs[ef[1]]) state.npcs[ef[1]].infected = !!ef[2]; }
     else if (k === 'met') { if (state.npcs[ef[1]]) state.npcs[ef[1]].met = true; }
     else if (k === 'companion') setCompanion(state, ef[1]);
@@ -136,13 +177,13 @@
 
   function setCompanion(state, npcId) {
     if (state.companion && state.companion !== npcId) {
-      addLog(state, 'info', npcName(state, state.companion) + ' deja de acompañarte: solo cabe una persona a tu lado.');
+      addLog(state, 'info', npcName(state, state.companion) + ' se queda atrás. No puedes cargar con todo el mundo, aunque quieras.');
       if (state.npcs[state.companion]) state.npcs[state.companion].companion = false;
     }
     state.companion = npcId || null;
     if (npcId && state.npcs[npcId]) {
       state.npcs[npcId].companion = true; state.npcs[npcId].met = true;
-      addLog(state, 'info', npcName(state, npcId) + ' te acompaña ahora. Tiene opinión propia y puede aportar opciones.');
+      addLog(state, 'info', npcName(state, npcId) + ' se queda a tu lado. A partir de ahora, lo que pase os pasa a los dos.');
     }
   }
 
@@ -251,13 +292,14 @@
     return state.log.filter(function (e) {
       return !beforeSet.has(e) && ['narr', 'info', 'danger'].includes(e.type) &&
         !/^▸/.test(e.text) && !/^—/.test(e.text) && !/^Combate:/.test(e.text) &&
-        !/^Salud [+-]/.test(e.text) && !/^Desenlace:/.test(e.text) && !/^Mueres el día/.test(e.text);
+        !/^Salud [+-]/.test(e.text) && !/^Desenlace:/.test(e.text) && !/^Mueres el día/.test(e.text) &&
+        !/^Indicio/.test(e.text) && !/^Director/.test(e.text);
     }).map(function (e) { return e.text; });
   }
   function outcomeFallback(opt) {
     var id = opt.id || '';
-    if (id.indexOf('registrar_') === 0) return 'Registras a fondo. Lo útil que queda ya lo llevas o no compensa el ruido de seguir revolviendo; cada registro deja el sitio más vacío y más oído.';
-    if (id === 'descansar') return 'Descansas un rato. El cuerpo afloja, el miedo baja un poco y la ciudad sigue moviéndose sin ti.';
+    if (id.indexOf('registrar_') === 0) return 'Revuelves cajones y estanterías. Lo que merecía la pena ya lo llevas encima; seguir haciendo ruido aquí no compensa.';
+    if (id === 'descansar') return 'Descansas un rato. El cuerpo afloja, la respiración se ordena y la ciudad sigue moviéndose sin ti.';
     if (id.indexOf('barricar') === 0) return 'Barricas la puerta. El martilleo se oye en todo el bloque, pero dormir detrás de tablones es otra cosa.';
     if (id.indexOf('observar') === 0) return 'Observas con calma. Nada nuevo que no supieras ya, pero confirmarlo también es información.';
     return 'Lo haces. A simple vista nada cambia, pero el tiempo ha pasado y eso también es una consecuencia.';
@@ -268,13 +310,12 @@
     // Repetir la misma decisión no debe dejar el texto idéntico:
     // se nota que el tiempo ha pasado otra vez.
     if (state.outcome && state.outcome === state.prevOutcome && !state.finished) {
-      state.outcome += '\n\nOtra vez. El día sigue corriendo: quedan ' +
-        state.actionsLeft + ' acciones (' + phaseOf(state) + ').';
+      state.outcome += '\n\nOtra vez. Fuera, la luz ya no es la misma y la ciudad no ha esperado.';
     }
   }
 
   // Elegir una opción de la escena actual. Devuelve {scene} o {combat}.
-  function choose(state, optionIndex) {
+  function choose(state, optionIndex, opts) {
     if (state.finished) throw new Error('La partida ya terminó');
     var cur = currentScene(state);
     var opt = cur._raw[optionIndex];
@@ -297,7 +338,7 @@
     if (state.dead) { setOutcome(state, beforeSet, null); return { scene: currentScene(state) }; }
     advanceTime(state, cost);
     if (opt.combat) {
-      var combat = createCombat(state, opt.combat);
+      var combat = createCombat(state, opt.combat, opts);
       state.pendingCombat = { spec: opt.combat, returnGoto: goto };
       state.pendingOutcome = outcomeLines(state, beforeSet);
       return { combat: combat };
@@ -328,7 +369,7 @@
         ['amanecer_final', 'sintesis', 'final_cura', 'final'].indexOf(goto) < 0) {
       state.returnTo = goto || state.sceneId;
       state.sinceCombat = 0; // huir también cuenta: sin bucle de encuentros
-      addLog(state, 'danger', 'La calle lleva demasiado rato en silencio. Algo te ha olido: combate.');
+      addLog(state, 'danger', 'La calle lleva demasiado rato en silencio. Algo te ha olido.');
       enterScene(state, 'encuentro');
       return { scene: currentScene(state) };
     }
@@ -373,65 +414,165 @@
     huida: { name: 'Huida', ono: '¡A CORRER!' },
     objeto: { name: 'Usar objeto', ono: '¡AHÍ VA!' },
   };
-  function createCombat(state, spec) {
+  // Combate de círculos simultáneos (idea de Ithmn, 1 ene 2027): aparecen
+  // VARIOS círculos cerrándose a la vez, cada uno atado a una acción
+  // concreta y subiendo su medidor. Salen con una diferencia pequeña entre
+  // ellos, solapados, para tener que pulsar repetidamente y elegir a cuál
+  // atender. Cuanto más duro el enemigo, más círculos y más rápido se
+  // cierran; el miedo acelera, el ritmo (rasgo) y la ventana amplia dan aire.
+  // El motor lleva el horario en milisegundos relativos al inicio del
+  // combate; la interfaz solo dibuja y pasa el instante de cada toque.
+  function combatTiming(state, spec, opts) {
+    opts = opts || {};
+    var difficulty = spec.pulses || 8; // 7 fácil … 10 duro, según contenido
+    var count = difficulty + (state.fear >= 75 ? 1 : 0);
+    var duration = 2750 - (difficulty - 7) * 240 - Math.min(320, state.fear * 3.2);
+    if (hasTag(state, 'ritmo')) duration += 260;
+    if (opts.wideWindow) duration *= 1.35;
+    duration = Math.round(clamp(duration, 1500, 3400));
+    // Diferencia pequeña entre círculos: se solapan 3-4 a la vez y hay
+    // que pulsar repetidamente, eligiendo a cuál atender.
+    var interval = Math.round(clamp(duration * 0.25, 420, 720));
+    var perfectWin = (opts.wideWindow ? 210 : 150) + (hasTag(state, 'ritmo') ? 45 : 0);
+    var goodWin = (opts.wideWindow ? 520 : 380) + (hasTag(state, 'ritmo') ? 60 : 0);
+    return { count: count, duration: duration, interval: interval,
+      perfectWin: perfectWin, goodWin: goodWin, leadIn: 850 };
+  }
+  function createCombat(state, spec, opts) {
     var meters = {};
     spec.actions.forEach(function (a) {
       var perHit = a.perHit || 2, perPerfect = a.perPerfect || 3;
       var notes = [];
-      if (a.id === 'cuerpo' && state.items.includes('sarten')) { perHit += 1; notes.push('sartén +1/pulso'); }
-      if (a.id === 'cuerpo' && hasTag(state, 'fuerza')) { perHit += 1; notes.push('fuerza +1/pulso'); }
-      if ((a.id === 'huida' || a.id === 'esquiva') && hasTag(state, 'huida')) { perHit += 1; notes.push('piernas/barrio +1/pulso'); }
-      if (a.id === 'disparo' && hasTag(state, 'ritmo')) { perPerfect += 1; notes.push('manos firmes: perfecto +1'); }
-      if (state.companion && (a.id === 'esquiva' || a.id === 'huida')) { perHit += 1; notes.push('acompañante cubre +1/pulso'); }
+      if (a.id === 'cuerpo' && state.items.includes('sarten')) { perHit += 1; notes.push('sartén +1/círculo'); }
+      if (a.id === 'cuerpo' && hasTag(state, 'fuerza')) { perHit += 1; notes.push('fuerza +1/círculo'); }
+      if ((a.id === 'huida' || a.id === 'esquiva') && hasTag(state, 'huida')) { perHit += 1; notes.push('piernas/barrio +1/círculo'); }
+      if (a.id === 'disparo' && hasTag(state, 'ritmo')) { perPerfect += 1; notes.push('ritmo: perfecto +1'); }
+      if (state.companion && (a.id === 'esquiva' || a.id === 'huida')) { perHit += 1; notes.push('acompañante cubre +1/círculo'); }
       meters[a.id] = { value: 0, partial: a.partial, total: a.total, perHit: perHit, perPerfect: perPerfect, notes: notes };
     });
     var threatThreshold = spec.threatThreshold || 6;
     if (state.fear >= 60) threatThreshold -= 1;
+    var timing = combatTiming(state, spec, opts);
+    // Reparto de círculos entre acciones: equilibrado, sin repetir la misma
+    // acción dos veces seguidas si hay alternativa, orden por semilla.
+    var actionIds = spec.actions.map(function (a) { return a.id; });
+    var bag = [];
+    while (bag.length < timing.count) bag = bag.concat(actionIds);
+    bag = bag.slice(0, timing.count);
+    for (var i = bag.length - 1; i > 0; i--) {
+      var j = Math.floor(rngNext(state) * (i + 1));
+      var t = bag[i]; bag[i] = bag[j]; bag[j] = t;
+    }
+    for (var k = 1; k < bag.length; k++) {
+      if (bag[k] === bag[k - 1]) {
+        var swap = bag.findIndex(function (x, idx) { return idx > k && x !== bag[k - 1]; });
+        if (swap > k) { var t2 = bag[k]; bag[k] = bag[swap]; bag[swap] = t2; }
+      }
+    }
+    var circles = bag.map(function (action, idx) {
+      var startAt = timing.leadIn + idx * timing.interval;
+      return { id: idx, action: action, startAt: startAt,
+        targetAt: startAt + timing.duration,
+        expiresAt: startAt + timing.duration + timing.goodWin,
+        duration: timing.duration, state: 'pending', quality: null, gain: 0 };
+    });
     var combat = {
-      enemy: spec.enemy, pulses: spec.pulses, pulse: 0,
+      enemy: spec.enemy, pulses: timing.count, pulse: 0,
       meters: meters, threat: 0, threatThreshold: threatThreshold,
-      spec: spec, history: [],
+      spec: spec, history: [], circles: circles, timing: timing,
+      practice: !!(opts && opts.practice),
     };
-    state.stats.combates++;
-    state.sinceCombat = 0;
-    addLog(state, 'danger', 'Combate: ' + spec.enemy + ' — ' + spec.pulses + ' pulsos de ritmo. Medidores: ' +
+    if (!combat.practice) { state.stats.combates++; state.sinceCombat = 0; }
+    addLog(state, 'danger', 'Combate: ' + spec.enemy + ' — ' + timing.count +
+      ' círculos cerrándose a la vez (cada uno tarda ' + (timing.duration / 1000).toFixed(1) +
+      ' s y sale ' + Math.round(timing.interval) + ' ms después del anterior). Medidores: ' +
       spec.actions.map(function (a) {
         var m = meters[a.id];
         return COMBAT_ACTIONS[a.id].name + ' parcial ' + m.partial + '/total ' + m.total +
-          ' (+' + m.perHit + ' acierto, +' + m.perPerfect + ' perfecto' + (m.notes.length ? '; ' + m.notes.join(', ') : '') + ')';
+          ' (+' + m.perHit + ' acierto, +' + m.perPerfect + ' perfecto, +1 tarde' +
+          (m.notes.length ? '; ' + m.notes.join(', ') : '') + ')';
       }).join(' · ') + '. Amenaza enemiga: umbral ' + threatThreshold + '. Miedo ' + state.fear + '.');
     return combat;
   }
-  // quality: 'perfect' | 'good' | 'miss' | 'pass'
-  function combatPulse(state, combat, actionId, quality) {
-    if (combat.pulse >= combat.pulses) throw new Error('Combate ya resuelto');
+  function combatDone(combat) {
+    return combat.circles.every(function (c) { return c.state === 'hit' || c.state === 'missed' || c.state === 'expired'; });
+  }
+  function combatActiveAt(combat, atMs) {
+    return combat.circles.filter(function (c) {
+      return c.state === 'pending' && atMs >= c.startAt && atMs <= c.expiresAt;
+    });
+  }
+  function applyCircleResult(state, combat, circle, quality) {
+    circle.state = quality === 'expired' ? 'expired' : quality === 'miss' ? 'missed' : 'hit';
+    circle.quality = quality;
     combat.pulse++;
-    var line = 'Pulso ' + combat.pulse + '/' + combat.pulses + ': ';
-    if (!actionId || quality === 'pass') {
+    var name = COMBAT_ACTIONS[circle.action].name;
+    var line = 'Círculo ' + (circle.id + 1) + '/' + combat.circles.length + ' (' + name + '): ';
+    if (quality === 'expired') {
       combat.threat += 1;
-      line += 'dejas pasar. Amenaza +1 → ' + combat.threat + '.';
+      state.fear = clamp(state.fear + 2, 0, 100);
+      circle.gain = 0;
+      line += 'se cierra sin tocarlo. Amenaza +1 → ' + combat.threat + ', miedo +2 → ' + state.fear + '.';
     } else if (quality === 'miss') {
       combat.threat += 2;
       state.fear = clamp(state.fear + 4, 0, 100);
-      line += COMBAT_ACTIONS[actionId].name + ' a destiempo. Amenaza +2 → ' + combat.threat + ', miedo +4 → ' + state.fear + '.';
+      circle.gain = 0;
+      line += 'demasiado pronto. Amenaza +2 → ' + combat.threat + ', miedo +4 → ' + state.fear + '.';
     } else {
-      var m = combat.meters[actionId];
-      var gain = quality === 'perfect' ? m.perPerfect : m.perHit;
+      var m = combat.meters[circle.action];
+      var gain = quality === 'perfect' ? m.perPerfect : quality === 'good' ? m.perHit : 1;
       m.value += gain;
-      line += COMBAT_ACTIONS[actionId].name + ' ' + (quality === 'perfect' ? '¡perfecto!' : 'acierto') +
+      circle.gain = gain;
+      line += (quality === 'perfect' ? '¡perfecto!' : quality === 'good' ? 'acierto' : 'tarde, pero entra') +
         ' +' + gain + ' → ' + m.value + ' (parcial ' + m.partial + ', total ' + m.total + ').';
     }
-    combat.lastFeedback = { action: actionId, quality: quality, line: line,
-      gain: actionId && quality !== 'miss' && quality !== 'pass' ? combat.meters[actionId].value : null };
+    combat.lastFeedback = { action: circle.action, quality: quality, line: line, gain: circle.gain, circle: circle.id };
     combat.history.push(line);
     addLog(state, 'mech', line);
+    return circle;
+  }
+  // Tocar un círculo concreto en el instante atMs (relativo al inicio).
+  function combatPressCircle(state, combat, circleId, atMs) {
+    var circle = combat.circles[circleId];
+    if (!circle || circle.state !== 'pending') return null;
+    if (atMs < circle.startAt) return null;
+    var dist = atMs - circle.targetAt;
+    var quality = Math.abs(dist) <= combat.timing.perfectWin ? 'perfect'
+      : Math.abs(dist) <= combat.timing.goodWin * 0.75 ? 'good'
+      : dist > 0 && dist <= combat.timing.goodWin ? 'late'
+      : dist > combat.timing.goodWin ? 'expired' : 'miss';
+    return applyCircleResult(state, combat, circle, quality);
+  }
+  // Tocar una acción: atiende su círculo activo más urgente (el que antes
+  // se cierra). Si no hay ninguno activo, no pasa nada.
+  function combatPressAction(state, combat, actionId, atMs) {
+    var actives = combatActiveAt(combat, atMs).filter(function (c) { return c.action === actionId; });
+    if (!actives.length) return null;
+    actives.sort(function (a, b) { return a.targetAt - b.targetAt; });
+    return combatPressCircle(state, combat, actives[0].id, atMs);
+  }
+  // Avanza el reloj: expira los círculos que se cerraron sin tocar.
+  // Devuelve los círculos resueltos en este tick (para feedback visual).
+  function combatTick(state, combat, atMs) {
+    var resolved = [];
+    combat.circles.forEach(function (c) {
+      if (c.state === 'pending' && atMs > c.expiresAt) {
+        resolved.push(applyCircleResult(state, combat, c, 'expired'));
+      }
+    });
+    return resolved;
+  }
+  // Compatibilidad con tests/fuzz antiguos: resuelve el siguiente círculo
+  // pendiente con la calidad indicada ('perfect'|'good'|'late'|'miss'|'pass').
+  function combatPulse(state, combat, actionId, quality) {
+    var circle = combat.circles.find(function (c) { return c.state === 'pending'; });
+    if (!circle) throw new Error('Combate ya resuelto');
+    if (actionId && combat.meters[actionId]) circle.action = actionId;
+    applyCircleResult(state, combat, circle,
+      !actionId || quality === 'pass' ? 'expired' : quality);
     return combat;
   }
-  function resolveCombat(state, combat) {
-    var beforeSet = new Set(state.log);
-    var pending = state.pendingOutcome || [];
-    state.pendingOutcome = null;
-    while (combat.pulse < combat.pulses) combatPulse(state, combat, null, 'pass');
+  function combatOutcome(combat) {
     var ranked = Object.keys(combat.meters).map(function (id) {
       var m = combat.meters[id];
       return { id: id, value: m.value, partial: m.partial, total: m.total,
@@ -439,12 +580,22 @@
     }).sort(function (a, b) { return (b.value - b.partial) - (a.value - a.partial); });
     var main = ranked.find(function (r) { return r.level !== 'nada'; }) || null;
     var second = ranked.find(function (r) { return main && r.id !== main.id && r.level !== 'nada'; }) || null;
-    var threatWins = !main || combat.threat >= combat.threatThreshold + 3;
-    var outcome = {
-      main: main, second: second, threat: combat.threat,
+    return {
+      ranked: ranked, main: main, second: second, threat: combat.threat,
       threatThreshold: combat.threatThreshold,
       result: !main ? 'derrota' : main.level === 'total' ? 'victoria' : 'parcial',
     };
+  }
+  function resolveCombat(state, combat) {
+    var beforeSet = new Set(state.log);
+    var pending = state.pendingOutcome || [];
+    state.pendingOutcome = null;
+    combat.circles.forEach(function (c) {
+      if (c.state === 'pending') applyCircleResult(state, combat, c, 'expired');
+    });
+    var outcome = combatOutcome(combat);
+    var ranked = outcome.ranked, main = outcome.main, second = outcome.second;
+    var threatWins = !main || combat.threat >= combat.threatThreshold + 3;
     addLog(state, 'mech', 'Resolución: ' + ranked.map(function (r) {
       return COMBAT_ACTIONS[r.id].name + ' ' + r.value + ' (' + r.level + ')';
     }).join(' · ') + ' · Amenaza ' + combat.threat + '/' + combat.threatThreshold + ' → ' +
@@ -500,15 +651,14 @@
     if (state.stats.ayudaste.length) lines.push('Ayudaste a: ' + state.stats.ayudaste.join(', ') + '.');
     if (state.stats.robaste.length) lines.push('Robaste o forzaste: ' + state.stats.robaste.join(', ') + '. El barrio lo recuerda.');
     if (state.companion) lines.push('A tu lado, hasta el final: ' + npcName(state, state.companion) + '.');
-    lines.push('Indicios del origen que reuniste: ' + state.clues.length + '. Combates: ' + state.stats.combates + '.');
+    lines.push(state.clues.length ? 'Fuiste juntando señales hasta que el dibujo se vio entero.' : 'Nunca llegaste a juntar las señales del todo.');
     lines.push('El origen era: ' + (def.name || state.origin) + '.');
     var dec = state.stats.decisiones || [];
     if (dec.length) lines.push('Decisiones que te trajeron aquí: ' +
       dec.slice(-5).map(function (d) { return 'día ' + d.day + ', «' + d.label + '»'; }).join('; ') + '.');
     Object.keys(def.npcs).forEach(function (id) {
       var n = state.npcs[id];
-      if (n.met) lines.push(npcName(state, id) + ': ' + (!n.alive ? 'murió' : n.infected ? 'quedó infectado/a' : 'seguía en pie') +
-        ' (confianza ' + n.trust + ').');
+      if (n.met) lines.push(npcName(state, id) + ': ' + (!n.alive ? 'murió' : n.infected ? 'quedó infectado/a' : 'seguía en pie') + '.');
     });
     return lines;
   }
@@ -552,6 +702,10 @@
     newGame: newGame, currentScene: currentScene, choose: choose, moveTo: moveTo,
     returnFromBeat: returnFromBeat, phaseOf: phaseOf, clockText: clockText,
     createCombat: createCombat, combatPulse: combatPulse, resolveCombat: resolveCombat,
+    combatPressCircle: combatPressCircle, combatPressAction: combatPressAction,
+    combatTick: combatTick, combatDone: combatDone, combatActiveAt: combatActiveAt,
+    combatOutcome: combatOutcome, combatTiming: combatTiming,
+    CREATION_COUNTS: CREATION_COUNTS, sampleCreation: sampleCreation,
     sleep: sleep, die: die, finish: finish, summary: summary,
     serialize: serialize, deserialize: deserialize, addLog: addLog,
     applyEffects: applyEffects, hasTag: hasTag, rngNext: rngNext, pick: pick,

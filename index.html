@@ -8,7 +8,7 @@
 <title>¡Que vienen! — elige tu propia aventura zombi</title>
 <meta name="description" content="Elige tu propia aventura de supervivencia zombi en cómic de horror: 5 días, un origen secreto (laboratorio, meteorito o grimorio), tres finales y combate por ritmo con medidores.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=43"></head>
+<link rel="stylesheet" href="styles.css?v=44"></head>
 <body>
 <main id="app">
   <header id="hud" class="hidden">
@@ -28,8 +28,8 @@
   </section>
 
   <section id="scene-text" class="hidden" role="button" tabindex="0" aria-expanded="true"
-    aria-label="Texto del evento. Toca para ampliar o encoger">
-    <div id="scene-text-head"><span id="scene-text-kicker">Evento</span><span class="chev" id="scene-text-chev">▾ encoger</span></div>
+    aria-label="Texto del evento. Toca para leerlo en grande">
+    <div id="scene-text-head"><span id="scene-text-kicker">Evento</span><span class="chev" id="scene-text-chev">▸ leer en grande</span></div>
     <div id="scene-text-body" aria-live="polite"></div>
   </section>
   <section id="options" class="hidden"></section>
@@ -44,6 +44,7 @@
     <div id="modal-card">
       <div id="modal-title"></div>
       <div id="modal-body"></div>
+      <div id="modal-actions"></div>
       <button id="modal-close">Cerrar</button>
     </div>
   </div>
@@ -52,15 +53,9 @@
     <div class="combat-card">
       <div id="combat-title">🧟 ¡QUE VIENEN!</div>
       <canvas id="combat-panel" aria-label="Viñeta del combate"></canvas>
-      <div id="combat-hint">Pulsa cada acción al ritmo: cuanto más cerca del centro, más sube su medidor. No hace falta pulsarlas todas.</div>
+      <div id="combat-hint">Varios círculos se cierran a la vez, cada uno en su acción. Toca una acción cuando su círculo llegue al centro: perfecto sube más, tarde sube un poco, y si se cierra sin tocarlo, la amenaza crece. No hace falta atenderlos todos.</div>
       <div id="combat-feedback" aria-live="polite"></div>
-      <div id="ring-wrap">
-        <svg id="ring-svg" viewBox="0 0 200 200" aria-hidden="true">
-          <circle id="ring-target" cx="100" cy="100" r="36"></circle>
-          <circle id="ring-move" cx="100" cy="100" r="92"></circle>
-        </svg>
-        <div id="pulse-count"></div>
-      </div>
+      <div id="pulse-count"></div>
       <div id="meters"></div>
       <div id="combat-result" class="hidden"></div>
     </div>
@@ -82,7 +77,7 @@
         <p>Lee la escena, elige como una persona y asume las consecuencias:
         con el dueño dentro no se registra su casa; el ruido atrae; la gente
         recuerda. Si un zombi te alcanza, <b>combate por ritmo con medidores</b>:
-        pulsa donde quieras gastar tus aciertos.</p>
+        atiende los círculos que puedas, en el orden que elijas.</p>
       </div>
       <div id="creation">
         <h2>¿Quién eres?</h2>
@@ -95,18 +90,22 @@
       <button id="btn-play">▶ Empezar el día 0</button>
       <div class="cover-row">
         <button id="btn-continue" class="ghost hidden">Continuar partida</button>
+        <button id="btn-practice" class="ghost">🥊 Probar el combate</button>
+      </div>
+      <div class="cover-row">
         <button id="btn-cover-help" class="ghost">Cómo se juega</button>
+        <button id="btn-endings" class="ghost">🏁 Finales descubiertos</button>
       </div>
       <div class="cover-foot">Móvil en vertical, a una mano · PC: clic o teclas 1-5 · El registro 📜 explica las mecánicas con números</div>
     </div>
   </div>
 </main>
-<script src="js/engine.js?v=43"></script>
-<script src="js/content-lab.js?v=43"></script>
-<script src="js/content-meteorito.js?v=43"></script>
-<script src="js/content-grimorio.js?v=43"></script>
-<script src="js/images.js?v=43"></script>
-<script src="js/art.js?v=43"></script>
-<script src="js/audio.js?v=43"></script>
-<script src="js/game.js?v=43"></script>
+<script src="js/engine.js?v=44"></script>
+<script src="js/content-lab.js?v=44"></script>
+<script src="js/content-meteorito.js?v=44"></script>
+<script src="js/content-grimorio.js?v=44"></script>
+<script src="js/images.js?v=44"></script>
+<script src="js/art.js?v=44"></script>
+<script src="js/audio.js?v=44"></script>
+<script src="js/game.js?v=44"></script>
 </body></html>

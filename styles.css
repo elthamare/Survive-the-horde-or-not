@@ -208,3 +208,43 @@ button{font-family:inherit;cursor:pointer}
 .rel-item b{display:block}
 .trustbar{display:block;height:10px;background:#e8ecff;border:2px solid var(--ink);border-radius:6px;margin-top:5px;overflow:hidden}
 .trustbar span{display:block;height:100%;background:repeating-linear-gradient(45deg,var(--sick) 0 7px,var(--gold) 7px 14px)}
+
+/* Descripción en modal con todo el foco */
+#modal{z-index:80}
+#modal-actions{display:flex;gap:8px;margin-top:12px}
+#modal-actions:empty{display:none}
+.modal-action{flex:1;background:#ffffff;border:3px solid var(--ink);border-radius:4px 11px 5px 12px;
+  box-shadow:2px 2px 0 var(--ink);padding:11px;font-size:15.5px;font-weight:bold}
+.modal-action.primary{background:var(--blood);color:#ffffff}
+.modal-action:active{transform:translate(2px,2px);box-shadow:0 0 0 var(--ink)}
+#modal-body.scene-modal{font-size:18px;line-height:1.6}
+.scene-modal-text{white-space:pre-wrap}
+.scene-modal-text.fs0{font-size:16px}
+.scene-modal-text.fs2{font-size:20.5px}
+#scene-text.compact #scene-text-body{max-height:3.1em}
+
+/* Combate de círculos simultáneos */
+#pulse-count{text-align:center;font-family:"Arial Black",Impact,sans-serif;font-size:14px;
+  letter-spacing:.4px;margin:4px 0 8px;color:var(--accent)}
+#meters{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.meter-btn{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:9px 10px}
+.meter-btn.threat{grid-column:1/-1}
+.ring-zone{position:relative;display:block;height:86px;margin:2px auto 4px;width:86px}
+.ring-target{position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);
+  border:5px solid var(--blood);border-radius:50%;background:radial-gradient(circle,#fff 0 55%,#ffd6d9 56% 100%)}
+.ring-move{position:absolute;left:50%;top:50%;width:44px;height:44px;border:5px dashed var(--ink);
+  border-radius:50%;pointer-events:none;will-change:transform}
+.ring-move.in-window{border-color:var(--accent);border-style:solid}
+.ring-move.perfect-window{border-color:var(--sick);border-width:7px}
+.meter-name{font-size:16.5px}
+.meter-btn .val{float:right;font-family:"Comic Sans MS",cursive}
+.meter-btn.reached-partial{outline:3px solid var(--accent);outline-offset:-3px}
+.meter-btn.reached-total{outline:4px solid var(--sick);outline-offset:-4px;background:#eafff0}
+.meter-btn.flash-late{background:#fff3bf!important}
+#combat-panel{height:19dvh;min-height:110px}
+#btn-practice{background:var(--gold)}
+@media (max-height:700px){
+  .ring-zone{height:70px;width:70px}
+  #combat-panel{height:15dvh;min-height:92px}
+  #combat-hint{font-size:13px}
+}

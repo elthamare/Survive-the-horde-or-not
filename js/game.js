@@ -7,15 +7,29 @@
   var E = window.QueVienen4, Art = window.QueVienenArt, Audio = window.QueVienenAudio;
   var SAVE_KEY = 'que-vienen-4-save';
   var $ = function (id) { return document.getElementById(id); };
-  var state = null, combat = null, combatTimer = null, pulseStart = 0, pulseDur = 1500;
-  var settings = { textSize: 1, wideWindow: false };
+  var state = null, combat = null, combatRaf = null, combatStart = 0, combatLastFrame = 0;
+  var practice = false, practiceState = null;
+  var settings = { textSize: 1, wideWindow: false, sound: true, vibrate: true };
   try { Object.assign(settings, JSON.parse(localStorage.getItem('qv4-settings') || '{}')); } catch (e) {}
   if (settings.textBig) settings.textSize = 2;
   // El guardado 3.0 se retira sin migración.
   try { localStorage.removeItem('que-vienen-3-save'); } catch (e) {}
 
+  function recordEnding() {
+    if (!state || !state.finished || !state.ending) return;
+    try {
+      var list = JSON.parse(localStorage.getItem('qv4-endings') || '[]');
+      var key = state.seed + '|' + state.origin + '|' + state.ending.id;
+      if (!list.some(function (x) { return x.key === key; })) {
+        list.push({ key: key, id: state.ending.id, title: state.ending.title,
+          origin: state.origin, day: state.day, date: new Date().toISOString().slice(0, 10) });
+        localStorage.setItem('qv4-endings', JSON.stringify(list));
+      }
+    } catch (e) {}
+  }
   function save() {
     if (!state) return;
+    recordEnding();
     try {
       if (state.finished) localStorage.removeItem(SAVE_KEY);
       else localStorage.setItem(SAVE_KEY, E.serialize(state));
@@ -32,14 +46,22 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function vibrate(ms) { if (navigator.vibrate) navigator.vibrate(ms); }
-  function sfx(name) { if (Audio) Audio.event(name); }
+  function vibrate(ms) { if (settings.vibrate && navigator.vibrate) navigator.vibrate(ms); }
+  function sfx(name) { if (settings.sound && Audio) Audio.event(name); }
 
   // ---------- creación de personaje ----------
   var chosenProfession = null, chosenTraits = [], lastCreationDesc = '';
+  // Muestra aleatoria: mismo número de opciones que siempre, elegidas al
+  // azar del repertorio completo en cada visita / nueva partida.
+  var creationOffer = E.sampleCreation();
+  function rerollCreation() {
+    creationOffer = E.sampleCreation();
+    if (chosenProfession && !creationOffer.professions.includes(chosenProfession)) chosenProfession = null;
+    chosenTraits = chosenTraits.filter(function (t) { return creationOffer.traits.includes(t); });
+  }
   function renderCreation() {
     var prof = $('professions'); prof.innerHTML = '';
-    Object.keys(E.PROFESSIONS).forEach(function (id) {
+    creationOffer.professions.forEach(function (id) {
       var p = E.PROFESSIONS[id];
       var b = document.createElement('button');
       b.innerHTML = '<b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small>';
@@ -48,7 +70,7 @@
       prof.appendChild(b);
     });
     var tr = $('traits'); tr.innerHTML = '';
-    Object.keys(E.TRAITS).forEach(function (id) {
+    creationOffer.traits.forEach(function (id) {
       var t = E.TRAITS[id];
       var b = document.createElement('button');
       b.innerHTML = '<b>' + esc(t.name) + '</b><small>' + esc(t.desc) + '</small>';
@@ -96,15 +118,19 @@
     $('scene-title').textContent = sc.title;
     var txt = $('scene-text');
     var sceneKey = sc.id + '|' + state.day + '|' + (sc.outcome || '');
-    if (sceneKey !== render._sceneKey) { render._sceneKey = sceneKey; render._textOpen = true; }
+    var isNewScene = sceneKey !== render._sceneKey;
+    if (isNewScene) render._sceneKey = sceneKey;
+    render._scene = sc;
+    // En pantalla queda la franja resumen; el texto completo se lee en un
+    // modal delante, con todo el foco (se abre solo al llegar a la escena).
     $('scene-text-body').textContent = sc.text;
     $('scene-text-body').scrollTop = 0;
     $('scene-text-kicker').textContent = 'Evento · ' + sc.title;
-    $('scene-text-chev').textContent = render._textOpen ? '▾ encoger' : '▸ ampliar';
-    txt.classList.toggle('compact', !render._textOpen);
-    txt.setAttribute('aria-expanded', render._textOpen ? 'true' : 'false');
+    $('scene-text-chev').textContent = '▸ leer en grande';
+    txt.classList.add('compact');
+    txt.setAttribute('aria-expanded', 'false');
     txt.className = txt.className.replace(/\bfs[0-2]\b/g, '').trim() + ' fs' + settings.textSize;
-    $('app').classList.toggle('text-compact', !render._textOpen);
+    $('app').classList.add('text-compact');
     var opts = $('options'); opts.innerHTML = '';
     if (state.finished) {
       var b = document.createElement('button');
@@ -115,6 +141,7 @@
         ['hud', 'panel-wrap', 'scene-text', 'options', 'log'].forEach(function (id) { $(id).classList.add('hidden'); });
         $('cover').classList.remove('hidden');
         $('btn-continue').classList.add('hidden');
+        rerollCreation();
         renderCreation();
       };
       opts.appendChild(b);
@@ -122,7 +149,7 @@
       sc.options.forEach(function (o) {
         var btn = document.createElement('button');
         btn.innerHTML = '<span class="num">' + (o.index + 1) + '</span>' + esc(o.label) +
-          (o.cost > 1 ? '<span class="cost">' + o.cost + ' acciones</span>' : o.cost === 0 ? '<span class="cost">sin coste</span>' : '');
+          (o.cost > 1 ? '<span class="cost">te llevará un buen rato</span>' : '');
         btn.onclick = function () { chooseOption(o.index, btn); };
         opts.appendChild(btn);
       });
@@ -140,7 +167,8 @@
       canvas.height = Math.max(1, Math.round(wrap.clientHeight * dpr));
       Art.drawPanel(canvas, sc.art, { phase: phase, seedKey: sc.id + state.day });
     });
-    if (Audio) Audio.ambience({
+    if (isNewScene && !combat) openSceneModal(sc);
+    if (Audio && settings.sound) Audio.ambience({
       daylight: phase === 'noche' ? 0 : phase === 'anochecer' ? 0.25 : 0.8,
       inside: state.place !== 'calle' && state.place !== 'cerco' && state.place !== 'poligono',
       danger: sc.art.priority === 'peligro' ? 1 : state.day >= 3 ? 3 : 0,
@@ -158,7 +186,12 @@
     if (open) $('log-body').scrollTop = $('log-body').scrollHeight;
   }
   $('scene-text').addEventListener('click', function () {
-    render._textOpen = !render._textOpen; sfx('puerta'); render();
+    if (render._scene) { sfx('puerta'); openSceneModal(render._scene); }
+  });
+  $('scene-text').addEventListener('keydown', function (ev) {
+    if ((ev.key === 'Enter' || ev.key === ' ') && render._scene) {
+      ev.preventDefault(); openSceneModal(render._scene);
+    }
   });
   $('log').addEventListener('click', function () {
     $('log').classList.toggle('open'); sfx('puerta'); renderLog();
@@ -169,7 +202,7 @@
     if (btn) { btn.classList.add('pressed'); vibrate(18); }
     sfx('paso');
     var result;
-    try { result = E.choose(state, index); }
+    try { result = E.choose(state, index, { wideWindow: settings.wideWindow }); }
     catch (err) { console.error(err); return; }
     save();
     if (result.combat) startCombat(result.combat);
@@ -188,112 +221,206 @@
   });
   window.addEventListener('resize', function () { if (state && !combat) render(); });
 
-  // ---------- combate por ritmo con medidores ----------
-  function startCombat(c) {
+  // ---------- combate: círculos simultáneos con medidores ----------
+  // Varios círculos se cierran a la vez, cada uno en su acción, saliendo
+  // con una diferencia pequeña entre ellos. Se dibujan con
+  // requestAnimationFrame según el horario del motor (nada de transiciones
+  // CSS de un solo anillo, que era lo que dejaba solo el primer círculo).
+  function startCombat(c, isPractice) {
     combat = c;
+    practice = !!isPractice;
     $('combat').classList.remove('hidden');
     $('combat-result').classList.add('hidden');
-    $('combat-title').textContent = '🧟 ' + c.enemy;
-    var first = !state.flags.combateVisto;
-    state.flags.combateVisto = true; save();
+    $('combat-title').textContent = (practice ? '🥊 Práctica: ' : '🧟 ') + c.enemy;
+    var first = practice || !state || !state.flags.combateVisto;
+    if (state && !practice) { state.flags.combateVisto = true; save(); }
     $('combat-hint').innerHTML = (first
-      ? '<b>Así funciona:</b> salen varios pulsadores a la vez —atacar, empujar, esquivar, huir…—. ' +
-        'En cada pulso, toca uno cuando el anillo llegue al círculo: cuanto más cerca del centro, ' +
-        'más sube su medidor (perfecto sube más que acierto; fallar sube la amenaza). ' +
-        'No hace falta pulsarlos todos: elige dónde gastas tus aciertos. ' +
-        'Al acabarse los pulsos se resuelve la acción que haya pasado su marca.'
-      : 'Pulsa cada acción al ritmo: cuanto más cerca del centro, más sube su medidor. No hace falta pulsarlas todas.');
-    $('combat-feedback').textContent = '';
+      ? '<b>Así funciona:</b> aparecen <b>varios círculos cerrándose a la vez</b>, cada uno en una acción ' +
+        '(empujón, cuerpo a cuerpo, esquiva, huida…). Salen uno tras otro con poca diferencia, así que ' +
+        'tendrás que pulsar repetidamente y elegir a cuál atender. Toca una acción cuando su círculo llegue ' +
+        'al centro: <b>perfecto</b> sube más su medidor, <b>acierto</b> sube, <b>tarde</b> sube un poco, y si un ' +
+        'círculo se cierra sin tocarlo, la amenaza crece. No hace falta atenderlos todos. ' +
+        'Cuando se acaben los círculos se resuelve el combate.'
+      : 'Varios círculos a la vez, cada uno en su acción. Toca la acción cuando su círculo llegue al centro; no hace falta atenderlos todos.');
+    $('combat-feedback').textContent = 'Prepárate…';
     $('combat-feedback').className = '';
     var canvas = $('combat-panel');
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(canvas.clientWidth * dpr) || 640;
     canvas.height = Math.round(canvas.clientHeight * dpr) || 300;
-    Art.drawPanel(canvas, { place: state.place, priority: 'peligro', actors: ['zombi'], ono: '¡GRRR!' },
-      { phase: E.phaseOf(state), seedKey: 'combat' + state.stats.combates });
-    if (Audio) Audio.groan(0, 0);
-    renderMeters();
-    nextPulse();
+    Art.drawPanel(canvas, { place: practice ? 'calle' : state.place, priority: 'peligro', actors: ['zombi'], ono: '¡GRRR!' },
+      { phase: practice ? 'noche' : E.phaseOf(state), seedKey: 'combat' + (practice ? 'practice' : state.stats.combates) });
+    if (Audio && settings.sound) Audio.groan(0, 0);
+    buildMeters();
+    updateMeters();
+    combatStart = performance.now();
+    combatLastFrame = combatStart;
+    cancelAnimationFrame(combatRaf);
+    combatRaf = requestAnimationFrame(combatFrame);
   }
-  function renderMeters() {
+  function combatState() { return practice ? practiceState : state; }
+  function buildMeters() {
     var box = $('meters'); box.innerHTML = '';
     Object.keys(combat.meters).forEach(function (id) {
-      var m = combat.meters[id];
       var b = document.createElement('button');
       b.className = 'meter-btn'; b.dataset.action = id;
-      var pct = Math.min(100, m.value / m.total * 100);
-      var pPct = Math.min(100, m.partial / m.total * 100);
-      b.innerHTML = esc(E.COMBAT_ACTIONS[id].name) +
-        '<span class="val">' + m.value + '</span>' +
-        '<span class="thresholds">marca parcial ' + m.partial + ' · marca total ' + m.total +
-        ' · acierto +' + m.perHit + ', perfecto +' + m.perPerfect + '</span>' +
-        '<span class="bar"><span class="fill" style="width:' + pct + '%"></span>' +
-        '<span class="mark" style="left:' + pPct + '%" title="éxito parcial"></span>' +
-        '<span class="mark total" style="left:calc(100% - 5px)" title="éxito total"></span></span>';
-      b.onclick = function () { pressMeter(id, b); };
+      b.setAttribute('aria-label', E.COMBAT_ACTIONS[id].name);
+      b.innerHTML =
+        '<span class="ring-zone" aria-hidden="true"><span class="ring-target"></span></span>' +
+        '<span class="meter-name">' + esc(E.COMBAT_ACTIONS[id].name) + '<span class="val">0</span></span>' +
+        '<span class="thresholds"></span>' +
+        '<span class="bar"><span class="fill"></span>' +
+        '<span class="mark"></span><span class="mark total"></span></span>';
+      b.onclick = function () { pressAction(id, b); };
       box.appendChild(b);
     });
     var t = document.createElement('div');
     t.className = 'meter-btn threat';
-    t.innerHTML = 'Amenaza enemiga<span class="val">' + combat.threat + ' / ' + combat.threatThreshold + '</span>' +
-      '<span class="bar"><span class="fill" style="width:' + Math.min(100, combat.threat / combat.threatThreshold * 100) + '%"></span></span>';
+    t.innerHTML = '<span class="meter-name">Amenaza enemiga<span class="val"></span></span>' +
+      '<span class="bar"><span class="fill"></span></span>';
     box.appendChild(t);
-    $('pulse-count').textContent = Math.min(combat.pulse + 1, combat.pulses) + '/' + combat.pulses;
-    $('combat-feedback').dataset.pulsesLeft = Math.max(0, combat.pulses - combat.pulse);
   }
-  function nextPulse() {
+  function meterBtn(id) { return $('meters').querySelector('[data-action="' + id + '"]'); }
+  function updateMeters() {
     if (!combat) return;
-    if (combat.pulse >= combat.pulses) return finishCombat();
-    var base = settings.wideWindow ? 2100 : 1550;
-    if (E.hasTag(state, 'ritmo')) base += 180;
-    base -= Math.min(350, state.fear * 3.5);
-    pulseDur = Math.max(950, base);
-    pulseStart = performance.now();
-    var ring = $('ring-move');
-    ring.style.transition = 'none';
-    ring.setAttribute('r', '92');
-    requestAnimationFrame(function () {
-      ring.style.transition = 'r ' + pulseDur + 'ms linear';
-      ring.setAttribute('r', '36');
+    Object.keys(combat.meters).forEach(function (id) {
+      var m = combat.meters[id], b = meterBtn(id);
+      if (!b) return;
+      b.querySelector('.val').textContent = m.value;
+      b.querySelector('.thresholds').textContent =
+        'marca parcial ' + m.partial + ' · total ' + m.total +
+        ' · perfecto +' + m.perPerfect + ', acierto +' + m.perHit + ', tarde +1';
+      b.querySelector('.fill').style.width = Math.min(100, m.value / m.total * 100) + '%';
+      b.querySelector('.mark').style.left = (m.partial / m.total * 100) + '%';
+      b.classList.toggle('reached-partial', m.value >= m.partial && m.value < m.total);
+      b.classList.toggle('reached-total', m.value >= m.total);
     });
-    clearTimeout(combatTimer);
-    combatTimer = setTimeout(function () {
-      if (!combat) return;
-      E.combatPulse(state, combat, null, 'pass');
-      showFeedback(null, 'pass');
-      sfx('latido'); renderMeters(); nextPulse();
-    }, pulseDur + 60);
+    var t = $('meters').querySelector('.threat');
+    if (t) {
+      t.querySelector('.val').textContent = combat.threat + ' / ' + combat.threatThreshold;
+      t.querySelector('.fill').style.width =
+        Math.min(100, combat.threat / combat.threatThreshold * 100) + '%';
+    }
+    var left = combat.circles.filter(function (c) { return c.state === 'pending'; }).length;
+    $('pulse-count').textContent = left
+      ? 'Quedan ' + left + ' círculo(s) · ' + combat.circles.length + ' en total'
+      : '✓ Círculos terminados';
   }
-  function pressMeter(id, btn) {
-    if (!combat || combat.pulse >= combat.pulses) return;
-    clearTimeout(combatTimer);
-    var t = (performance.now() - pulseStart) / pulseDur; // 1 = anillo en el círculo
-    var dist = Math.abs(1 - t);
-    var goodWin = settings.wideWindow ? 0.30 : 0.22;
-    if (E.hasTag(state, 'ritmo')) goodWin += 0.05;
-    var quality = dist <= goodWin * 0.42 ? 'perfect' : dist <= goodWin ? 'good' : 'miss';
-    var beforeVal = combat.meters[id].value;
-    E.combatPulse(state, combat, id, quality);
-    showFeedback(id, quality, combat.meters[id].value - beforeVal);
-    btn.classList.add('hit', 'flash-' + quality); vibrate(quality === 'miss' ? 60 : 25);
-    sfx(quality === 'perfect' ? 'perfecto' : quality === 'good' ? 'golpe' : 'fallo');
-    renderMeters();
-    setTimeout(nextPulse, 130);
+  function combatFrame(now) {
+    if (!combat) return;
+    // Si la pestaña se duerme, el reloj del combate se pausa con ella:
+    // nadie pierde círculos por cambiar de app un segundo.
+    var gap = now - combatLastFrame;
+    if (gap > 400) combatStart += gap - 16;
+    combatLastFrame = now;
+    var at = now - combatStart;
+    var expired = E.combatTick(combatState(), combat, at);
+    expired.forEach(function (c) {
+      removeRing(c);
+      showFeedback(c.action, 'expired', 0);
+      flashBtn(c.action, 'miss');
+      sfx('latido'); vibrate(40);
+    });
+    if (expired.length) updateMeters();
+    // Dibujar cada círculo activo: anillo que se cierra sobre el centro.
+    combat.circles.forEach(function (c) {
+      if (c.state !== 'pending') return;
+      if (at < c.startAt) return;
+      var btn = meterBtn(c.action);
+      if (!btn) return;
+      var zone = btn.querySelector('.ring-zone');
+      var ring = zone.querySelector('[data-circle="' + c.id + '"]');
+      if (!ring) {
+        ring = document.createElement('span');
+        ring.className = 'ring-move';
+        ring.dataset.circle = String(c.id);
+        zone.appendChild(ring);
+      }
+      var progress = Math.min(1.15, (at - c.startAt) / c.duration);
+      // De grande (2.6× el objetivo) a coincidir con el centro (1×) y seguir
+      // encogiéndose un poco en la ventana de «tarde».
+      var scale = 2.6 - 1.6 * progress;
+      ring.style.transform = 'translate(-50%,-50%) scale(' + Math.max(0.55, scale) + ')';
+      ring.classList.toggle('in-window', at - c.targetAt >= -combat.timing.goodWin * 0.75 && at - c.targetAt <= combat.timing.goodWin);
+      ring.classList.toggle('perfect-window', Math.abs(at - c.targetAt) <= combat.timing.perfectWin);
+    });
+    if (E.combatDone(combat)) { finishCombat(); return; }
+    combatRaf = requestAnimationFrame(combatFrame);
+  }
+  function removeRing(circle) {
+    var btn = meterBtn(circle.action);
+    if (!btn) return;
+    var ring = btn.querySelector('[data-circle="' + circle.id + '"]');
+    if (ring) ring.remove();
+  }
+  function flashBtn(id, quality) {
+    var btn = meterBtn(id);
+    if (!btn) return;
+    btn.classList.remove('flash-perfect', 'flash-good', 'flash-late', 'flash-miss');
+    void btn.offsetWidth;
+    btn.classList.add('flash-' + (quality === 'expired' ? 'miss' : quality));
+    setTimeout(function () { btn.classList.remove('flash-perfect', 'flash-good', 'flash-late', 'flash-miss'); }, 260);
+  }
+  function pressAction(id, btn) {
+    if (!combat) return;
+    var at = performance.now() - combatStart;
+    var circle = E.combatPressAction(combatState(), combat, id, at);
+    if (!circle) {
+      // Tocar una acción sin círculo activo no castiga: solo avisa.
+      $('combat-feedback').textContent = 'Ahí no hay círculo ahora: espera a que salga uno en ' +
+        E.COMBAT_ACTIONS[id].name.toLowerCase() + '.';
+      $('combat-feedback').className = 'pass';
+      return;
+    }
+    removeRing(circle);
+    showFeedback(id, circle.quality, circle.gain);
+    flashBtn(id, circle.quality);
+    vibrate(circle.quality === 'miss' ? 60 : 25);
+    sfx(circle.quality === 'perfect' ? 'perfecto' : circle.quality === 'miss' ? 'fallo' : 'golpe');
+    updateMeters();
   }
   function showFeedback(id, quality, gain) {
     var fb = $('combat-feedback');
-    var left = combat ? Math.max(0, combat.pulses - combat.pulse) : 0;
-    var tail = left ? ' · quedan ' + left + ' pulso(s)' : ' · último pulso';
-    if (quality === 'pass') { fb.textContent = 'Dejas pasar: amenaza +1' + tail; fb.className = 'pass'; }
-    else if (quality === 'miss') { fb.textContent = '¡Fallo! ' + E.COMBAT_ACTIONS[id].name + ' a destiempo: amenaza +2, miedo +4' + tail; fb.className = 'miss'; }
-    else {
+    var left = combat ? combat.circles.filter(function (c) { return c.state === 'pending'; }).length : 0;
+    var tail = left ? ' · quedan ' + left + ' círculo(s)' : ' · era el último';
+    var name = E.COMBAT_ACTIONS[id].name;
+    if (quality === 'expired') {
+      fb.textContent = 'Se cerró el círculo de ' + name.toLowerCase() + ' sin tocarlo: amenaza +1' + tail;
+      fb.className = 'miss';
+    } else if (quality === 'miss') {
+      fb.textContent = '¡Demasiado pronto! ' + name + ': amenaza +2, miedo +4' + tail;
+      fb.className = 'miss';
+    } else {
       var m = combat.meters[id];
-      fb.textContent = (quality === 'perfect' ? '¡PERFECTO! ' : '¡Bien! ') + E.COMBAT_ACTIONS[id].name +
-        ' +' + gain + ' → ' + m.value + ' (parcial ' + m.partial + ' · total ' + m.total + ')' + tail;
-      fb.className = quality;
+      fb.textContent = (quality === 'perfect' ? '¡PERFECTO! ' : quality === 'late' ? 'Tarde, pero entra: ' : '¡Bien! ') +
+        name + ' +' + gain + ' → ' + m.value + ' (parcial ' + m.partial + ' · total ' + m.total + ')' + tail;
+      fb.className = quality === 'perfect' ? 'perfect' : 'good';
     }
   }
   function finishCombat() {
+    cancelAnimationFrame(combatRaf);
+    var box = $('combat-result');
+    if (practice) {
+      var outcomeP = E.combatOutcome(combat);
+      combat = null; practice = false;
+      var mainP = outcomeP.main
+        ? E.COMBAT_ACTIONS[outcomeP.main.id].name + ' ' + outcomeP.main.level +
+          (outcomeP.second ? ' + ' + E.COMBAT_ACTIONS[outcomeP.second.id].name + ' ' + outcomeP.second.level : '')
+        : 'manda la amenaza';
+      box.innerHTML = '<b>Fin de la práctica.</b> Resultado de ejemplo: ' + esc(mainP) +
+        ' (amenaza ' + outcomeP.threat + '/' + outcomeP.threatThreshold + '). ' +
+        'En la partida de verdad, esto decidiría si sales entero, tocado o alcanzado. ' +
+        'Sin consecuencias: era solo para cogerle el ritmo.' +
+        '<button id="combat-continue">Volver a la selección ▸</button>';
+      box.classList.remove('hidden');
+      $('pulse-count').textContent = '✓ Práctica terminada';
+      updateMetersAfterEnd();
+      $('combat-continue').onclick = function () {
+        $('combat').classList.add('hidden');
+        $('cover').classList.remove('hidden');
+      };
+      return;
+    }
     var res = E.resolveCombat(state, combat);
     var outcome = res.outcome;
     combat = null;
@@ -302,15 +429,14 @@
       ? E.COMBAT_ACTIONS[outcome.main.id].name + ' ' + outcome.main.level +
         (outcome.second ? ' + ' + E.COMBAT_ACTIONS[outcome.second.id].name + ' ' + outcome.second.level : '')
       : 'manda la amenaza';
-    var box = $('combat-result');
     box.innerHTML = '<b>' + (outcome.result === 'victoria' ? '¡Lo consigues!' :
       outcome.result === 'parcial' ? 'Sales de esta, tocado.' : 'Te alcanza.') + '</b> ' +
       esc(mainTxt) + '. Amenaza ' + outcome.threat + '/' + outcome.threatThreshold +
-      '. El registro 📜 cuenta los números pulso a pulso.' +
+      '. El registro 📜 cuenta los números círculo a círculo.' +
       '<button id="combat-continue">Seguir la historia ▸</button>';
     box.classList.remove('hidden');
-    $('meters').innerHTML = '';
-    $('pulse-count').textContent = '✓';
+    $('pulse-count').textContent = '✓ Círculos terminados';
+    updateMetersAfterEnd();
     if (outcome.result === 'derrota') sfx('fallo'); else sfx('perfecto');
     $('combat-continue').onclick = function () {
       $('combat').classList.add('hidden');
@@ -318,15 +444,82 @@
       render();
     };
   }
+  function updateMetersAfterEnd() {
+    // Los medidores finales quedan visibles junto al resultado.
+    document.querySelectorAll('#meters .ring-move').forEach(function (r) { r.remove(); });
+  }
+  // Práctica desde la portada: mismo combate, sin partida ni consecuencias.
+  function startPractice() {
+    practiceState = E.newGame({
+      seed: 12345, origin: 'laboratorio',
+      profession: chosenProfession || 'enfermera',
+      traits: chosenTraits.length === 2 ? chosenTraits.slice() : ['manos_firmes', 'piernas'],
+    });
+    practiceState.items.push('sarten');
+    var spec = {
+      enemy: 'Un zombi de práctica', pulses: 8, noisePlace: 'calle', noise: 0,
+      actions: [
+        { id: 'empujon', partial: 4, total: 7 },
+        { id: 'cuerpo', partial: 5, total: 9 },
+        { id: 'esquiva', partial: 4, total: 8 },
+        { id: 'huida', partial: 4, total: 8 },
+      ],
+      winGoto: 'calle', partialGoto: 'calle', loseGoto: 'calle',
+    };
+    var c = E.createCombat(practiceState, spec, { wideWindow: settings.wideWindow, practice: true });
+    if (Audio && settings.sound) Audio.start();
+    startCombat(c, true);
+  }
 
-  // ---------- modales: mochila, mapa, ayuda/ajustes ----------
-  function openModal(title, html) {
+  // ---------- modales: descripción, mochila, mapa, ayuda/ajustes ----------
+  var modalOnClose = null, modalReturnFocus = null;
+  function openModal(title, html, opts) {
+    opts = opts || {};
     $('modal-title').textContent = title;
     $('modal-body').innerHTML = html;
+    $('modal-body').className = opts.bodyClass || '';
+    $('modal-body').scrollTop = 0;
+    var actions = $('modal-actions'); actions.innerHTML = '';
+    (opts.actions || []).forEach(function (a) {
+      var b = document.createElement('button');
+      b.textContent = a.label;
+      b.className = 'modal-action' + (a.primary ? ' primary' : '');
+      b.onclick = function () { closeModal(); if (a.onClick) a.onClick(); };
+      actions.appendChild(b);
+    });
+    $('modal-close').textContent = opts.closeLabel || 'Cerrar';
+    modalOnClose = opts.onClose || null;
+    modalReturnFocus = document.activeElement;
     $('modal').classList.remove('hidden');
+    // Todo el foco para el modal: el botón de cierre recibe el foco y el
+    // fondo queda atenuado e inerte a la vista.
+    setTimeout(function () { $('modal-close').focus(); }, 30);
   }
-  $('modal-close').onclick = function () { $('modal').classList.add('hidden'); };
-  $('modal').addEventListener('click', function (ev) { if (ev.target === $('modal')) $('modal').classList.add('hidden'); });
+  function closeModal() {
+    if ($('modal').classList.contains('hidden')) return;
+    $('modal').classList.add('hidden');
+    var cb = modalOnClose; modalOnClose = null;
+    if (modalReturnFocus && modalReturnFocus.focus) modalReturnFocus.focus();
+    if (cb) cb();
+  }
+  $('modal-close').onclick = closeModal;
+  $('modal').addEventListener('click', function (ev) { if (ev.target === $('modal')) closeModal(); });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && !$('modal').classList.contains('hidden')) closeModal();
+  });
+  // Descripción del evento en modal: texto completo, legible, con el foco.
+  function openSceneModal(sc) {
+    openModal('Evento · ' + sc.title,
+      '<div class="scene-modal-text fs' + settings.textSize + '">' + esc(sc.text) + '</div>',
+      { closeLabel: 'Seguir ▸', bodyClass: 'scene-modal' });
+    $('scene-text').setAttribute('aria-expanded', 'true');
+  }
+  function confirmModal(title, html, confirmLabel, onConfirm) {
+    openModal(title, html, {
+      closeLabel: 'Cancelar',
+      actions: [{ label: confirmLabel, primary: true, onClick: onConfirm }],
+    });
+  }
 
   $('btn-inv').onclick = function () {
     if (!state) return;
@@ -384,10 +577,14 @@
       'Cada acción gasta tiempo del día (14 acciones; las largas cuestan 2). Sin reloj solo sabrás la fase: mañana, mediodía, tarde, anochecer, noche.</p>' +
       '<p><b>La gente es gente.</b> Con el dueño dentro no se registra su casa: llama, pide, negocia… o fuerza y asume el precio. ' +
       'Registrar hace ruido y agota los lugares; dar vueltas en círculo mata.</p>' +
-      '<p><b>Combate por ritmo.</b> Llegan pulsos: pulsa un pulsador cuando el anillo toque el círculo rojo. ' +
-      'No hace falta pulsarlos todos. Cada medidor tiene marca de éxito parcial y total; al final se resuelve la acción principal y, si da, una segunda combinada. Fallar sube el miedo y la amenaza.</p>' +
-      '<p><b>Final garantizado.</b> Cinco días y desenlace al amanecer del sexto. El origen es secreto: laboratorio, meteorito o grimorio, cada uno con sus indicios el día 0 y sus vías de final (cura, helicóptero, cruzar el cerco, ritual inverso). Si alguien clave muere, la vía se encarece, no se cierra. El diario 📓 guarda indicios, hilos y relaciones.</p>' +
-      '<p><b>Texto del evento.</b> Toca el recuadro de texto para encogerlo y ver la viñeta grande; tócalo otra vez para ampliarlo. Igual que el registro 📜.</p>' +
+      '<p><b>Combate de círculos.</b> Aparecen varios círculos cerrándose a la vez, cada uno en una acción, ' +
+      'saliendo con poca diferencia entre ellos. Toca la acción cuando su círculo llegue al centro: perfecto sube más, ' +
+      'tarde sube un poco y si se cierra sin tocarlo, la amenaza crece. No hace falta atenderlos todos. ' +
+      'Cada medidor tiene marca parcial y total; al acabarse los círculos se resuelve la acción principal y, si da, una segunda combinada. ' +
+      'Puedes practicarlo desde la portada, sin consecuencias.</p>' +
+      '<p><b>Final garantizado.</b> Cinco días y desenlace al amanecer del sexto. El origen es secreto: laboratorio, meteorito o grimorio, cada uno con sus indicios el día 0 y sus vías de final (cura, helicóptero, cruzar el cerco, ritual inverso). Si alguien clave muere, costará más, pero seguirá habiendo salida. El diario 📓 guarda indicios, hilos y relaciones.</p>' +
+      '<p><b>Texto del evento.</b> Al llegar a cada escena, la descripción se abre en grande, delante de todo, para leerla con calma. ' +
+      'Al cerrarla queda una franja resumen bajo la viñeta; tócala para volver a leerla en grande. El registro 📜 guarda los números.</p>' +
       '<div class="set-row"><b>Tamaño de texto:</b>' +
       [0, 1, 2].map(function (v) {
         return '<button data-set="textSize" data-val="' + v + '" class="' +
@@ -396,6 +593,12 @@
       '<div class="set-row"><b>Ventana de ritmo:</b>' +
       '<button data-set="wideWindow" data-val="0" class="' + (!settings.wideWindow ? 'sel' : '') + '">Normal</button>' +
       '<button data-set="wideWindow" data-val="1" class="' + (settings.wideWindow ? 'sel' : '') + '">Amplia</button></div>' +
+      '<div class="set-row"><b>Sonido:</b>' +
+      '<button data-set="sound" data-val="1" class="' + (settings.sound ? 'sel' : '') + '">Sí</button>' +
+      '<button data-set="sound" data-val="0" class="' + (!settings.sound ? 'sel' : '') + '">No</button></div>' +
+      '<div class="set-row"><b>Vibración:</b>' +
+      '<button data-set="vibrate" data-val="1" class="' + (settings.vibrate ? 'sel' : '') + '">Sí</button>' +
+      '<button data-set="vibrate" data-val="0" class="' + (!settings.vibrate ? 'sel' : '') + '">No</button></div>' +
       '<p>Tres orígenes posibles, uno por partida y en secreto. Lo descubrirás por los indicios del día 0… o por las malas.</p>';
   }
   function bindSettings() {
@@ -404,31 +607,55 @@
         settings[b.dataset.set] = b.dataset.set === 'textSize'
           ? parseInt(b.dataset.val, 10) : b.dataset.val === '1';
         try { localStorage.setItem('qv4-settings', JSON.stringify(settings)); } catch (e) {}
+        if (Audio) Audio.setMuted(!settings.sound);
+        $('btn-sound').textContent = settings.sound ? '🔊' : '🔇';
         openModal('Cómo se juega y ajustes', helpHtml()); bindSettings();
-        if (state) render();
       };
     });
   }
   $('btn-help').onclick = function () { openModal('Cómo se juega y ajustes', helpHtml()); bindSettings(); };
   $('btn-cover-help').onclick = function () { openModal('Cómo se juega y ajustes', helpHtml()); bindSettings(); };
   $('btn-sound').onclick = function () {
-    if (!Audio) return;
-    var muted = Audio.setMuted(!Audio.isMuted());
-    $('btn-sound').textContent = muted ? '🔇' : '🔊';
+    settings.sound = !settings.sound;
+    try { localStorage.setItem('qv4-settings', JSON.stringify(settings)); } catch (e) {}
+    if (Audio) Audio.setMuted(!settings.sound);
+    $('btn-sound').textContent = settings.sound ? '🔊' : '🔇';
+    if (settings.sound) sfx('recoger');
   };
-  if (Audio && Audio.isMuted()) $('btn-sound').textContent = '🔇';
+  if (Audio) Audio.setMuted(!settings.sound);
+  $('btn-sound').textContent = settings.sound ? '🔊' : '🔇';
+  $('btn-practice').onclick = function () { sfx('puerta'); vibrate(20); startPractice(); };
+  $('btn-endings').onclick = function () {
+    var list = [];
+    try { list = JSON.parse(localStorage.getItem('qv4-endings') || '[]'); } catch (e) {}
+    var originName = { laboratorio: 'Laboratorio', meteorito: 'Meteorito', grimorio: 'Grimorio' };
+    openModal('🏁 Finales descubiertos', list.length
+      ? '<p>Has llegado a <b>' + list.length + ' desenlace(s)</b>. Cada origen esconde los suyos: rejugar es la única forma de verlos todos.</p>' +
+        list.slice().reverse().map(function (x) {
+          return '<div class="inv-item"><b>' + esc(x.title) + '</b>' +
+            esc(originName[x.origin] || x.origin) + ' · día ' + x.day + ' · ' + esc(x.date || '') + '</div>';
+        }).join('')
+      : '<p>Todavía ninguno. Sobrevive a los cinco días —o no— y tu primer final quedará guardado aquí, entre partidas.</p>');
+  };
 
   // ---------- arranque ----------
-  $('btn-play').onclick = function () {
-    if (!chosenProfession || chosenTraits.length !== 2) return;
-    var existing = loadSave();
-    if (existing && !existing.finished &&
-        !window.confirm('Hay una partida en curso (día ' + existing.day + '). Empezar otra la sustituye. ¿Seguro?')) return;
+  function beginNewGame() {
     sfx('puerta'); vibrate(30);
     startGame(E.newGame({
       seed: Math.floor(Math.random() * 1e9) + 1,
       profession: chosenProfession, traits: chosenTraits.slice(),
     }));
+  }
+  $('btn-play').onclick = function () {
+    if (!chosenProfession || chosenTraits.length !== 2) return;
+    var existing = loadSave();
+    if (existing && !existing.finished) {
+      confirmModal('¿Empezar otra partida?',
+        '<p>Hay una partida en curso (día ' + existing.day + '). Empezar otra la sustituye y esa historia se pierde.</p>',
+        'Sí, empezar de nuevo', beginNewGame);
+      return;
+    }
+    beginNewGame();
   };
   var saved = loadSave();
   if (saved && !saved.finished) {

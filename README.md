@@ -21,13 +21,16 @@ Abre `index.html` servido por HTTP (GitHub Pages o `python3 -m http.server`).
 En móvil se juega **en vertical, a una mano**: arriba, la **viñeta cómic de
 horror** de la escena con **ilustraciones generadas** de personajes y lugares
 (tinta gruesa, colores saturados, semitono, onomatopeyas y bocadillos;
-peligro > NPC > descubrimiento > estancia); debajo, el **texto del evento**,
-que se **amplía y encoge con un toque** como el registro; y **3-5
-decisiones**. El **registro 📜** explica las mecánicas con números y el
+peligro > NPC > descubrimiento > estancia); la **descripción del evento** se
+abre en un **modal delante, con todo el foco**, al llegar a cada escena (y
+queda una franja resumen para reabrirla); debajo, **3-5 decisiones**. En las
+descripciones no salen mecánicas: los números viven en el registro. El **registro 📜** explica las mecánicas con números y el
 **diario 📓** guarda indicios, hilos, vías de final y relaciones con los NPC.
 
 - **Protagonista**: una profesión y dos rasgos con efecto real en opciones,
-  persuasión, percepción y combate.
+  persuasión, percepción y combate. El repertorio es amplio (14 profesiones
+  y 15 rasgos) y en la portada se ofrece una **muestra aleatoria** —4 y 6,
+  como siempre— distinta en cada visita.
 - **Tiempo**: 14 acciones por día; las largas cuestan 2. La fase (mañana /
   mediodía / tarde / anochecer / noche) siempre se ve; la **hora exacta solo
   con reloj**. Al acabarse el día, a dormir donde estés… o a robar horas a la
@@ -40,19 +43,25 @@ decisiones**. El **registro 📜** explica las mecánicas con números y el
   arcos, secretos y reapariciones; puede acompañarte una persona.
 - **Presión**: registrar hace ruido y agota los lugares; la horda deriva hacia
   el ruido; los eventos caducan. Dar vueltas en círculo mata.
-- **Combate por ritmo con medidores**: sin botones normales. Llegan 6-12
-  pulsos; pulsa un pulsador (disparo, empujón, cuerpo a cuerpo, esquiva,
-  huida…) cuando el anillo toque el círculo. No hace falta pulsarlos todos:
-  cada medidor tiene umbral parcial y total, y al final se resuelve la acción
-  principal y, si da, una segunda combinada. Fallar sube miedo y amenaza.
+- **Combate de círculos simultáneos**: aparecen **varios círculos
+  cerrándose a la vez**, cada uno en una acción (disparo, empujón, cuerpo a
+  cuerpo, esquiva, huida…), saliendo con una diferencia pequeña entre ellos
+  para tener que pulsar repetidamente y elegir a cuál atender. Cuanto más
+  duro el enemigo, más círculos y más rápido se cierran. Tocar en el centro
+  es perfecto, cerca es acierto, tarde sube un poco y dejar que se cierre
+  sin tocarlo sube la amenaza. No hace falta atenderlos todos: cada medidor
+  tiene marca parcial y total, y al acabarse los círculos se resuelve la
+  acción principal y, si da, una segunda combinada. En la portada hay un
+  botón **«Probar el combate»** para practicar sin consecuencias.
 - **Final garantizado**: cada origen tiene dos vías viables y alternativa
   más cara si muere el personaje clave. Si te entretienes, el cerco y la
   horda fuerzan el desenlace. Tras el brote, llevar demasiado tiempo sin
   combatir también tiene precio: algo te huele. **Permadeath** con epílogo
   de decisiones y destino de los NPC. Guardado local v4.
 
-- **PC**: clic o teclas 1-5. Ajustes de tamaño de texto (tres niveles) y
-  ventana de ritmo amplia en «?».
+- **PC**: clic o teclas 1-5. Ajustes de tamaño de texto (tres niveles),
+  ventana de ritmo amplia, sonido y vibración en «?». La portada guarda la
+  **galería de finales descubiertos** entre partidas.
 
 ## Arquitectura
 

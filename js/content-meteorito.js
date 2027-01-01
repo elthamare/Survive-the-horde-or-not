@@ -23,7 +23,7 @@
     var item = loot[p.looted];
     var noise = E.hasTag(s, 'barrio') ? 1 : 2;
     return { id: 'registrar_' + place, label: (label || 'Registrar a fondo') +
-        (p.looted === 1 ? ' (ya registraste aquí: rendirá menos)' : p.looted >= 2 ? ' (tercera vez: casi nada útil)' : ''),
+        (p.looted === 1 ? ' (ya revolviste aquí; queda poco)' : p.looted >= 2 ? ' (ya casi no queda nada)' : ''),
       cost: 2, goto: place,
       effects: [['loot', place], ['noise', place, noise]].concat(item ? [['item', item]] : [['log', 'info', 'Solo polvo, papeles y un olor que no quieres identificar.']]) };
   }
@@ -92,9 +92,9 @@
   var ITEMS = {
     reloj: { name: 'Reloj de pulsera', desc: 'Sabes la hora exacta. Planificar deja de ser adivinar.' },
     linterna: { name: 'Linterna', desc: 'De noche ves; también te ven. En el bosque, además, delata.' },
-    comida: { name: 'Comida enlatada', desc: 'Comer baja cansancio y miedo. También negocia y distrae zombis.' },
-    sarten: { name: 'Sartén de hierro', desc: '+1 a cuerpo a cuerpo por pulso. Suena a campana.' },
-    pistola: { name: 'Pistola', desc: 'Permite el pulsador de disparo si llevas balas. Cada tiro lo oye el barrio.' },
+    comida: { name: 'Comida enlatada', desc: 'Calma el estómago y, un poco, la cabeza. También negocia y distrae zombis.' },
+    sarten: { name: 'Sartén de hierro', desc: 'Hierro macizo. En la mano pesa como una promesa; al golpear, suena a campana.' },
+    pistola: { name: 'Pistola', desc: 'Sin balas, un pisapapeles. Con balas, cada tiro lo oye el barrio entero.' },
     balas: { name: 'Balas', desc: 'Sin esto, la pistola es un pisapapeles con gatillo.' },
     tablones: { name: 'Tablones y clavos', desc: 'Barricar una puerta y dormir tranquilo. Una vez.' },
     vendas: { name: 'Vendas', desc: 'Curarte una herida, o convencer a un piloto herido de que puede volar.' },
@@ -142,7 +142,7 @@
         'Tu casa huele a café y a normalidad. La radio murmura locuciones entre interferencias que suenan a respiración. Por la ventana, el bosque se ve igual que siempre, salvo por el helicóptero de la Guardia Civil que da vueltas sobre los pinos y por los pájaros, que hoy no están.',
         'La casa ya no parece un refugio: parece un sitio donde esperar. Fuera suenan sirenas que se cortan. En la puerta, arañazos que ayer no estaban. O sí estaban y no quisiste verlos.',
         'El cerco ha convertido tu casa en una isla. Queda lo que queda en la despensa y el silencio de los vecinos que ya no ponen la tele.',
-        'La casa cruje de noche como si respirara. Cada ruido de la escalera es una pregunta. Barricar, descansar, salir: no hay cuarta opción.',
+        'La casa cruje de noche como si respirara. Cada ruido de la escalera es una pregunta. Barricar, descansar o salir. No queda mucho más.',
         'Último día en esta casa, pase lo que pase. Las paredes guardan la forma de una vida que ya no vuelve. Lo que hagas hoy decide cómo sales de aquí.',
       ]);
     },
@@ -376,7 +376,7 @@
             successGoto: 'bosque', failGoto: 'bosque',
             successEffects: [['cure', 'cientifica'], ['cure', 'verdad'], ['cure', 'cuaderno'], ['item', 'datos'], ['trust', 'noa', 18], ['stat', 'promesas', 'cubrir a Noa'],
               ['log', 'narr', 'Te pasa sus datos orbitales en una libreta manchada de café. «Si me pasa algo, Héctor puede hacerlo con esto y su mapa. Peor, pero puede. Que nadie dependa de una sola persona: ni siquiera yo.»']],
-            failEffects: [['trust', 'noa', -5], ['log', 'narr', '«No me fío de los héroes de un día. Trae guantes de plomo y hablamos.» La vía no se cierra: se encarece.']] } },
+            failEffects: [['trust', 'noa', -5], ['log', 'narr', '«No me fío de los héroes de un día. Trae guantes de plomo y hablamos.» Todavía puede salir bien, pero cada vez costará más.']] } },
         { id: 'pedir_datos_noa', label: 'Pedirle solo los datos, sin comprometerla', cost: 1, goto: 'bosque',
           check: { label: 'Persuasión (datos de Noa)', npc: 'noa', base: 42, threshold: 56,
             bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { item: 'comida', value: 8, label: 'le ofreces comida' }],
@@ -393,7 +393,7 @@
           failEffects: [['log', 'narr', '«Mi sitio es este sendero, midiendo el pulso. Todavía.»']] } });
       o.push({ id: 'dejar_noa', label: 'Alejarte: esto te queda grande', cost: 1, goto: 'calle',
         effects: [['place', 'calle'], ['fear', 5],
-          ['log', 'narr', 'Su gorro amarillo se queda entre los pinos. El hilo del fragmento sigue sin ti… de momento.']] });
+          ['log', 'narr', 'Su gorro amarillo se queda entre los pinos. La piedra sigue latiendo sin que nadie la escuche.']] });
       return cap5(o);
     },
   };
@@ -476,7 +476,7 @@
           bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { flag: 'hablasteHector', value: 10, label: 'hablasteis en el sendero' }, { item: 'datos', value: 14, label: 'traes los datos de Noa' }, { flag: 'ivanProtegido', value: 8, label: 'protegiste a Iván' }],
           successGoto: 'caseta_hector', failGoto: 'caseta_hector',
           successEffects: [['met', 'hector'], ['cure', 'alternativa'], ['cure', 'verdad'], ['item', 'mapa'], ['item', 'prismaticos'], ['trust', 'hector', 16], ['stat', 'ayudaste', 'Héctor con el bosque'],
-            ['log', 'narr', '«Vale. Con los datos de Noa, mi mapa y equipo de verdad, apagamos esa piedra o la alejamos de mi bosque. Y si Noa cae, lo hago yo contigo. Que conste.» Vía alternativa activada.']],
+            ['log', 'narr', '«Vale. Con los datos de Noa, mi mapa y equipo de verdad, apagamos esa piedra o la alejamos de mi bosque. Y si Noa cae, lo hago yo contigo. Que conste.»']],
           failEffects: [['met', 'hector'], ['trust', 'hector', -4], ['log', 'narr', '«Sin datos de Noa no entro en ese cráter ni loco. Tráeme su plan y hablamos.»']] } });
       if (!s.items.includes('combustible') && !s.flags.heliCombustible) o.push({ id: 'negociar_combustible', label: 'Negociar una garrafa de combustible', cost: 1, goto: 'caseta_hector',
         check: { label: 'Persuasión (combustible de Héctor)', npc: 'hector', base: 40, threshold: 58,
@@ -736,7 +736,7 @@
     art: art('peligro', ['zombi2'], 'zombi2', '¡GRRR…!', null),
     text: function (s) {
       var seguro = (s.flags.casaBarricada && s.place === 'casa') || s.place === 'colegio' || s.place === 'bar' || (s.flags.refugioFarmacia && s.place === 'farmacia');
-      return 'Se acabaron las acciones de hoy y la ciudad cambia de dueño. En el bosque, el brillo violeta late más fuerte de noche, y las siluetas derivan hacia él. ' +
+      return 'La noche cae de golpe y la ciudad cambia de dueño. En el bosque, el brillo violeta late más fuerte de noche, y las siluetas derivan hacia él. ' +
         (seguro ? 'Donde estás se puede dormir con la puerta cerrada y alguien de guardia. El cuerpo lo sabe y empieza a apagarse solo.' :
           'Donde estás no es un buen sitio para dormir, y lo sabes. Fuera, los ruidos ya no son de gente. Dormir aquí es una apuesta; seguir despierto, otra peor.') +
         ' Mañana será el día ' + (s.day + 1) + (s.day + 1 >= 5 ? ': el amanecer del desenlace.' : '.');
@@ -818,7 +818,7 @@
             ['log', 'narr', 'La sacas de allí. «Vale», dice, sin aliento, ajustándose el gorro. «Tú mandas. Yo apago la piedra.»']],
           partialEffects: [['health', -12], ['fear', 12], ['trust', 'noa', 15], ['cure', 'cientifica'], ['cure', 'cuaderno'], ['item', 'datos']],
           loseEffects: [['health', -20, 'La procesión te venció.'], ['fear', 18], ['place', 'calle'],
-            ['npcAlive', 'noa', false], ['log', 'danger', 'Noa no sale del bosque. Su mochila sigue en el colegio y Héctor conoce los senderos: la vía no muere con ella, pero se encarece.']],
+            ['npcAlive', 'noa', false], ['log', 'danger', 'Noa no sale del bosque. Su mochila sigue en el colegio y Héctor conoce los senderos: no todo muere con ella, pero ahora será más difícil.']],
         }),
         { id: 'datos_beat', label: 'Ir a por su mochila al colegio', cost: 1, goto: 'colegio',
           effects: [['item', 'datos'], ['cure', 'cuaderno'], ['cure', 'verdad'], ['npcAlive', 'noa', false], ['place', 'colegio'], ['fear', 14],
@@ -990,12 +990,12 @@
       ['muestra', 'Fragmento localizado y acceso al cráter'],
       ['cuaderno', 'Datos orbitales de Noa'],
       ['cientifica', 'Noa comprometida con el plan'],
-      ['alternativa', 'Vía de Héctor, el guarda forestal'],
+      ['alternativa', 'Héctor, el guarda forestal, contigo'],
       ['laboratorio', 'Equipo de neutralización listo'],
       ['sintetizada', 'Fragmento neutralizado'],
     ],
     routes: {
-      principal: 'Neutralizar o alejar el fragmento: localizarlo en el cráter, conseguir los datos de Noa, comprometer a Noa o activar la vía de Héctor y preparar guantes de plomo y contenedor hermético.',
+      principal: 'Neutralizar o alejar el fragmento: localizarlo en el cráter, conseguir los datos de Noa, comprometer a Noa o convencer a Héctor y preparar guantes de plomo y contenedor hermético.',
       helicoptero: 'Huir en el helicóptero del hospital: conseguir combustible, instalar una batería de arranque y convencer a Darío de que pilote (o a Héctor, con su licencia de ultraligero, si Darío no puede).',
       cerco: 'Si no preparas ninguna vía, al amanecer del día 5 solo quedan cruzar el cerco o quedarte: el desenlace amargo.',
     },

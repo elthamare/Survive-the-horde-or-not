@@ -34,7 +34,7 @@
     var noise = E.hasTag(s, 'barrio') ? 1 : 2;
     if (E.phaseOf(s) === 'noche' || E.phaseOf(s) === 'anochecer') noise += 1;
     return { id: 'registrar_' + place, label: (label || 'Registrar a fondo') +
-        (p.looted === 1 ? ' (ya registraste aquí: rendirá menos)' : p.looted >= 2 ? ' (tercera vez: casi nada útil)' : ''),
+        (p.looted === 1 ? ' (ya revolviste aquí; queda poco)' : p.looted >= 2 ? ' (ya casi no queda nada)' : ''),
       cost: 2, goto: place,
       effects: [['loot', place], ['noise', place, noise]].concat(item ? [['item', item]] : [['log', 'info', 'Solo polvo, papeles y un olor a incienso viejo que no debería estar aquí.']]) };
   }
@@ -113,10 +113,10 @@
   var ITEMS = {
     reloj: { name: 'Reloj de pulsera', desc: 'Sabes la hora exacta. Las campanas, últimamente, no la saben.' },
     linterna: { name: 'Linterna', desc: 'De noche ves; también te ven. Aun así, mejor que a ciegas.' },
-    comida: { name: 'Comida enlatada', desc: 'Comer baja cansancio y miedo. También sirve para negociar.' },
+    comida: { name: 'Comida enlatada', desc: 'Calma el estómago y, un poco, la cabeza. También sirve para negociar.' },
     antibioticos: { name: 'Antibióticos', desc: 'Para heridas e infecciones normales. Contra la llamada, nada.' },
-    sarten: { name: 'Sartén de hierro', desc: '+1 a cuerpo a cuerpo por pulso. Suena a campana pequeña.' },
-    pistola: { name: 'Pistola', desc: 'Permite el pulsador de disparo. Cada tiro lo oye el barrio, y lo otro.' },
+    sarten: { name: 'Sartén de hierro', desc: 'Hierro macizo. En la mano pesa como una promesa; al golpear, suena a campana pequeña.' },
+    pistola: { name: 'Pistola', desc: 'Cada tiro lo oye el barrio entero. Y lo otro también.' },
     balas: { name: 'Balas', desc: 'Sin esto, la pistola es un pisapapeles con gatillo.' },
     tablones: { name: 'Tablones y clavos', desc: 'Barricar una puerta o apuntalar un túnel. Una vez.' },
     radio: { name: 'Radio a pilas', desc: 'Locuciones, rumores y, a veces, una voz que recita entre interferencias.' },
@@ -162,7 +162,7 @@
         'Tu casa huele a café y a normalidad. Por la ventana se ve la casa vieja, al final de la calle, con las persianas cerradas y un hilo de humo de incienso saliendo por una rendija. Los cuervos siguen en el tejado de enfrente. No miran a la calle: miran hacia allí.',
         'La casa ya no parece un refugio: parece un sitio donde esperar. Fuera, alguien recita algo en voz baja y se calla de golpe. En la puerta, arañazos que ayer no estaban. O sí estaban y no quisiste verlos.',
         'El cerco ha convertido tu casa en una isla. Queda lo que queda en la despensa y el silencio de los vecinos que ya no ponen la tele. De noche, las campanas suenan una vez, sin viento y sin mano.',
-        'La casa cruje de noche como si respirara. Cada ruido de la escalera es una pregunta, y algunas preguntas ya saben tu nombre. Barricar, descansar, salir: no hay cuarta opción.',
+        'La casa cruje de noche como si respirara. Cada ruido de la escalera es una pregunta, y algunas preguntas ya saben tu nombre. Barricar, descansar o salir. No queda mucho más.',
         'Último día en esta casa, pase lo que pase. Las paredes guardan la forma de una vida que ya no vuelve. Lo que hagas hoy decide cómo sales de aquí, y si sales siendo tú.',
       ]);
     },
@@ -327,7 +327,7 @@
             ['log', 'danger', 'Sales a la calle con la camisa rota. Atrás, Lucía grita su nombre, no el tuyo.']] })));
       o.push({ id: 'dejar_marido', label: 'Marcharte y dejarla con su secreto', cost: 1, goto: 'calle',
         effects: [['flag', 'dejasteLucia'], ['trust', 'lucia', -12], ['place', 'calle'],
-          ['log', 'narr', 'La puerta se cierra. El hilo de Lucía sigue sin ti, y no de buena manera.']] });
+          ['log', 'narr', 'La puerta se cierra. Lucía se queda con su secreto, y tú con la sensación de haber llegado tarde.']] });
       return o;
     },
   };
@@ -490,7 +490,7 @@
               ['log', 'narr', '«Pruebas. Claro. Vuelve cuando un muerto te llame por tu nombre.» Se vuelve a su catalogación.']] } },
         { id: 'dejar_ines', label: 'Alejarte: esto te queda grande', cost: 1, goto: 'calle',
           effects: [['flag', 'hablasteInes'], ['place', 'calle'], ['fear', 5],
-            ['log', 'narr', 'Su lápiz sigue clavado en el moño como una bandera pequeña. El hilo del contrahechizo sigue sin ti… de momento. Alguien te buscará.']] },
+            ['log', 'narr', 'Su lápiz sigue clavado en el moño como una bandera pequeña. Alguien te buscará, tarde o temprano.']] },
       ];
     },
   };
@@ -513,7 +513,7 @@
             successGoto: 'biblioteca', failGoto: 'biblioteca',
             successEffects: [['cure', 'cientifica'], ['cure', 'verdad'], ['trust', 'ines', 15], ['stat', 'promesas', 'cubrir a Inés'],
               ['log', 'narr', '«Trato. Si caigo yo, coges la transcripción y buscas al padre Ruiz. No cree, pero tiene voz de mando y una iglesia con velas. Peor, pero puede.»']],
-            failEffects: [['trust', 'ines', -5], ['log', 'narr', '«No me fío de los héroes de un día. Trae el grimorio y hablamos.» La vía no se cierra: se encarece.']] } },
+            failEffects: [['trust', 'ines', -5], ['log', 'narr', '«No me fío de los héroes de un día. Trae el grimorio y hablamos.» Todavía puede salir bien, pero cada vez costará más.']] } },
         { id: 'preguntar_alternativa_ines', label: 'Preguntarle qué pasa si ella no puede leerlo', cost: 1, goto: 'biblioteca',
           effects: [['cure', 'verdad'], ['log', 'narr', '«El padre Ruiz, con la transcripción y su iglesia. Tardaría más y el precio sería mayor, pero saldría. Que nadie dependa de una sola persona: ni siquiera yo.»']] },
         { id: 'dejar_ines_cura', label: 'Dejarlo para luego', cost: 1, goto: 'biblioteca', effects: [['fear', 3]] },
@@ -669,7 +669,7 @@
       if (ruiz.alive) {
         if (!s.flags.hablasteRuiz) o.push({ id: 'ruiz_hablar', label: 'Hablar con el padre Ruiz de las campanas', cost: 1, goto: 'ruiz_escena',
           effects: [['met', 'ruiz']] });
-        if (!s.cure.alternativa && (s.day >= 2 || s.cure.muestra || !s.npcs.ines.alive)) o.push({ id: 'ruiz_alternativa', label: 'Convencerle de ser la vía alternativa', cost: 1, goto: 'ruiz_escena',
+        if (!s.cure.alternativa && (s.day >= 2 || s.cure.muestra || !s.npcs.ines.alive)) o.push({ id: 'ruiz_alternativa', label: 'Pedirle que te ayude si Inés no puede', cost: 1, goto: 'ruiz_escena',
           effects: [['met', 'ruiz']] });
         if (s.cure.alternativa && s.cure.muestra && !s.cure.cuaderno) o.push({ id: 'ruiz_transcribir', label: 'Que el padre Ruiz transcriba el contrahechizo', cost: 2, goto: 'iglesia',
           effects: [['item', 'transcripcion'], ['cure', 'cuaderno'], ['trust', 'ruiz', 10], ['fear', 10],
@@ -712,7 +712,7 @@
             successEffects: [['flag', 'hablasteRuiz'], ['cure', 'alternativa'], ['cure', 'verdad'], ['trust', 'ruiz', 15], ['stat', 'promesas', 'la vía del padre Ruiz'],
               ['log', 'mech', 'Vía alternativa activada: el padre Ruiz + transcripción + iglesia. Más lenta y con precio mayor, pero el contrahechizo sigue siendo posible sin Inés.']],
             failEffects: [['flag', 'hablasteRuiz'], ['trust', 'ruiz', -5],
-              ['log', 'narr', '«No me pidas creer por encargo.» Pero deja las velas encendidas y la sal en el umbral. La vía no se cierra: se encarece.']] } },
+              ['log', 'narr', '«No me pidas creer por encargo.» Pero deja las velas encendidas y la sal en el umbral. Todavía puede salir bien, pero cada vez costará más.']] } },
         { id: 'preguntar_ruiz_precio', label: 'Preguntarle por el precio del contrahechizo', cost: 1, goto: 'iglesia',
           effects: [['flag', 'hablasteRuiz'], ['cure', 'verdad'],
             ['log', 'narr', '«Todo hechizo cobra. Este cobra algo que quieras: un recuerdo, un objeto, o que alguien se quede leyendo hasta el final. Inés lo sabe. Darío lo sabe. Por eso ninguno duerme.»']] },
@@ -886,7 +886,7 @@
       var seguro = (s.flags.casaBarricada && s.place === 'casa') || s.place === 'colegio' || s.place === 'bar' ||
         s.place === 'iglesia' || s.place === 'biblioteca' || (s.flags.refugioFarmacia && s.place === 'farmacia') ||
         (s.flags.salPuerta && s.place === 'casa');
-      return 'Se acabaron las acciones de hoy y la ciudad cambia de dueño. La llamada sube de noche: no se oye, se nota, como una mano en la nuca. ' +
+      return 'La noche cae de golpe y la ciudad cambia de dueño. La llamada sube de noche: no se oye, se nota, como una mano en la nuca. ' +
         (seguro ? 'Donde estás se puede dormir con la puerta cerrada, sal en el umbral y alguien de guardia. El cuerpo lo sabe y empieza a apagarse solo.' :
           'Donde estás no es un buen sitio para dormir, y lo sabes. Fuera, algo recita en voz baja y las campanas le contestan. Dormir aquí es una apuesta; seguir despierto, otra peor.') +
         ' Mañana será el día ' + (s.day + 1) + (s.day + 1 >= 5 ? ': el amanecer del desenlace.' : '.');
@@ -1154,7 +1154,7 @@
       ['muestra', 'El grimorio, en tus manos'],
       ['cuaderno', 'Contrahechizo transcrito'],
       ['cientifica', 'Inés comprometida a leerlo'],
-      ['alternativa', 'El padre Ruiz, vía alternativa'],
+      ['alternativa', 'El padre Ruiz, por si Inés no puede'],
       ['laboratorio', 'Lugar del ritual preparado'],
       ['sintetizada', 'Contrahechizo leído'],
     ],
