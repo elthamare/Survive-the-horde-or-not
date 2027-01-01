@@ -188,7 +188,7 @@
     if (Audio && settings.sound) Audio.ambience({
       daylight: phase === 'noche' ? 0 : phase === 'anochecer' ? 0.25 : 0.8,
       inside: state.place !== 'calle' && state.place !== 'cerco' && state.place !== 'poligono',
-      danger: sc.art.priority === 'peligro' ? 1 : state.day >= 3 ? 3 : 0,
+      danger: sc.art.priority === 'peligro' ? 1 : state.day >= 5 ? 3 : state.day >= 3 ? 1 : 0,
     });
   }
   function renderLog() {
@@ -688,11 +688,12 @@
     var rep = d.reputation
       ? '<h3>Reputación</h3><p>En el barrio <b>' + esc(d.reputation.vecinosLabel) + '</b>; en el cerco, <b>' +
         esc(d.reputation.militaresLabel) + '</b>. Lo que haces vuelve: a veces como favor, a veces como puerta cerrada.</p>' : '';
+    var weather = d.weather ? '<h3>El día</h3><p>Hoy manda el <b>' + esc(d.weather.name) + '</b>. ' + esc(d.weather.line) + '</p>' : '';
     var bond = d.bond ? '<h3>A quién buscas</h3><p><b>' + esc(d.bond.name) + '.</b> ' + esc(d.bond.desc) + '</p>' : '';
     var rumors = d.rumors && d.rumors.length
       ? '<h3>Rumores (sin confirmar: alguno es falso)</h3>' +
         d.rumors.map(function (r) { return '<p>🗣️ ' + esc(r.text) + '</p>'; }).join('') : '';
-    openModal('📓 Diario', bond + comp + rep + rumors +
+    openModal('📓 Diario', weather + bond + comp + rep + rumors +
       '<h3>Indicios del origen (' + d.clues.length + ')</h3><p>' +
       (d.clues.length ? esc(d.clues.join(' · ')) : 'Ninguno todavía. El día 0 está lleno de señales.') + '</p>' +
       '<h3>Qué buscas</h3><p>' + thread + '</p>' + routes +
@@ -733,7 +734,7 @@
       'hace guardia de noche y tiene un asunto personal que, llegado el momento, te pedirá resolver. El diario 📓 cuenta en qué te está ayudando.</p>' +
       '<p><b>Cada partida, otro reparto.</b> Los personajes cambian de nombre y a veces de oficio: la farmacéutica puede ser veterinaria, dentista o tendera, ' +
       'con su local y sus manías. La historia se adapta; la memoria, también.</p>' +
-      '<p><b>Final garantizado.</b> Cinco días y desenlace al amanecer del sexto. El origen es secreto: laboratorio, meteorito o grimorio, cada uno con sus indicios el día 0 y sus vías de final (cura, helicóptero, cruzar el cerco, ritual inverso). Si alguien clave muere, costará más, pero seguirá habiendo salida. El diario 📓 guarda indicios, hilos y relaciones.</p>' +
+      '<p><b>Final garantizado.</b> Siete días y desenlace al amanecer del octavo. El origen es secreto: laboratorio, meteorito o grimorio, cada uno con sus indicios el día 0 y sus vías de final (cura, helicóptero, cruzar el cerco, ritual inverso). Si alguien clave muere, costará más, pero seguirá habiendo salida. El diario 📓 guarda indicios, hilos y relaciones.</p>' +
       '<p><b>Texto del evento.</b> Al llegar a cada escena, la descripción se abre en grande, delante de todo, para leerla con calma: ' +
       'primero lo que acaba de pasar y después dónde estás ahora, sin mezclar la descripción anterior, que queda plegada en gris como «Antes». ' +
       'Al cerrarla queda una franja resumen bajo la viñeta; tócala para volver a leerla en grande. El registro 📜 guarda los números.</p>' +
@@ -787,7 +788,7 @@
           return '<div class="inv-item"><b>' + esc(x.title) + '</b>' +
             esc(originName[x.origin] || x.origin) + ' · día ' + x.day + ' · ' + esc(x.date || '') + '</div>';
         }).join('')
-      : '<p>Todavía no has descubierto ningún final, pero sobrevive a los cinco días —o no lo hagas— y tu primer desenlace quedará guardado aquí para las próximas partidas.</p>');
+      : '<p>Todavía no has descubierto ningún final, pero sobrevive a los siete días —o no lo hagas— y tu primer desenlace quedará guardado aquí para las próximas partidas.</p>');
   };
 
   // ---------- arranque ----------

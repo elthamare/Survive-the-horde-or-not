@@ -162,12 +162,20 @@
         'Tu casa huele a café recién hecho y a una normalidad que ya cruje. Por la ventana se ve la casa vieja, al final de la calle, con las persianas cerradas y un hilo de humo de incienso escapando por una rendija. Los cuervos siguen en el tejado de enfrente, y no miran a la calle: miran hacia allí, todos a la vez.',
         'La casa ya no parece un refugio, sino un sitio donde esperar a que algo decida por ti. Fuera, alguien recita en voz baja y se calla de golpe, como si una mano le tapara la boca. En la puerta han aparecido arañazos que ayer no estaban, o que sí estaban y no quisiste ver.',
         'El cerco militar ha convertido tu casa en una isla de ladrillo. Queda lo que queda en la despensa y el silencio de los vecinos que ya no ponen la tele. De noche, las campanas suenan una sola vez, sin viento y sin mano que las empuje, y el barrio entero contiene el aliento.',
+                'En el rellano, los vecinos han dejado una mesa plegable con sopa caliente, pan duro y una lista de turnos de guardia escrita a mano. Tomás te guarda un cuenco y te cuenta, bajando la voz, quién duerme en cada piso y quién recita dormido sin llegar a despertarse. Tu casa sigue oliendo a café frío, pero por primera vez desde el brote el bloque entero parece una sola casa, con sus normas, sus miedos y su cena compartida.',
         'La casa cruje de noche como si respirara con pulmones de madera vieja. Cada ruido de la escalera es una pregunta, y algunas preguntas ya saben tu nombre y lo pronuncian mal. Puedes barricar la puerta, descansar un rato o salir a la calle; no queda mucho más que elegir.',
+                'Sobre la mesa de la cocina has puesto lo que puede salvarte y lo que solo pesa: la sal, las velas si las tienes, una muda seca y la fotografía que no quieres dejar atrás. Fuera, los vecinos preparan barricadas y trueques con la misma seriedad con la que antes preparaban una mudanza. Hoy no se trata de resistir en casa, sino de dejar listo el ritual o la huida antes de que la cuenta atrás te quite la elección.',
         'Es el último día en esta casa, pase lo que pase cuando amanezca. Las paredes guardan la forma de una vida que ya no vuelve, con sus olores y sus ruidos pequeños. Lo que hagas hoy decidirá cómo sales de aquí, y si sales siendo todavía tú.',
       ]);
     },
     options: function (s) {
       var o = [];
+      if (s.day === 3 && !s.flags.convivenciaRellano) o.push({ id: 'convivencia_rellano', label: 'Bajar al rellano a cenar con Tomás y los vecinos', cost: 1, goto: 'casa',
+        effects: [['flag', 'convivenciaRellano'], ['met', 'tomas'], ['trust', 'tomas', 12], ['fear', -10], ['tired', -6], ['stat', 'ayudaste', 'los vecinos del rellano'],
+          ['log', 'narr', 'Tomás te sirve sopa caliente y te cuenta quién duerme en cada piso y quién recita dormido sin despertarse. «Si esta noche oyes tu nombre en la escalera, no contestes», te dice, y luego se ríe sin ganas y te pasa el pan, porque en este bloque hasta el miedo se reparte entre todos.']] });
+      if (s.day === 5 && !s.flags.mochilaPreparada) o.push({ id: 'preparar_mochila', label: 'Preparar la mochila con sal y lo imprescindible para salir corriendo', cost: 1, goto: 'casa',
+        effects: [['flag', 'mochilaPreparada'], ['item', 'sal'], ['fear', -6],
+          ['log', 'narr', 'Dejas la mochila junto a la puerta con sal de cocina, una muda seca y lo imprescindible para el ritual o para la huida. Preparar el final no te quita el miedo, pero te devuelve algo parecido a una elección.']] });
       var r = registrar(s, 'casa', ['sarten', 'comida', 'vendas'], 'Registrar la cocina y los cajones');
       if (r) o.push(r);
       if (s.items.includes('comida')) o.push({ id: 'comer', label: 'Comer algo caliente, como una persona', cost: 1, goto: 'casa',
@@ -198,7 +206,9 @@
         'La calle finge normalidad con demasiado esfuerzo, como un actor que ha olvidado su papel. Tomás, tu vecino, riega unas plantas ya regadas y mira hacia la casa vieja, que huele a incienso con las persianas cerradas. Los cuervos no se mueven de los tejados. En la farmacia, Lucía baja la persiana a una hora en la que nunca la baja, y el padre Ruiz cruza la plaza mirando la torre de la iglesia como quien mira una deuda antigua.',
         'La calle ya no finge nada. Hay una maleta abierta en la acera, un coche con las puertas de par en par y, al fondo, alguien que camina como si le hubieran quitado el manual de instrucciones del cuerpo. Camina hacia la casa vieja con los brazos flojos, y no es el único: todos caminan, despacio y con ese gemido bajo, hacia la casa vieja.',
         'Hay barricadas de contenedores, un todoterreno militar a lo lejos y el zumbido de un helicóptero que nunca aterriza. El ejército ha dibujado un círculo de alambrada alrededor de la ciudad, y dentro de ese círculo los muertos dibujan otro más pequeño, de pasos lentos y hedor a carne fría, alrededor de la casa vieja.',
+                'La calle se ha llenado de colas tranquilas para el agua, carretillas con mantas y vecinos que se saludan por su nombre como si nombrarse fuera una forma de seguir vivos. Noa cruza entre los refugios con mensajes cosidos a la memoria, y Marta ha colgado en la puerta del bar las normas de convivencia con letra enorme. A lo lejos se oye un gemido que nadie comenta, porque hoy la ciudad cercada intenta, contra todo pronóstico, vivir un día casi normal.',
         'La calle es de quien la cruza rápido y sin hacer ruido, pegado a las fachadas. La gente se mueve en grupos pequeños, se mira largamente y ya nadie saluda. De noche se oye la llamada, que no es un sonido sino la sensación pegajosa de que alguien te nombra desde muy lejos y los muertos levantan la cabeza.',
+                'En las esquinas han aparecido mesas de trueque donde se cambian velas por comida, tablones por medicinas y favores por un sitio en un convoy que quizá ni exista. Los vecinos miran hacia la valla y los militares miran hacia dentro, y entre unos y otros crece una desconfianza que huele a humo y a escasez. Cada campanada sin viento recuerda que preparar el final ya no es un plan para mañana, sino el trabajo de hoy.',
         'El humo sube en dos direcciones y la horda deriva hacia el ruido de anoche, arrastrando los pies entre cristales rotos. Hoy la calle no es un lugar donde estar, sino una cuenta atrás con aceras, farolas apagadas y cuervos de testigos.',
       ]);
     },
@@ -265,7 +275,9 @@
         'La farmacia huele a alcohol, a cerrado y a un fondo dulzón que no debería estar ahí. Lucía ha bajado la persiana hasta la cintura y habla por el hueco, con la bata abrochada hasta arriba y las manos temblando. «Mi marido volvió anoche de casa de Darío con fiebre, recitando algo dormido», te dice. «Está descansando atrás. No entres, por favor, y no hagas ruido.» Detrás de ella, entre las estanterías, algo se mueve con la lentitud de quien escucha otra voz.',
         'Lucía te mira a través del cristal con los ojos hinchados de quien no ha dormido. La persiana está a medio bajar y una silla atranca la puerta de atrás, de donde llega un roce rítmico. «Sigue durmiendo», dice demasiado rápido. «A veces dice palabras, pero no son suyas.» En el mostrador esperan antibióticos y velas de cera de las de antes, alineados como soldados.',
         'La farmacia se ha convertido en un puesto de socorro sin permiso, con vendas, suero y gente sentada en el suelo frío. Lucía manda con voz baja y manos firmes, sin perder a nadie de vista. Atrás, la puerta sigue atrancada y con una línea de sal en el umbral. Nadie pregunta ya qué hay detrás, porque todos lo saben y nadie quiere oírlo en voz alta.',
+                'La farmacia funciona como un refugio pequeño y ordenado, con una libreta de nombres, turnos para sentarse y una olla que Lucía calienta entre caja y caja de vendas. «Aquí nadie grita y nadie entra recitando», dice, señalando la línea de sal de la puerta de atrás. La gente espera en silencio, comparte el agua y se mira las manos, como si convivir bien también fuera una medicina contra el pánico.',
         'Quedan cuatro estanterías medio vacías y Lucía, de pie entre el olor a alcohol y a fiebre. Lo demás se lo ha llevado la ciudad a puñados. Ella sigue repartiendo lo poco que hay con una libreta de nombres, como si apuntarlo lo hiciera justo. «Si lo del libro se puede deshacer, deshazlo», te dice. «Por él, y por todos.»',
+                'Las estanterías de la farmacia muestran ya el fondo, y Lucía reserva lo último que queda para quien prepare de verdad el ritual o la huida. «Velas, sal y vendas hay para un plan serio, no para tres planes a medias», te advierte, con la libreta de nombres abierta y la foto de su marido mirando desde el mostrador. En la calle, el trueque y la escasez son tan duros como la horda.',
         'Lucía ha hecho las maletas y ha dejado junto a la puerta una mochila, su libreta de nombres y la foto de su marido. «Hoy decido si me voy o si me quedo a terminar esto», dice, mirándote por encima de las gafas. «Y depende, en buena parte, de lo que traigas tú.»',
       ]);
     },
@@ -363,12 +375,28 @@
         'El bar de Marta huele a café, a lejía y a pan tostado. En la tele, un tertuliano explica que las campanas sin viento son «un fenómeno acústico» con una convicción sospechosa. Noa, la chica de la mochila enorme, escucha desde la barra como quien memoriza un parte de guerra. Marta te sirve sin preguntar y sonríe de medio lado: «¿Café o rumores? Hoy hay de los dos, y los rumores salen más caros.»',
         'El bar es ahora un refugio con normas escritas en la pizarra del menú, con la tiza apretada de Marta: «Nadie entra recitando. El agua se apunta. Si lloras, en la cocina.» Marta manda sin levantar la voz, y Noa entra y sale con mensajes entre refugios, porque los adultos ya no se atreven a cruzar la calle y ella sí.',
         'Quedan doce personas y una nevera que zumba a ratos, como si también tuviera miedo. Marta reparte sopa caliente y turnos de guardia con la misma cuchara. Su hermano, el que «está de viaje», duerme en el almacén y no sale nunca a la calle, porque es desertor aunque nadie pronuncie la palabra. Del helicóptero del hospital ya no habla nadie: lo requisó el ejército el primer día y no ha vuelto.',
+                'El bar de Marta ha aprendido a convivir consigo mismo, con turnos de cocina, una lista de nombres en la pizarra y discusiones que se resuelven cenando antes de que suban de tono. Noa come de pie junto a la barra y repite los mensajes de los otros refugios como quien lee el parte del tiempo. «Hoy se duerme por turnos y se calla por turnos», dice Marta, y por una noche la frase suena casi a hogar.',
         'El bar huele a humanidad encerrada, a sopa recalentada y a ropa sin lavar. Dos grupos discuten si el ejército vendrá a rescatarlos o a limpiar la ciudad, y si lo del grimorio es verdad o una forma de no decir «virus». Marta golpea la barra con una cuchara hasta que callan: «Aquí se discute cenando. El que quiera gritar, a la calle, que allí ya gritan otros y no cobran entrada.»',
+                'Marta ha convertido una mesa del bar en mostrador de trueque, con velas, tablones, latas y promesas alineados bajo la pizarra de normas. Los vecinos quieren campanas y ruido para distraer al cerco, mientras otros piden guardar la sal y la cera para el círculo del contrahechizo. «Elegid un final y pagad su precio», dice Marta, golpeando la barra con la cuchara, «porque la escasez no da para salvaros de todas las maneras».',
         'Marta anuncia que es la última noche de bar abierto y cuelga el cartel de cerrado al revés, para que se lea desde dentro. «Mañana cada uno a su final», dice, sirviendo la sopa como si fuera un sacramento. «Hoy, a cenar caliente y a no recitar.»',
       ]);
     },
     options: function (s) {
       var o = [];
+      if (s.day === 3 && !s.flags.mediasteBar) o.push({ id: 'mediar_bar', label: 'Mediar en el reparto de agua y cena antes de que estalle la discusión', cost: 1, goto: 'bar',
+        check: { label: 'Persuasión (reparto en el bar)', npc: 'marta', base: 44, threshold: 56,
+          bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { tag: 'calma', value: 10, label: 'voz tranquila' }, { flag: 'ayudasteBar', value: 10, label: 'ayudaste en el bar' }],
+          successGoto: 'bar', failGoto: 'bar',
+          successEffects: [['flag', 'mediasteBar'], ['trust', 'marta', 14], ['trust', 'noa', 8], ['fear', -10], ['stat', 'ayudaste', 'el refugio del bar'],
+            ['log', 'narr', 'Repartes el agua por nombres y la cena por turnos, y la discusión se apaga entre cuencos calientes y olor a sopa. Marta asiente con la cuchara en la mano: «Así sí. Aquí se convive o se sale a recitar con los de fuera, y nadie quiere lo segundo».']],
+          failEffects: [['flag', 'mediasteBar'], ['trust', 'marta', -6], ['fear', 8],
+            ['log', 'narr', 'Tu reparto no convence a nadie y Marta tiene que golpear la barra con la cuchara hasta imponer silencio. La cena se sirve igual, pero el refugio te mira como a quien promete orden y trae más ruido.']] } });
+      if (s.day === 5 && !s.flags.truequeBar) {
+        var truequeItem = !s.items.includes('tablones') ? 'tablones' : !s.items.includes('velas') ? 'velas' : 'comida';
+        o.push({ id: 'trueque_bar', label: 'Cambiar favores en la mesa de trueque de Marta para preparar tu final', cost: 2, goto: 'bar',
+          effects: [['flag', 'truequeBar'], ['item', truequeItem], ['trust', 'marta', 8], ['tired', 8],
+            ['log', 'narr', 'Trabajas dos turnos de cocina y guardia a cambio de lo que la escasez todavía deja en la mesa de Marta. «Para un plan serio, no para tres a medias», te recuerda, y te lo entrega como quien firma una tregua con el cerco.']] });
+      }
       if (!s.flags.hablasteNoa) o.push({ id: 'noa', label: 'Hablar con Noa, la mensajera', cost: 1, goto: 'bar',
         effects: [['met', 'noa'], ['flag', 'hablasteNoa'], ['clue', 'brillos en el bosque, según Noa'],
           ['log', 'narr', s.day === 0 ? 'Noa se inclina sobre la barra y te lo cuenta como quien entrega un parte de guerra: «Anoche había brillos entre los árboles del bosque, como luciérnagas en fila. Y los cuervos miran a la casa vieja porque algo les devuelve la mirada.» Lo dice sin miedo, y eso es precisamente lo que da miedo.' : 'Noa despliega su mapa de servilleta sobre la barra, con refugios, calles malas y un túnel de servicio bajo el colegio que sale tras el cerco. «Lo sé yo y lo sabía el conserje», dice, doblándolo con cuidado. «El conserje ya no habla, así que ahora lo sabes tú también.»']] });
@@ -420,7 +448,9 @@
         'La biblioteca huele a papel viejo, a cera y a un incienso que nadie ha encendido. Inés, con las gafas de media luna y un lápiz clavado en el moño, cataloga fichas con la furia ordenada de quien sospecha que el mundo se desordena. Al fondo, la vitrina del fondo antiguo muestra un hueco con forma de libro grande. «No preguntes por ese hueco», dice sin levantar la vista. «Todo el barrio pregunta por ese hueco, y nadie quiere oír la respuesta.»',
         'Inés ha barricado la puerta con una estantería de enciclopedias que huele a polvo y a cuero. «Los muertos no leen», dice, «pero escuchan de maravilla, y algo les está leyendo en voz alta.» Te enseña la ficha del grimorio, prestado a Darío hace tres días contra toda norma, con la firma temblorosa de ella debajo.',
         'La biblioteca se ha vuelto un refugio de silencio, papel y sal en los umbrales. Inés ha trazado líneas blancas en cada puerta y ya nadie se ríe de eso, porque anoche algo se detuvo ante una de ellas. «El contrahechizo está en el mismo grimorio, en la última página», explica. «Leerlo tiene un precio, como todo en ese libro; por eso dormía en una vitrina y no en una estantería.»',
+                'La biblioteca acoge a quien necesita silencio para dormir, leer o llorar sin que nadie le pregunte, y Inés reparte mantas entre las estanterías con la misma precisión con la que cataloga fichas. Las líneas de sal siguen en cada umbral y los niños del refugio escuchan un cuento en voz baja, lejos de la puerta. «Los muertos escuchan de maravilla», susurra Inés, «así que hoy les damos, sobre todo, una casa tranquila que escuchar».',
         'Quedan Inés, los libros y una vela cuya llama no se apaga ni con la puerta abierta, como si escuchara. «Si voy a leer esa página, la leo aquí o en la iglesia, con el círculo de sal hecho y alguien defendiéndome la puerta», dice. «Y si no puedo yo, que la lea el padre Ruiz: él no cree en nada, pero tiene voz de mando y una iglesia llena de velas.»',
+                'Inés repasa la última página sin mover los labios, marca con tiza el sitio del círculo y deja las velas apartadas como quien prepara una mesa para invitados peligrosos. «El precio se nombra antes de leer, no durante», te dice, recolocándose las gafas de media luna. Si el ritual va a celebrarse, hoy hay que dejar listos el lugar, la voz y la defensa de la puerta.',
         'Es el último día de biblioteca y el polvo baila en la luz de las ventanas como ceniza lenta. Inés ha hecho una pila con los libros que salvaría de un incendio, y el grimorio no está en ella. «Ese se queda aquí o se cierra para siempre», dice. «Hoy se decide cuál de las dos cosas.»',
       ]);
     },
@@ -537,7 +567,9 @@
         'La casa vieja tiene las persianas cerradas a plena mañana y huele a incienso hasta la acera, con un dulzor funerario que se pega a la garganta. Los cuervos la miran desde todos los tejados, quietos como gárgolas. Detrás de la puerta alguien mueve muebles y murmura sin parar: «…no era para tanto, no era para tanto…». Es Darío, el joven de las manos siempre manchadas de tinta.',
         'La puerta de la casa vieja tiene una línea de sal en el umbral, torcida y con huecos, como trazada con prisa y con la mano temblando. Dentro, Darío llora y se ríe a ratos, y el olor a incienso se cuela por debajo de la madera. «No entréis», dice a través de la puerta. «Si recito dormido, no me hagáis caso. Y si recito despierto… tampoco.»',
         'Hay velas encendidas en las ventanas de la casa vieja aunque es pleno día, y su luz tiembla tras los cristales sucios. Darío habla a través de la puerta con la voz ronca de no dormir: «El libro está aquí y yo estoy aquí. Lo que leí también está aquí, y cada noche está un poco más cerca de la puerta.»',
-        'La casa vieja es el centro del círculo que los muertos dibujan con sus pasos lentos por el barrio. Darío ya casi no contesta a su nombre, sino a otra cosa que lo llama desde dentro de su propia garganta. Si vas a sacarlo de ahí, o a sacar el grimorio, tiene que ser hoy.',
+                'Ante la puerta de la casa vieja, los vecinos han dejado comida, una manta y un puñado de sal sin llamar, como se deja una ofrenda en una tumba que todavía respira. Darío no abre, pero al rato la comida desaparece y se oye su voz ronca dando las gracias a nadie en concreto. Los cuervos observan desde los tejados, quietos, mientras el barrio aprende a convivir con el hombre que leyó el hechizo sin perdonarlo del todo.',
+        'La casa vieja es el centro del círculo que los muertos dibujan con sus pasos lentos por el barrio. Darío ya casi no contesta a su nombre, sino a otra cosa que lo llama desde dentro de su propia garganta. Si vas a sacarlo de ahí, o a sacar el grimorio, tiene que ser pronto, antes de que la llamada aprenda a pronunciarlo entero.',
+                'La casa vieja huele a incienso y a cera caliente, con velas en las ventanas y páginas ordenadas sobre la mesa como si Darío preparara una despedida. «Si hay que pagar un precio, que no lo pague otro por mi broma», dice a través de la puerta, con la voz rota de no dormir. El grimorio espera dentro, y cada hora que pasa la llamada parece conocer mejor su nombre y también el tuyo.',
         'Es el último día de la casa vieja y el incienso sale por la chimenea en una columna recta, sin viento que la tuerza. Dentro, entre velas y páginas, Darío espera su final, que puede ser la redención o perderse del todo en la llamada. En buena parte, tú decides cuál de los dos le toca.',
       ]);
     },
@@ -652,7 +684,9 @@
         'La iglesia huele a cera caliente y a piedra fría, y la luz de las velas tiembla aunque no corre aire. El padre Ruiz, con la sotana remangada y manos de albañil, arregla un banco como si el mundo no se estuviera acabando. «Las campanas son cosa del viento», dice sin que le preguntes. «Y los cuervos, cosa del otoño. Y Darío, cosa de la juventud.» Lo dice demasiado deprisa, como quien recita para no pensar.',
         'El padre Ruiz ha puesto colchonetas entre los bancos y una olla que borbotea en la sacristía. «Refugio sí, superstición no», repite, mientras traza una línea de sal en el umbral con la mano que le tiembla. «Es por las hormigas», añade, sin mirar a nadie. Nadie le cree, ni siquiera él.',
         'La iglesia se ha convertido en refugio y fortaleza a la vez, con bancos atrancando la puerta, velas en cada ventana y sal en cada umbral. El padre Ruiz ya no dice que es por las hormigas. «Anoche algo recitó en la puerta y las campanas le contestaron desde la torre», confiesa. «Yo no creo en eso, pero lo oí con estos oídos.»',
+                'La iglesia se ha llenado de colchonetas, sopa caliente y nombres escritos en una libreta que el padre Ruiz lee en voz alta para que nadie duerma sintiéndose perdido. «Refugio sí, y normas también», dice, trazando sal en el umbral con manos de albañil. La gente comparte mantas, escucha las campanas sin viento y aprende a convivir con el miedo sin dejar que el miedo ponga las normas.',
         'Quedan el padre Ruiz, el mar de velas y una campana de mano sobre el altar, dispuesta como una herramienta de trabajo. «Si Inés no puede leer esa página, la leo yo», dice. «No creo en nada de esto, pero tengo voz de mando y una iglesia preparada, y el precio lo pagamos entre todos o lo pago yo solo.»',
+                'El padre Ruiz ha apartado las velas buenas, ha barrido el suelo ante el altar y discute con los vecinos que quieren usar la iglesia solo como barricada. «Si se lee el contrahechizo, se lee aquí con el círculo hecho y la puerta defendida», dice, con la sotana remangada. Hoy la iglesia puede quedar preparada para el ritual o cerrarse como un refugio más, pero no puede ser las dos cosas a medias.',
         'Es el último día de iglesia y el padre Ruiz ha encendido todas las velas, dejando la puerta abierta como quien espera invitados o una sentencia. La luz tiembla sobre la piedra fría y el olor a cera lo llena todo. «Hoy se lee el contrahechizo o se huye del cerco», dice. «Pero se decide, y se decide hoy.»',
       ]);
     },
@@ -731,7 +765,9 @@
         'El colegio huele a tiza, a bocadillo y a suelo recién fregado. Hoy todavía es solo un colegio, con un conserje que mira hacia el bosque y cuenta que anoche había brillos entre los árboles, en fila, como una procesión pequeña que no hacía ruido.',
         'El gimnasio del colegio se ha convertido en un refugio de colchonetas y mantas que huelen a humanidad encerrada. Cuarenta personas comparten una lista de turnos en la pizarra, Noa va y viene con mensajes entre refugios y los niños dibujan cuervos enormes y muertos con bocadillos vacíos, que es su forma de domar el miedo.',
         'El refugio del colegio tiene normas en la pizarra, una cocina que nunca se apaga y un patio vigilado por turnos. También tiene un sótano húmedo con un túnel de servicio que sale tras el cerco, medio derrumbado, que Noa conoce palmo a palmo y los adultos fingen no conocer.',
+                'El refugio del colegio ha encontrado una rutina frágil, con cocina que nunca se apaga, turnos en la pizarra y niños que dibujan cuervos enormes junto a casas con la puerta bien cerrada. Noa entra y sale con mensajes entre refugios y los adultos le guardan la cena caliente sin discutir ya quién manda. Del sótano llega a ratos un recitado muy bajo, y aun así la gente se sienta a comer junta, porque convivir también es una barricada.',
         'Dos familias se han marchado de noche hacia el cerco y nadie sabe si llegaron al otro lado o si la horda las encontró en la oscuridad. En la pizarra alguien ha escrito «Seguimos aquí» y debajo, con otra letra más pequeña, «de momento». Del sótano llega a ratos un recitado muy bajo que nadie comenta, porque comentarlo sería admitirlo.',
+                'En el colegio, cada familia prepara su mochila y decide si se queda tras la barricada o si apuesta por el túnel del sótano. Los tablones, las mantas y las latas se cuentan en voz baja, como si la escasez pudiera oír y venir a cobrar. Noa revisa su mapa de servilleta y te mira de reojo: preparar la huida hoy puede ser la diferencia entre cruzar el cerco y quedarse escuchando la llamada.',
         'El colegio se vacía poco a poco, porque cada grupo prepara su propio final entre mochilas y despedidas. Quedan las colchonetas alineadas, los dibujos de cuervos en la pared y una pizarra que nadie se atreve a borrar. El túnel del sótano espera en la oscuridad, despejado si hiciste el trabajo y cerrado por el derrumbe si no.',
       ]);
     },
@@ -778,7 +814,9 @@
         'El bosque huele a resina y a tierra mojada, pero el aire tiene un fondo dulzón que no pertenece a ningún árbol. Entre los troncos hay brillos extraños a plena mañana, pequeños y en fila, como luciérnagas que hubieran aprendido a formarse. Los pájaros no cantan, y los cuervos miran desde las ramas altas, quietos, todos hacia la ciudad cercada.',
         'Los brillos del bosque ya no son pequeños ni están en fila, porque ahora se mueven entre los troncos a la altura de una persona, con un balanceo de pasos muertos. Los animales han huido en silencio, que es la forma más elocuente de huir.',
         'El bosque es ahora la parte de atrás del cerco, con alambrada entre los árboles y focos que barren la maleza a intervalos. Dentro del perímetro, los muertos caminan hacia la casa vieja siguiendo una llamada que no se oye, dejando un rastro de ramas rotas y hedor.',
+                'Los vecinos entran en el bosque solo en grupo, a recoger leña y agua sin perder de vista la calle, y vuelven contándose unos a otros para no dejar a nadie entre los árboles. Los brillos extraños se quedan lejos, entre los troncos, y los cuervos miran desde las ramas altas sin moverse. El aire huele a resina y a tierra mojada, y por un rato el silencio del bosque parece un refugio y no una amenaza.',
         'En el claro del bosque hay un círculo de piedras y ceniza de incienso que el rocío no ha borrado. Alguien hizo aquí el primer ensayo del hechizo, o el último, y la sal del suelo aún marca el borde. Nada la cruza desde fuera, aunque desde dentro la historia puede ser otra.',
+                'En el claro, la ceniza del círculo antiguo sigue marcada en el suelo y los focos del cerco barren la maleza a intervalos que ya conoces de memoria. Preparar aquí el ritual exige sal, velas y alguien que defienda el borde mientras se lee, y preparar la huida exige conocer el punto ciego de la alambrada. El bosque ya no esconde respuestas: solo ofrece un sitio donde dejar el final listo.',
         'Es el último día de bosque y los brillos se han apagado, o se han juntado todos en un solo sitio: la ciudad cercada. Lo que quede por hacer se hará entre casas, barricadas y campanas, no entre árboles.',
       ]);
     },
@@ -788,7 +826,7 @@
         effects: [['flag', 'brillosBosque'], ['clue', 'brillos extraños en el bosque'], ['fear', 8],
           ['log', 'narr', 'Los brillos se apagan cuando te acercas y se encienden a tu espalda, entre las hojas que crujen sin viento. No son luciérnagas, porque las luciérnagas no te siguen: son como ojos que parpadean al revés.']] });
       if (s.day >= 2 && !s.flags.conoceCerco) o.push({ id: 'bosque_cerco', label: 'Reconocer el cerco desde el bosque', cost: 2, goto: 'bosque',
-        effects: [['flag', 'conoceCerco'], ['clue', 'el cerco se refuerza al amanecer del día 5'],
+        effects: [['flag', 'conoceCerco'], ['clue', 'el cerco se refuerza al amanecer del día 7'],
           ['log', 'mech', 'Desde la maleza observas los turnos de guardia, el punto ciego tras la alambrada y la hora exacta del relevo, con los focos barriendo la hierba. También entiendes lo peor: el cerco se cerrará del todo al amanecer del último día, y después no habrá ni ritual ni huida.']] });
       if ((s.cure.cientifica || s.cure.alternativa) && !s.cure.laboratorio && s.items.includes('velas') && s.items.includes('sal')) {
         o.push({ id: 'preparar_bosque', label: 'Preparar el círculo en el claro del bosque', cost: 2, goto: 'bosque',
@@ -797,6 +835,9 @@
       }
       if (ritualListo(s) && s.flags.ritualEnBosque) o.push({ id: 'ritual_bosque', label: 'Empezar el ritual inverso en el claro', cost: 1, goto: 'sintesis',
         effects: [['flag', 'sintesisEnMarcha']] });
+      if (s.day === 3 && !s.flags.convivenciaBosque) o.push({ id: 'convivencia_bosque', label: 'Ayudar a los vecinos a recoger leña y tablones sin perder de vista la calle', cost: 2, goto: 'bosque',
+        effects: [['flag', 'convivenciaBosque'], ['item', 'tablones'], ['trust', 'tomas', 10], ['tired', 8], ['fear', -4], ['stat', 'ayudaste', 'los vecinos en el bosque'],
+          ['log', 'narr', 'Recogéis leña y tablones contándoos en voz baja cada poco, para no dejar a nadie entre los árboles. Tomás te guarda los mejores tablones para tu barricada o para el túnel, y el bosque, por una vez, devuelve a todo el grupo entero a la calle.']] });
       if (s.day >= 1) o.push(combatOpt('pelea_bosque', 'Cruzar el bosque entre los brillos', 1,
         spec(s, 'Un muerto entre los árboles', 8, 'bosque', 'bosque', 'calle', 'calle', { noise: 2,
           win: [['fear', -4]], partial: [['health', -10], ['fear', 12], ['place', 'calle']],
@@ -822,13 +863,21 @@
       var o = [];
       if (huidaPreparada(s) && s.day >= 2) o.push({ id: 'cruzar_preparado', label: 'Cruzar el cerco ahora, con tu preparación', cost: 1, goto: 'cruce_cerco',
         effects: [['log', 'mech', 'Respiras hondo ante la valla, porque esto no es una carrera a la desesperada: es el plan que has preparado durante días, con su túnel, su convoy o su distracción de campanas, y ha llegado la hora de usarlo.']] });
+      if (s.day === 5 && !s.flags.truequeCerco) o.push({ id: 'trueque_cerco', label: 'Llevar a la valla lo reunido por los vecinos para Héctor y su hermana', cost: 1, goto: 'cerco',
+        check: { label: 'Persuasión (trueque con Héctor)', npc: 'hector', base: 40, threshold: 58,
+          bonuses: [{ flag: 'hablasteHector', value: 12, label: 'su hermana vive dentro' }, { flag: 'convivenciaRellano', value: 10, label: 'los vecinos responden por ti' }, { item: 'comida', value: 8, label: 'comida' }, { tag: 'persuasion', value: 10, label: 'persuasión' }],
+          successGoto: 'cerco', failGoto: 'cerco',
+          successEffects: [['flag', 'truequeCerco'], ['flag', 'oficialTeDebe'], ['flag', 'conocesCerco'], ['trust', 'hector', 14],
+            ['log', 'mech', 'Héctor acepta lo reunido por los vecinos y, a cambio, te cuenta el relevo flojo de la valla y te promete mirar a otro lado una vez. Preparar la huida ya no depende solo de correr: ahora también hay una deuda al otro lado del cerco.']],
+          failEffects: [['flag', 'truequeCerco'], ['trust', 'hector', -6], ['fear', 8],
+            ['log', 'narr', 'Héctor aparta la mirada hacia tu calle y repite que nadie sale de la ciudad, porque son órdenes. La facción de la valla se cierra como una puerta, y los vecinos que te enviaron tendrán que buscar otro precio.']] } });
       if (s.day >= 2 && !s.flags.conocesCerco) o.push({ id: 'observar_cerco', label: 'Observar el cerco y memorizar turnos y puntos débiles', cost: 2, goto: 'cerco',
-        effects: [['flag', 'conocesCerco'], ['clue', 'el cerco se refuerza al amanecer del día 5'],
+        effects: [['flag', 'conocesCerco'], ['clue', 'el cerco se refuerza al amanecer del día 7'],
           ['log', 'mech', 'Observando los relevos entiendes que el cerco se cerrará del todo al amanecer del último día. Después no habrá ni contrahechizo ni huida, solo la limpieza que el ejército no se atreve a nombrar por el altavoz, y el reloj manda más que nadie.']] });
       if (s.day >= 2 && !s.flags.hablasteHector) o.push({ id: 'hector_hablar', label: 'Hablar con Héctor, el cabo de guardia', cost: 1, goto: 'cerco',
         effects: [['met', 'hector'], ['flag', 'hablasteHector'],
           ['log', 'narr', '«Mi hermana vive en tu calle», dice Héctor sin que le preguntes, con las manos aferradas al fusil. «Si la ves, dile que su hermano está en la valla y que no ha disparado a nadie. Todavía.»']] });
-      if (s.day >= 2 && s.day <= 4 && !s.items.includes('pase_convoy') && !s.flags.convoyAcordado) {
+      if (s.day >= 2 && s.day <= 6 && !s.items.includes('pase_convoy') && !s.flags.convoyAcordado) {
         o.push({ id: 'sobornar_hector', label: 'Sobornar a Héctor para conseguir un pase del convoy', cost: 1, goto: 'cerco',
           check: { label: 'Persuasión (soborno a Héctor)', npc: 'hector', base: 36, threshold: 60,
             bonuses: [{ flag: 'hablasteHector', value: 12, label: 'su hermana vive dentro' }, { item: 'antibioticos', value: 14, label: 'antibióticos para su hermana' }, { item: 'comida', value: 8, label: 'comida' }, { tag: 'persuasion', value: 10, label: 'persuasión' }],
@@ -872,7 +921,7 @@
       if (s.companion) o.push({ id: 'cruzar_con', label: 'Cruzar con quien te acompaña, cueste lo que cueste', cost: 1, goto: 'final',
         effects: [['health', -12, 'La alambrada os cobró su peaje en la piel al cruzar sin soltaros.'],
           ['finish', { id: 'huida', title: 'Al otro lado, los dos', cause: 'Cruzaste el cerco sin dejar a nadie atrás, agarrándoos el uno al otro entre los focos y los gritos. La alambrada cobró su peaje en vuestra piel, pero cruzasteis los dos y la llamada se quedó dentro.' }]] });
-      if (s.day < 5) o.push({ id: 'volver_cruce', label: 'Volver dentro, porque aún queda algo por hacer', cost: 1, goto: 'calle',
+      if (s.day < 7) o.push({ id: 'volver_cruce', label: 'Volver dentro, porque aún queda algo por hacer', cost: 1, goto: 'calle',
         effects: [['place', 'calle'], ['fear', 4], ['log', 'narr', 'Das media vuelta ante la valla, con el plan guardado en el bolsillo como una llave caliente. Seguirá ahí mañana, si el cerco no se cierra antes y si la horda no te encuentra esta noche.']] });
       return o;
     },
@@ -889,7 +938,7 @@
       return 'La noche cae de golpe sobre la ciudad cercada y las calles cambian de dueño. La llamada sube con la oscuridad, porque no se oye con los oídos sino que se nota en la nuca, como una mano fría que busca tu nombre. ' +
         (seguro ? 'Donde estás se puede dormir con la puerta cerrada, la sal trazada en el umbral y alguien de guardia escuchando los gemidos de fuera. Tu cuerpo lo sabe y empieza a apagarse solo, rendido.' :
           'Donde estás no es un buen sitio para dormir, y lo sabes en cuanto apoyas la espalda. Fuera, algo recita en voz baja entre las sombras y las campanas le contestan sin viento. Dormir aquí es una apuesta contra la horda, y seguir despierto, otra apuesta todavía peor.') +
-        ' Mañana será el día ' + (s.day + 1) + (s.day + 1 >= 5 ? ': el amanecer del desenlace.' : '.');
+        ' Mañana será el día ' + (s.day + 1) + (s.day + 1 >= 7 ? ': el amanecer del desenlace.' : '.');
     },
     options: function (s) {
       var seguro = (s.flags.casaBarricada && s.place === 'casa') || s.place === 'colegio' || s.place === 'bar' ||
@@ -899,7 +948,7 @@
         { id: 'dormir', label: seguro ? 'Dormir aquí, a salvo tras la puerta cerrada' : 'Dormir aquí, pase lo que pase fuera', cost: 0, goto: '__return__',
           effects: [['sleep', seguro ? 'seguro' : (s.place === 'casa' || s.place === 'farmacia' ? 'regular' : 'intemperie')]] },
       ];
-      if (s.day < 4) o.push({ id: 'seguir_despierto', label: 'Seguir despierto unas horas más, aunque el miedo te haga errar', cost: 0, goto: '__return__',
+      if (s.day < 6) o.push({ id: 'seguir_despierto', label: 'Seguir despierto unas horas más, aunque el miedo te haga errar', cost: 0, goto: '__return__',
         effects: [['actions', 4], ['fear', 12], ['tired', 20], ['health', -4, 'Tu cuerpo, rendido de no dormir, dijo basta a mitad de la noche.'], ['log', 'mech', 'Robas unas horas a la noche con los ojos ardiendo y el corazón desbocado, mientras fuera la llamada se acerca y los muertos arañan las persianas. Ganarás tiempo esta noche, pero mañana tu cuerpo y tu miedo te pasarán la factura.']] });
       return o;
     },
@@ -949,6 +998,27 @@
       { id: 'buscar_ines_beat', label: 'Buscar a Inés: si hay contrahechizo, es ahora', cost: 2, goto: 'biblioteca', effects: [['place', 'biblioteca']] },
     ],
   };
+  SCENES.beat_convivencia = {
+    title: 'Por lo tanto… la convivencia', place: 'iglesia',
+    art: { priority: 'npc', actors: ['ruiz', 'marta', 'noa'], image: 'casa', ono: '¡DON…!', bubble: 'Aquí se cena por turnos, y se calla por turnos.' },
+    text: 'Noa viene a buscarte con la mochila a la espalda y un mensaje que no puede esperar: en la iglesia, el refugio discute si dejar entrar a un anciano que recita dormido y al que su hija jura que nadie ha mordido. Cuando llegas, la iglesia huele a sopa caliente, a cera y a ropa húmeda, y las colchonetas forman calles pequeñas entre los bancos. El padre Ruiz sostiene la libreta de nombres como un escudo, Marta defiende las normas con la cuchara en la mano y la hija del anciano llora sin hacer ruido junto a la puerta. «Si lo echamos, lo oirá la horda antes que nosotros», dice Ruiz. «Y si se queda y despierta recitando, lo oiremos nosotros primero», responde Marta, mirándote a ti porque tu voz todavía no ha elegido bando.',
+    options: function (s) {
+      return [
+        { id: 'acoger_anciano', label: 'Acogerlo en la sacristía, con sal en el umbral y guardia por turnos', cost: 2, goto: 'iglesia',
+          effects: [['flag', 'acogisteAnciano'], ['place', 'iglesia'], ['trust', 'ruiz', 14], ['trust', 'marta', 6], ['trust', 'noa', 8], ['fear', -8], ['tired', 8], ['stat', 'ayudaste', 'el refugio de la iglesia'],
+            ['log', 'narr', 'Trazáis la sal en el umbral de la sacristía, dejáis la puerta entreabierta y repartís la guardia por nombres, como manda la libreta de Ruiz. El anciano duerme recitando muy bajo y su hija le sostiene la mano, mientras Marta sirve la cena sin bajar la guardia. «Convivir es esto», murmura Ruiz. «No es bonito, pero es nuestro».']] },
+        { id: 'normas_convivencia', label: 'Ayudar a Ruiz y a Marta a fijar normas claras y repartir la cena', cost: 1, goto: 'iglesia',
+          effects: [['flag', 'normasRefugio'], ['place', 'iglesia'], ['trust', 'ruiz', 10], ['trust', 'marta', 12], ['fear', -10], ['stat', 'ayudaste', 'el refugio de la iglesia'],
+            ['log', 'narr', 'Escribís las normas en una cartulina y las colgáis junto a la puerta: nadie entra recitando, el agua se apunta y quien duerma en la sacristía tendrá guardia y sal en el umbral. La cena se reparte por turnos y el refugio respira, porque una norma clara también es una barricada contra el pánico.']] },
+        { id: 'escuchar_anciano', label: 'Sentarte junto al anciano y escuchar lo que recita dormido', cost: 1, goto: 'iglesia',
+          effects: [['flag', 'escuchasteAnciano'], ['place', 'iglesia'], ['cure', 'verdad'], ['clue', 'la llamada se aprende durmiendo'], ['fear', 10], ['trust', 'ruiz', 8],
+            ['log', 'narr', 'El anciano recita dormido las mismas sílabas que oíste en la calle, con la boca seca y las manos buscando un libro que no está. No lo ha mordido nadie, y aun así la llamada lo está aprendiendo como se aprende una canción. Ruiz te mira desde la puerta y entiende, sin que digas nada, que el contrahechizo ya no es una superstición de biblioteca.']] },
+        { id: 'echar_anciano', label: 'Apoyar que se marche antes de la noche, por seguridad del refugio', cost: 1, goto: 'iglesia',
+          effects: [['flag', 'echasteAnciano'], ['place', 'iglesia'], ['trust', 'ruiz', -14], ['trust', 'marta', 6], ['trust', 'noa', -8], ['fear', -4],
+            ['log', 'narr', 'La hija se lleva a su padre calle abajo, agarrándolo del brazo mientras él recita dormido y despierto a la vez. El refugio cena en un silencio más seguro y más feo, y Ruiz apunta sus nombres en la libreta con la letra apretada, como quien se niega a borrar a nadie aunque lo haya dejado fuera.']] },
+      ];
+    },
+  };
   SCENES.beat_ines = {
     title: 'Pero… la crisis de Inés', place: 'biblioteca',
     art: { priority: 'peligro', actors: ['ines', 'zombi2'], image: 'biblioteca', ono: '¡INÉS!', bubble: '¡Coge la ficha y la transcripción!' },
@@ -974,7 +1044,7 @@
   SCENES.beat_ruiz_busca = {
     title: 'Por lo tanto… el padre Ruiz te busca', place: 'iglesia',
     art: { priority: 'npc', actors: ['ruiz'], image: 'casa', ono: null, bubble: 'Te he estado buscando. Escúchame bien.' },
-    text: 'El padre Ruiz te encuentra donde estés, con la sotana remangada y una vela encendida en la mano en pleno día, cuya llama se inclina hacia ti. «Llevo días juntando piezas y todas apuntan a lo mismo», te dice. «Darío leyó una página en voz alta, los muertos obedecen una llamada y la última página del grimorio lo deshace, con un círculo de sal y un precio. Si no lo persigues tú, no lo persigue nadie, y dentro de dos días el ejército limpiará la ciudad con nosotros dentro.» Te deja una nota con tres nombres, Inés, Darío y el suyo, y añade: «No me hagas enterrarte recitando.»',
+    text: 'El padre Ruiz te encuentra donde estés, con la sotana remangada y una vela encendida en la mano en pleno día, cuya llama se inclina hacia ti. «Llevo días juntando piezas y todas apuntan a lo mismo», te dice. «Darío leyó una página en voz alta, los muertos obedecen una llamada y la última página del grimorio lo deshace, con un círculo de sal y un precio. Si no lo persigues tú, no lo persigue nadie, y cuando amanezca el último día el ejército limpiará la ciudad con nosotros dentro.» Te deja una nota con tres nombres, Inés, Darío y el suyo, y añade: «No me hagas enterrarte recitando.»',
     options: [
       { id: 'aceptar_ruiz', label: 'Aceptar: perseguir el contrahechizo en serio', cost: 1, goto: '__return__',
         effects: [['cure', 'verdad'], ['cure', 'alternativa'], ['trust', 'ruiz', 15], ['flag', 'ruizTeEmpujo'],
@@ -986,6 +1056,54 @@
         effects: [['trust', 'ruiz', -15], ['fear', 6],
           ['log', 'narr', 'Ruiz te mira como a un sermón triste que ya ha predicado demasiadas veces. «Entonces corre», dice, guardándose la nota. «Pero el cerco no tiene puerta y lo sabes de sobra, así que prepárate al menos el túnel del colegio o el convoy de Héctor.»']] },
     ],
+  };
+  SCENES.beat_preparacion = {
+    title: 'Por lo tanto… la preparación', place: 'bar',
+    art: { priority: 'npc', actors: ['marta', 'noa', 'hector'], image: 'bar', ono: '¡CLIN!', bubble: 'Elegid un final y pagad su precio.' },
+    text: 'Marta te llama a la mesa de trueque del bar, donde la escasez ha ordenado la ciudad mejor que ningún altavoz: velas y sal para el círculo, tablones para el túnel, latas para quien guarde un pase del convoy y promesas para la facción de la valla. Noa despliega su mapa de servilleta junto a la libreta de nombres, y un recado de Héctor, traído por un vecino con las manos temblando, dice que el cerco se reforzará al amanecer del último día. «Hoy se prepara un final de verdad», dice Marta, golpeando la barra con la cuchara. «Ritual o huida, precio o trueque. Lo que no dejéis listo hoy, mañana lo decidirán la horda y los militares por vosotros».',
+    options: function (s) {
+      var o = [];
+      if ((s.cure.cientifica || s.cure.alternativa) && !s.cure.laboratorio) {
+        o.push({ id: 'preparar_ritual_prep', label: 'Dejar listo el círculo del ritual en la iglesia, con sal y velas', cost: 2, goto: 'iglesia',
+          effects: [['cure', 'laboratorio'], ['flag', 'ritualEnIglesia'], ['flag', 'preparasteRitual'], ['place', 'iglesia'], ['trust', 'ruiz', 10], ['fear', 6],
+            ['log', 'mech', 'Con lo reunido en la mesa de trueque dejáis el círculo de sal trazado ante el altar, las velas apartadas y la puerta lista para defenderla mientras se lee el contrahechizo. El lugar del ritual ya no es una intención: es un sitio preparado que espera su última página.']] });
+      } else if (!s.items.includes('velas') || !s.items.includes('sal')) {
+        o.push({ id: 'trueque_ritual_prep', label: 'Trueque en la mesa de Marta: velas y sal para el círculo', cost: 2, goto: 'bar',
+          effects: [['item', 'velas'], ['item', 'sal'], ['flag', 'preparasteRitual'], ['trust', 'marta', 8], ['tired', 8],
+            ['log', 'narr', 'Pagas con turnos de cocina, guardia y favores que Marta apunta en su libreta sin perdonar ni uno. A cambio te llevas velas de cera y sal gruesa para trazar el círculo, porque el contrahechizo no se improvisa la última noche entre gemidos y campanas.']] });
+      } else {
+        o.push({ id: 'ensayar_ritual_prep', label: 'Ensayar la defensa del círculo y el precio con quien vaya a leer', cost: 1, goto: '__return__',
+          effects: [['flag', 'preparasteRitual'], ['flag', 'ensayoRitual'], ['fear', -8], ['trust', 'ines', 8], ['trust', 'ruiz', 8],
+            ['log', 'narr', 'Repasáis en voz baja quién lee, quién defiende la puerta y qué precio se nombrará antes de la última palabra, sin pronunciar ni una sílaba del contrahechizo. El ensayo no apaga la llamada, pero deja el ritual preparado y las manos menos temblorosas.']] });
+      }
+      if (s.flags.conoceTunel && !s.flags.tunelPreparado) {
+        o.push({ id: 'preparar_tunel_prep', label: 'Despejar y apuntalar el túnel del colegio con ayuda de los vecinos', cost: 2, goto: 'colegio',
+          effects: [['flag', 'tunelPreparado'], ['flag', 'preparasteHuida'], ['place', 'colegio'], ['noise', 'colegio', 2], ['tired', 12], ['trust', 'noa', 12], ['stat', 'ayudaste', 'despejar el túnel'],
+            ['log', 'mech', 'Retiráis el derrumbe piedra a piedra y apuntaláis el techo del túnel con tablones, mientras Noa vigila el sótano y cuenta a los que bajan y suben. La huida por el colegio ya no es un rumor de servilleta: es un camino oscuro y húmedo que respira tras el cerco.']] });
+      } else if (!s.items.includes('pase_convoy') && !s.flags.convoyAcordado) {
+        o.push({ id: 'trueque_convoy_prep', label: 'Negociar con la facción de la valla un pase del convoy', cost: 1, goto: 'cerco',
+          check: { label: 'Persuasión (pase del convoy en la preparación)', npc: 'hector', base: 40, threshold: 58,
+            bonuses: [{ flag: 'hablasteHector', value: 12, label: 'su hermana vive dentro' }, { flag: 'truequeCerco', value: 12, label: 'ya hubo trueque con la valla' }, { item: 'antibioticos', value: 12, label: 'antibióticos para su hermana' }, { item: 'comida', value: 8, label: 'comida' }, { tag: 'persuasion', value: 10, label: 'persuasión' }],
+            successGoto: 'cerco', failGoto: 'cerco',
+            successEffects: [['item', 'pase_convoy'], ['flag', 'convoyAcordado'], ['flag', 'preparasteHuida'], ['place', 'cerco'], ['trust', 'hector', 14],
+              ['log', 'mech', 'Héctor firma el pase del convoy con la mano temblorosa y te advierte de que saldrá antes de que el cerco se cierre del todo. Con ese papel en el bolsillo, cruzar la valla deja de ser una carrera a la desesperada y se convierte en un plan preparado.']],
+            failEffects: [['flag', 'preparasteHuida'], ['place', 'cerco'], ['trust', 'hector', -6], ['fear', 8],
+              ['log', 'narr', 'La facción de la valla se cierra y Héctor repite que nadie sale de la ciudad, porque son órdenes. El trueque no basta hoy, así que la huida tendrá que apoyarse en el túnel, en la distracción de campanas o en una deuda mayor.']] } });
+      } else if (!s.flags.distraccionPreparada) {
+        o.push({ id: 'preparar_distraccion_prep', label: 'Dejar preparada la distracción de campanas y generador', cost: 2, goto: 'cerco',
+          effects: [['flag', 'distraccionPreparada'], ['flag', 'preparasteHuida'], ['flag', 'conocesCerco'], ['place', 'cerco'], ['noise', 'cerco', 2], ['trust', 'marta', 8],
+            ['log', 'mech', 'Ensayáis la señal con Marta y con la iglesia hasta que campanas y generador suenan como una sola orden de mirar hacia dentro. Con los turnos de guardia conocidos, la distracción queda preparada para cruzar el cerco sin improvisar.']] });
+      }
+      if (!s.flags.precioPagado) {
+        o.push({ id: 'nombrar_precio_prep', label: 'Nombrar y pagar por adelantado el precio del contrahechizo', cost: 1, goto: '__return__',
+          effects: [['flag', 'precioPagado'], ['flag', 'precioMemoria'], ['flag', 'preparasteRitual'], ['fear', 12],
+            ['log', 'narr', 'Nombras el precio en voz baja, lejos del círculo y de la horda, y entregas un recuerdo entero con su olor y su luz antes de que el grimorio lo cobre a la fuerza. Mañana sabrás que lo tuviste y no sabrás cuál era, pero la lectura ya no tendrá que negociar con la llamada en el peor momento.']] });
+      }
+      o.push({ id: 'seguir_preparando', label: 'Seguir preparándolo por tu cuenta, sin cerrar todavía ningún trato', cost: 1, goto: '__return__',
+        effects: [['fear', 6], ['clock', 'horda', 1],
+          ['log', 'narr', 'Dejas la mesa de trueque sin cerrar ningún trato y sales a la calle con la lista de lo que falta ardiéndote en la cabeza. La preparación sigue siendo tuya, pero la escasez, la horda y el cerco también siguen avanzando.']] });
+      return o.slice(0, 5);
+    },
   };
   SCENES.beat_cuenta = {
     title: 'Pero… la cuenta atrás', place: 'calle',
@@ -1045,20 +1163,20 @@
       if (puedeLeer && s.flags.precioPagado) {
         o.push(combatOpt('defender_ritual', 'Defender el círculo mientras se lee el contrahechizo', 1,
           spec(s, 'Los muertos en la puerta del círculo', 10, s.place || 'iglesia', 'final_cura', 'final_cura',
-            s.day >= 5 ? 'amanecer_final' : 'calle', { noise: 3,
+            s.day >= 7 ? 'amanecer_final' : 'calle', { noise: 3,
               win: [['cure', 'sintetizada'], ['fear', -10]],
               partial: [['cure', 'sintetizada'], ['health', -12], ['fear', 10],
                 ['log', 'danger', 'La última palabra del contrahechizo se lee entre gritos y golpes, pero tú sales tocado, con la ropa rota, y el círculo de sal queda roto por un lado como una herida.']],
               lose: [['health', -22, 'Los muertos entraron en el círculo y sus manos frías te alcanzaron.'], ['fear', 18], ['place', 'calle'],
-                ['log', 'danger', 'La lectura se interrumpe entre gemidos y velas volcadas, pero no se pierde todo: la página del contrahechizo queda a salvo, el precio ya está pagado y mañana, el último día, aún podrás intentarlo otra vez.']] })));
+                ['log', 'danger', 'La lectura se interrumpe entre gemidos y velas volcadas, pero no se pierde todo: la página del contrahechizo queda a salvo, el precio ya está pagado y la página del contrahechizo seguirá esperando su última palabra.']] })));
       }
-      if (!puedeLeer && s.day < 5) {
+      if (!puedeLeer && s.day < 7) {
         o.push({ id: 'abortar_sintesis', label: 'Abortar el ritual, porque falta la página o quien la lea', cost: 1, goto: 'calle',
           effects: [['fear', 8], ['place', 'calle'], ['log', 'narr', 'Sales del círculo de espaldas, sin darle nunca la espalda a la puerta que los muertos golpean. El contrahechizo puede esperar un poco más, pero la horda que se acerca por la calle, no.']] });
       }
-      if (s.day < 5 && puedeLeer) o.push({ id: 'abortar_ritual', label: 'Abortar el ritual y huir con la página', cost: 1, goto: 'calle',
+      if (s.day < 7 && puedeLeer) o.push({ id: 'abortar_ritual', label: 'Abortar el ritual y huir con la página', cost: 1, goto: 'calle',
         effects: [['fear', 8], ['place', 'calle'], ['log', 'narr', 'Sales por la puerta de servicio con la página apretada contra el pecho y el olor a cera en la ropa. La llamada te sigue un trecho por la calle oscura, como un perro que duda si morder.']] });
-      if (s.day >= 5) o.push({ id: 'abortar_final', label: 'Abortar, porque ya no hay mañana para el ritual', cost: 0, goto: 'final',
+      if (s.day >= 7) o.push({ id: 'abortar_final', label: 'Abortar, porque ya no hay mañana para el ritual', cost: 0, goto: 'final',
         effects: [['finish', { id: 'huida_amarga', title: 'Huida amarga', cause: 'Abortaste el ritual al amanecer del último día y saliste corriendo con la página contra el pecho, sin leerla. La llamada siguió sonando a tu espalda mientras el cerco se cerraba.' }]] });
       return cap5(o);
     },
@@ -1080,7 +1198,7 @@
   };
 
   SCENES.amanecer_final = {
-    title: 'Amanecer del día 5', place: 'calle',
+    title: 'Amanecer del día 7', place: 'calle',
     art: { priority: 'peligro', actors: ['zombi1', 'hector'], image: 'cerco', ono: '¡ALTO! ¡GRRR!', bubble: null },
     text: function (s) {
       if (s.cure.sintetizada) return 'Amanece sobre la ciudad con la llamada apagada, las campanas por fin calladas y las radios despertando entre interferencias. El cerco militar tendrá que abrirse o explicarse ante todo el mundo, porque ya no queda ningún muerto recitando que lo justifique.';
@@ -1094,7 +1212,7 @@
         effects: [['finish', { id: 'contrahechizo', title: 'El contrahechizo', cause: 'Leíste el ritual inverso, pagaste el precio y la llamada se apagó.' }]] });
       else if (ritualListo(s)) o.push({ id: 'ultimo_ritual', label: 'Celebrar el último ritual inverso al amanecer', cost: 0, goto: 'sintesis', effects: [] });
       if (!s.cure.sintetizada && huidaPreparada(s)) o.push({ id: 'huir_preparado_final', label: 'Cruzar el cerco con tu plan preparado', cost: 0, goto: 'final',
-        check: { label: 'Huida preparada (amanecer del día 5)', base: 52, threshold: 60,
+        check: { label: 'Huida preparada (amanecer del día 7)', base: 52, threshold: 60,
           bonuses: [{ flag: 'tunelPreparado', value: 22, label: 'túnel despejado y apuntalado' }, { item: 'pase_convoy', value: 22, label: 'pase firmado por Héctor' }, { flag: 'distraccionPreparada', value: 16, label: 'distracción preparada' }, { flag: 'conocesCerco', value: 10, label: 'conoces los turnos' }, { tag: 'huida', value: 10, label: 'piernas/barrio' }],
           successGoto: 'final', failGoto: 'final',
           successEffects: [['finish', { id: 'huida', title: 'Al otro lado', cause: 'Cruzaste el cerco al amanecer con el plan que habías preparado durante días, mientras los focos barrían la alambrada. La llamada quedó atrás, dentro de la ciudad, y por fin pudiste respirar sin oír tu nombre en boca muerta.' }]],
@@ -1133,15 +1251,21 @@
     { id: 'cerco', kind: 'por_lo_tanto', once: true, scene: 'beat_cerco',
       why: 'El ejército cierra la ciudad con vallas, focos y alambrada.',
       when: function (s) { return s.day === 2; } },
+    { id: 'convivencia', kind: 'por_lo_tanto', once: true, scene: 'beat_convivencia',
+      why: 'Los refugios aprenden a convivir y un dilema de puerta y sal pone a prueba sus normas.',
+      when: function (s) { return s.day === 3; } },
     { id: 'crisis_ines', kind: 'pero', once: true, scene: 'beat_ines',
       why: 'Inés queda atrapada en la biblioteca entre lectores muertos, y su hilo entra en crisis.',
-      when: function (s) { return s.day === 3 && s.npcs.ines.alive; } },
+      when: function (s) { return s.day === 4 && s.npcs.ines.alive; } },
     { id: 'ruiz_busca', kind: 'por_lo_tanto', once: true, scene: 'beat_ruiz_busca',
       why: 'El hilo del contrahechizo no puede morir por inacción, así que el padre Ruiz sale a buscarte.',
-      when: function (s) { return s.day >= 3 && !s.cure.verdad; } },
+      when: function (s) { return s.day >= 4 && !s.cure.verdad; } },
+    { id: 'preparacion', kind: 'por_lo_tanto', once: true, scene: 'beat_preparacion',
+      why: 'La escasez, el trueque y las facciones obligan a dejar listo el ritual o la huida.',
+      when: function (s) { return s.day === 5; } },
     { id: 'cuenta_atras', kind: 'pero', once: true, scene: 'beat_cuenta',
       why: 'La horda, las campanas y el cerco fuerzan la decisión final.',
-      when: function (s) { return s.day === 4; } },
+      when: function (s) { return s.day === 6; } },
   ];
 
   E.registerOrigin({

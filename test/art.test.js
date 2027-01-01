@@ -10,7 +10,8 @@ function ok(c, m) { assert(c, m); n++; }
 
 const KEYS = ['lucia','elena','tomas','marta','zombi1','zombi2','noa','hector','ines','dario',
   'meteorito','grimorio','casa','calle','farmacia','bar','hospital','bosque',
-  'colegio','cerco','helicoptero','biblioteca','laboratorio','casa_vieja'];
+  'colegio','cerco','helicoptero','biblioteca','laboratorio','casa_vieja',
+  'vera','mateo','clara','subestacion','cochera','residencia','deposito','estacion','polideportivo'];
 KEYS.forEach(k => {
   const d = global.QueVienenImages[k];
   ok(d && d.startsWith('data:image/webp;base64,'), 'imagen generada embebida: ' + k);
@@ -24,6 +25,9 @@ eq(Art.pickImage({ priority: 'npc', actors: ['noa'], place: 'bosque' }), 'noa', 
 eq(Art.pickImage({ priority: 'descubrimiento', actors: [], place: 'crater', image: 'meteorito' }), 'meteorito', 'descubrimiento');
 eq(Art.pickImage({ priority: 'estancia', actors: [], place: 'biblioteca' }), 'biblioteca', 'fondo identificable');
 eq(Art.pickImage({ priority: 'estancia', actors: [], place: 'cerco' }), 'cerco', 'fondo cerco');
+eq(Art.pickImage({ priority: 'npc', actors: ['vera'], place: 'subestacion' }), 'vera', 'Vera manda sobre su fondo');
+eq(Art.pickImage({ priority: 'estancia', actors: [], place: 'cochera' }), 'cochera', 'fondo cochera');
+eq(Art.pickImage({ priority: 'estancia', actors: [], place: 'residencia' }), 'residencia', 'fondo residencia');
 function eq(a, b, m) { assert.strictEqual(a, b, m + ' (' + a + ' !== ' + b + ')'); n++; }
 
 // Humo de dibujo con canvas simulado e imagen ya cargada

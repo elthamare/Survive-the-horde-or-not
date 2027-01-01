@@ -40,14 +40,34 @@
 
   // Tarjeta de capítulo al cambiar de día: una línea de tono que marca
   // el acto antes de que la escena hable.
+  // Siete días jugables (0-6) y desenlace al amanecer del octavo. Los dos
+  // días añadidos son convivencia y preparación: las subtramas respiran
+  // antes de la fractura y de la cuenta atrás.
+  var LAST_DAY = 6, DAWN_DAY = 7;
   var CHAPTERS = [
     { title: 'Los indicios', line: 'Todavía hay quien riega las plantas y quien pone la radio, pero la ciudad ya huele a carne muerta bajo el olor del café.' },
     { title: 'El brote', line: 'Los muertos han dejado de ser un rumor y la horda aprende las calles a fuerza de gemidos.' },
     { title: 'El cerco', line: 'El ejército cierra la ciudad con vallas y focos, mientras dentro cada barricada cuenta una historia distinta.' },
+    { title: 'La convivencia', line: 'Los refugios aprenden a repartir comida, guardias y silencios, y en esa vida prestada aparecen las personas que importan.' },
     { title: 'La fractura', line: 'Los vecinos se agrupan, se esconden o protegen a los suyos, y el pánico empieza a tomar decisiones por ellos.' },
+    { title: 'La preparación', line: 'Cada grupo afila su plan entre trueques, favores y despedidas que nadie quiere nombrar como tales.' },
     { title: 'La cuenta atrás', line: 'Queda una noche para preparar la salida, porque al amanecer el cerco, la horda o la llamada decidirán por ti.' },
     { title: 'El amanecer', line: 'La luz vuelve a la ciudad, pero no promete que la ciudad vuelva con ella.' },
   ];
+  // Clima por días: cambia escenas, ruido y riesgo sin convertirse en otro
+  // medidor. Determinista por semilla para que una partida sea coherente.
+  var WEATHERS = [
+    { id:'despejado', name:'cielo despejado', line:'El cielo está limpio y cada gemido viaja demasiado lejos entre las fachadas.' },
+    { id:'lluvia', name:'lluvia fina', line:'La lluvia fina apaga pasos y olores, pero convierte cada acera en un espejo resbaladizo.' },
+    { id:'viento', name:'viento de cerco', line:'El viento arrastra papeles, humo y sonidos que parecen venir de todas partes.' },
+    { id:'calor', name:'calor pesado', line:'El calor aprieta sobre las barricadas y el hedor de la carne muerta se pega a la garganta.' },
+    { id:'tormenta', name:'tormenta cercana', line:'La tormenta golpea los tejados y tapa algunos ruidos, mientras otros suenan como si llamaran a tu puerta.' },
+  ];
+  function weatherOf(state) {
+    if (state.day === 0) return WEATHERS[0];
+    var idx = Math.abs((state.seed || 1) * 7 + state.day * 3) % WEATHERS.length;
+    return WEATHERS[idx];
+  }
   function chapterOf(state) {
     var day = Math.max(0, Math.min(state.day, CHAPTERS.length - 1));
     return { day: day, title: CHAPTERS[day].title, line: CHAPTERS[day].line };
@@ -127,11 +147,11 @@
     m: ['Tomás','Andrés','Bruno','Héctor','Iván','Darío','Alejandro','Carlos','Diego','Emilio','Fernando','Gabriel','Hugo','Javier','Luis','Manuel','Óscar','Pablo','Rafael','Sergio','Víctor','Álvaro','Marcos','Raúl'],
   };
   var SURNAMES = ['Ruiz','Sanz','Mora','Vega','Cano','Ríos','Pardo','Luna','Ferrer','Quintana'];
-  var NPC_GENDER = { lucia:'f', marta:'f', elena:'f', noa:'f', ines:'f', sara:'f',
-    tomas:'m', andres:'m', bruno:'m', hector:'m', ivan:'m', dario:'m', ruiz:'m' };
+  var NPC_GENDER = { lucia:'f', marta:'f', elena:'f', noa:'f', ines:'f', sara:'f', vera:'f', clara:'f',
+    tomas:'m', andres:'m', bruno:'m', hector:'m', ivan:'m', dario:'m', ruiz:'m', mateo:'m' };
   var CANONICAL = { lucia:'Lucía', marta:'Marta', elena:'Elena', noa:'Noa', ines:'Inés',
     sara:'Sara', tomas:'Tomás', andres:'Andrés', bruno:'Bruno', hector:'Héctor',
-    ivan:'Iván', dario:'Darío', ruiz:'Ruiz' };
+    ivan:'Iván', dario:'Darío', ruiz:'Ruiz', vera:'Vera', mateo:'Mateo', clara:'Clara' };
   // hook: asunto personal del personaje (momento propio si te acompaña).
   var ROLE_VARIANTS = {
     lucia: [
@@ -274,6 +294,57 @@
         line:'{name} conoce cada rincón húmedo del bosque. «Entré a por setas. Salí con un pulso en la cabeza. Mal cambio.»',
         repl:[['cazador','setero'],['el cazador','el setero']] },
     ],
+    vera: [
+      { id:'subestacion', job:'la electricista de la subestación', image:'vera', placeImage:'subestacion',
+        look:'chaleco naranja, linterna frontal, alicates aislados en la mano',
+        hook:'quiere devolver la luz al refugio una última noche entera',
+        line:'{name} escucha el zumbido de los transformadores como quien escucha un corazón. «Mientras esto suene, la ciudad todavía tiene pulso», dice, y aprieta los alicates.',
+        repl:[] },
+      { id:'deposito', job:'la fontanera del depósito', image:'vera', placeImage:'deposito',
+        look:'botas de agua, chaleco naranja, una llave inglesa enorme',
+        hook:'quiere que ningún refugio se quede sin agua antes del final',
+        line:'El depósito huele a hierro mojado y a cloro. {name} gira una válvula con todo el cuerpo y escucha la tubería: «El agua también sabe huir, si le abres el camino correcto».',
+        repl:[['Subestación de Vera','Depósito de agua de {name}'],['la subestación','el depósito de agua'],['La subestación','El depósito de agua'],['subestación','depósito de agua'],['la electricista','la fontanera'],['los transformadores','las tuberías']] },
+      { id:'centralita', job:'la operadora de la centralita', image:'vera', placeImage:'subestacion',
+        look:'auriculares enormes, chaleco naranja, libreta de frecuencias',
+        hook:'quiere que una voz de dentro salga fuera del cerco una última vez',
+        line:'{name} se quita un auricular y te hace escuchar la estática. «Entre tanto ruido hay gente llamando», susurra. «Solo hay que saber en qué frecuencia lloran».',
+        repl:[['Subestación de Vera','Centralita de {name}'],['la subestación','la centralita'],['La subestación','La centralita'],['subestación','centralita'],['la electricista','la operadora']] },
+    ],
+    mateo: [
+      { id:'cochera', job:'el conductor de autobús', image:'mateo', placeImage:'cochera',
+        look:'barba canosa, mono azul, una llave inglesa que parece una espada corta',
+        hook:'quiere hacer una última ruta y no dejar a nadie en la parada',
+        line:'{name} acaricia el volante del autobús como quien saluda a un animal viejo. «Este trasto conoce la ciudad mejor que el ejército», dice. «Solo necesita que lo dejen salir».',
+        repl:[] },
+      { id:'estacion', job:'el maquinista de cercanías', image:'mateo', placeImage:'estacion',
+        look:'barba canosa, gorra de maquinista, linterna de señales',
+        hook:'quiere poner el tren en marcha aunque sea solo hasta la siguiente estación',
+        line:'En el andén, {name} mira las vías como quien lee una carta que ya conoce de memoria. «Un tren no necesita permiso para seguir recto», murmura. «Necesita corriente y valor».',
+        repl:[['Cochera de Mateo','Estación de {name}'],['la cochera','la estación'],['La cochera','La estación'],['cochera','estación'],['el conductor de autobús','el maquinista'],['el autobús','el tren'],['un autobús','un tren']] },
+      { id:'gasolinera', job:'el de la gasolinera', image:'mateo', placeImage:'cochera',
+        look:'barba canosa, mono azul manchado de combustible, guantes gruesos',
+        hook:'quiere repartir el último combustible entre quien de verdad lo necesite',
+        line:'{name} huele el aire junto a los surtidores y niega con la cabeza. «Aquí el combustible vale más que el dinero y menos que una promesa», dice, cerrando la garrafa con cuidado.',
+        repl:[['Cochera de Mateo','Gasolinera de {name}'],['la cochera','la gasolinera'],['La cochera','La gasolinera'],['cochera','gasolinera'],['el conductor de autobús','el de la gasolinera']] },
+    ],
+    clara: [
+      { id:'residencia', job:'la cuidadora de la residencia', image:'clara', placeImage:'residencia',
+        look:'pelo rizado, bufanda roja, manos que calman solo con tocar',
+        hook:'quiere que sus mayores duerman una noche sin escuchar la horda',
+        line:'{name} arropa a una anciana y le habla como si fuera una tarde cualquiera. «Ellos ya sobrevivieron a una guerra», te dice después. «No pienso dejar que esta los encuentre solos».',
+        repl:[] },
+      { id:'polideportivo', job:'la entrenadora del polideportivo', image:'clara', placeImage:'polideportivo',
+        look:'pelo rizado, bufanda roja, silbato y una lista de turnos',
+        hook:'quiere que el polideportivo sea refugio y no una trampa',
+        line:'{name} organiza colchonetas, agua y guardias con voz de entrenadora antes de un partido imposible. «Aquí nadie duerme solo», dice. «Esa es la primera norma y la última».',
+        repl:[['Residencia de Clara','Polideportivo de {name}'],['la residencia','el polideportivo'],['La residencia','El polideportivo'],['residencia','polideportivo'],['la cuidadora','la entrenadora']] },
+      { id:'centro_civico', job:'la voluntaria del centro cívico', image:'clara', placeImage:'residencia',
+        look:'pelo rizado, bufanda roja, chaleco de voluntaria lleno de bolsillos',
+        hook:'quiere encontrar a cada niño perdido de su lista',
+        line:'{name} repasa una lista de nombres con el dedo y tacha uno con una sonrisa cansada. «Cada nombre que aparece es una noche que se gana», dice, guardando el papel junto al corazón.',
+        repl:[['Residencia de Clara','Centro cívico de {name}'],['la residencia','el centro cívico'],['La residencia','El centro cívico'],['residencia','centro cívico'],['la cuidadora','la voluntaria']] },
+    ],
   };
   // En grimorio, Darío es el lector y Héctor cabo del cerco; en meteorito,
   // Darío pilota y Héctor guarda el bosque. La variante se elige entre las
@@ -286,8 +357,12 @@
   function assignCast(state) {
     var def = originDef(state);
     var used = {};
-    state.cast = {};
+    state.cast = state.cast || {};
+    Object.keys(state.cast).forEach(function (id) {
+      if (state.cast[id] && state.cast[id].name) used[state.cast[id].name.replace(/^Padre /, '')] = true;
+    });
     Object.keys(def.npcs).forEach(function (id) {
+      if (state.cast[id]) return; // migración: no renombrar a quien ya conoces
       var gender = NPC_GENDER[id] || 'f';
       var pool = NAME_POOLS[gender].filter(function (n) { return !used[n]; });
       var name = pool[Math.floor(rngNext(state) * pool.length)] || CANONICAL[id] || id;
@@ -420,6 +495,18 @@
       registrar: 'cubre la puerta con el cuerpo entero',
       social: 'su uniforme todavía significa algo para algunos',
       noche: 'hace rondas como si siguiera de servicio' },
+    vera: { skill: 'luz, agua y máquinas', combat: 'apaga o enciende lo justo para que el muerto pierda tu silueta',
+      registrar: 'sabe qué cuadro tocar sin que salte media calle',
+      social: 'todo refugio le debe luz, agua o una radio que funciona',
+      noche: 'deja una luz pequeña encendida y duermes sin sobresaltos' },
+    mateo: { skill: 'rutas y motores', combat: 'te mete tras una puerta de vehículo en el momento exacto',
+      registrar: 'revisa salidas, combustible y ruedas mientras tú buscas',
+      social: 'conoce a cada conductor, vigilante y portero de la ruta',
+      noche: 'duerme sentado, listo para arrancar si la horda aprieta' },
+    clara: { skill: 'cuidado y calma', combat: 'te aparta con una firmeza que no parece de su tamaño',
+      registrar: 'distingue qué medicinas y mantas merecen sitio en la mochila',
+      social: 'la gente le confía a sus mayores y a sus niños, y eso abre puertas',
+      noche: 'pasa lista en voz baja y el miedo se ordena un poco' },
     andres: { skill: '—', combat: '—', registrar: '—', social: '—', noche: '—' },
   };
   function companionInfo(state) {
@@ -499,12 +586,12 @@
     else if (/colarse|forzar|despeg|cruzar|neutralizar|sintesis|ritual/.test(id) ||
              /colarte|forzar|cruzar el cerco|despegar/.test(label)) level = 2;
     else if (id.indexOf('registrar_') === 0) {
-      level = state.day >= 2 ? 2 : state.day >= 1 ? 1 : 0;
+      level = state.day >= 4 ? 2 : state.day >= 1 ? 1 : 0;
       var p = state.places[state.place];
       if (p && p.noise >= 4) level = Math.min(3, level + 1);
     } else if (o.move) {
       var dest = state.places[o.goto];
-      level = state.day >= 3 ? 2 : state.day >= 1 ? 1 : 0;
+      level = state.day >= 5 ? 2 : state.day >= 1 ? 1 : 0;
       if (dest && dest.noise >= 4) level = Math.min(3, level + 1);
       if (o.goto === 'cerco' || o.goto === 'crater' || o.goto === 'bosque') level = Math.max(level, state.day >= 1 ? 2 : 1);
     } else if (/pelea|defender|cruzar/.test(id)) level = 3;
@@ -598,7 +685,7 @@
     var state = {
       v: 4, origin: origin, seed: opts.seed || 1, rng: (opts.seed || 1) >>> 0,
       profession: profession, traits: traits,
-      day: 0, actionsPerDay: 14, actionsLeft: 14,
+      day: 0, calendar: 7, actionsPerDay: 14, actionsLeft: 14,
       health: 100, fear: 10, tired: 15,
       items: [], flags: {}, clues: [], log: [],
       npcs: {}, places: {}, clocks: { infeccion: 0, cerco: 0, horda: 0 },
@@ -759,7 +846,7 @@
     // Línea propia de la variante del rol en su local, la primera visita:
     // la veterinaria no suena como la farmacéutica aunque haga lo mismo.
     var place = sc.place || state.place;
-    var roleByPlace = { farmacia: 'lucia', bar: 'marta' };
+    var roleByPlace = { farmacia: 'lucia', bar: 'marta', subestacion: 'vera', cochera: 'mateo', residencia: 'clara' };
     var role = roleByPlace[place];
     var variantLine = null;
     if (role && castOf(state, role) && castOf(state, role).line &&
@@ -960,9 +1047,9 @@
     // Riesgo real de encuentro: el indicador 🧟 no es decoración. Con
     // percepción ves las señales; sin ella, la sorpresa es sorpresa.
     var specialGoto = ['noche','encuentro','sintesis','final_cura','final','amanecer_final','__return__'];
-    if (!opt.combat && state.day >= 1 && state.day < 5 && riskBefore.level >= 2 &&
+    if (!opt.combat && state.day >= 1 && state.day < DAWN_DAY && riskBefore.level >= 2 &&
         specialGoto.indexOf(goto) < 0 && !state.nightPending &&
-        rngNext(state) < riskBefore.prob) {
+        rngNext(state) < riskBefore.prob * (weatherOf(state).id === 'lluvia' ? 0.75 : weatherOf(state).id === 'tormenta' ? 1.15 : 1)) {
       state.returnTo = goto || state.sceneId;
       state.sinceCombat = 0;
       var warned = riskBefore.exact;
@@ -987,16 +1074,16 @@
   function moveTo(state, goto) {
     if (state.finished || state.dead) return { scene: currentScene(state) };
     if (goto === '__return__') return returnFromBeat(state, state.place);
-    if (state.day >= 5 && ['amanecer_final', 'sintesis', 'final_cura', 'final'].indexOf(goto) < 0) { enterScene(state, 'amanecer_final'); return { scene: currentScene(state) }; }
+    if (state.day >= DAWN_DAY && ['amanecer_final', 'sintesis', 'final_cura', 'final'].indexOf(goto) < 0) { enterScene(state, 'amanecer_final'); return { scene: currentScene(state) }; }
     // La noche manda: si se acabaron las acciones, escena de dormir.
-    if (state.nightPending && goto !== 'noche' && state.day < 5) {
+    if (state.nightPending && goto !== 'noche' && state.day < DAWN_DAY) {
       state.returnTo = goto || state.sceneId;
       state.nightPending = false;
       enterScene(state, 'noche');
       return { scene: currentScene(state) };
     }
     var def = originDef(state);
-    if (state.day >= 1 && state.day < 5 && (state.sinceCombat || 0) >= 12 &&
+    if (state.day >= 1 && state.day < DAWN_DAY && (state.sinceCombat || 0) >= 14 &&
         def.scenes.encuentro && goto !== 'encuentro' && goto !== 'noche' &&
         ['amanecer_final', 'sintesis', 'final_cura', 'final'].indexOf(goto) < 0) {
       state.returnTo = goto || state.sceneId;
@@ -1005,7 +1092,7 @@
       enterScene(state, 'encuentro');
       return { scene: currentScene(state) };
     }
-    if (state.companion && !state.flags.companionMoment && state.day >= 1 && state.day < 5 &&
+    if (state.companion && !state.flags.companionMoment && state.day >= 1 && state.day < DAWN_DAY &&
         state.day > (state.flags.companionSinceDay || 0) &&
         ['noche','encuentro','sintesis','final_cura','final','amanecer_final'].indexOf(goto) < 0) {
       state.returnTo = goto || state.sceneId;
@@ -1047,9 +1134,10 @@
     }
     addLog(state, 'mech', 'Duermes (' + quality + '): miedo ' + (fearDelta >= 0 ? '+' : '') + fearDelta +
       ' → ' + state.fear + ', cansancio → ' + state.tired + '. Amanece el día ' + state.day + '.');
-    if (state.bond && BONDS[state.bond] && state.day === 2) {
+    if (state.bond && BONDS[state.bond] && state.day === 3) {
       addLog(state, 'narr', BONDS[state.bond].line);
     }
+    if (state.day <= LAST_DAY) addLog(state, 'info', 'Amanece con ' + weatherOf(state).name + '. ' + weatherOf(state).line);
     processDelayed(state);
   }
 
@@ -1389,7 +1477,7 @@
           look: cast.look || def.npcs[id].look || '', fear: narrate(state, def.npcs[id].fear || '') };
       });
     var comp = companionInfo(state);
-    return { clues: state.clues.map(function (c) { return narrate(state, c); }), thread: thread,
+    return { weather: weatherOf(state), clues: state.clues.map(function (c) { return narrate(state, c); }), thread: thread,
       bond: state.bond && BONDS[state.bond] ? BONDS[state.bond] : null,
       reputation: reputation(state),
       rumors: (state.rumors || []).map(function (r) { return { text: narrate(state, r.text), known: r.known }; }),
@@ -1420,6 +1508,25 @@
     if (!s.reputation) s.reputation = { vecinos: 0, militares: 0 };
     if (!s.rumors) s.rumors = makeRumors(s);
     if (!s.bond) s.bond = Object.keys(BONDS)[Math.abs(s.seed || 1) % Object.keys(BONDS).length];
+    // Migración de partidas de 5 días a la estructura de 7: nadie pierde su
+    // partida; quien estaba en el amanecer final antiguo despierta en el
+    // día de preparación y conserva objetos, relaciones y finales vistos.
+    if (!s.calendar) {
+      s.calendar = 7;
+      if (!s.finished && s.day >= 5) { s.day = 5; s.nightPending = false; if (s.sceneId === 'amanecer_final') s.sceneId = 'calle'; }
+      if (s.beatsDone) { delete s.beatsDone.cuenta_atras; }
+    }
+    var defM = originDef(s);
+    if (defM) {
+      Object.keys(defM.npcs).forEach(function (id) {
+        if (!s.npcs[id]) { var nn = defM.npcs[id];
+          s.npcs[id] = { trust: nn.trust0 || 40, stage: 0, alive: true, met: false, infected: !!nn.infected0, companion: false }; }
+      });
+      Object.keys(defM.places).forEach(function (id) {
+        if (!s.places[id]) s.places[id] = { visits: 0, noise: 0, looted: 0, known: !!defM.places[id].known0, danger: 0 };
+      });
+      if (s.cast && Object.keys(defM.npcs).some(function (id) { return !s.cast[id]; })) assignCast(s);
+    }
     if (!s.cast) {
       // Guardado anterior al reparto de nombres: el registro y demás textos
       // ya escritos guardan los nombres canónicos («Farmacia de Lucía»)
@@ -1463,6 +1570,7 @@
     BONDS: BONDS, ROLE_VARIANTS: ROLE_VARIANTS, narrate: narrate, castOf: castOf,
     firstName: firstName, companionInfo: companionInfo, optionIcon: optionIcon,
     optionRisk: optionRisk, RISK_PROB: RISK_PROB, reputation: reputation, chapterOf: chapterOf, CHAPTERS: CHAPTERS,
+    LAST_DAY: LAST_DAY, DAWN_DAY: DAWN_DAY, weatherOf: weatherOf, WEATHERS: WEATHERS,
   };
   root.QueVienen4 = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

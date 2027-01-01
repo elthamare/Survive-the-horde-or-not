@@ -1,4 +1,6 @@
 // ¡Que vienen! 4.0 — contenido del origen LABORATORIO (final: la cura).
+// Calendario de 7 días: 0 indicios, 1 brote, 2 cerco, 3 convivencia,
+// 4 fractura, 5 preparación, 6 cuenta atrás y 7 amanecer/desenlace.
 // Escenas como datos para el director de js/engine.js. Meteorito y grimorio
 // serán archivos hermanos con la misma forma; el motor no cambia.
 (function (root) {
@@ -105,21 +107,28 @@
         'Tu casa todavía huele a café recién hecho y a normalidad doméstica, aunque la radio murmura locuciones que no dicen nada con una convicción ensayada. Por la ventana se ve la calle de siempre, solo que hay una furgoneta sin rotular aparcada exactamente donde nunca aparca nadie.',
         'La casa ya no parece un refugio, sino un sitio donde esperar a que algo decida por ti. Fuera, las sirenas se acercan y se cortan de golpe, y en la madera de la puerta han aparecido unos arañazos que ayer no estaban, o que sí estaban y preferiste no ver.',
         'El cerco militar ha convertido tu casa en una isla de paredes finas, rodeada por un barrio que ya no pone la tele ni baja la basura. En la despensa queda lo que queda, y cada lata que abres suena como una decisión.',
-        'De noche, la casa cruje como si respirara con pulmones de madera vieja, y cada ruido en la escalera se convierte en una pregunta que no quieres responder. Puedes barricar la puerta, descansar un rato o salir a la calle; en realidad, ya no queda mucho más donde elegir.',
-        'Este es el último día que pasarás en esta casa, pase lo que pase al amanecer. Las paredes todavía guardan la forma de una vida que ya no vuelve, con sus fotos y sus marcas en el marco de la puerta, y lo que hagas hoy decidirá si sales de aquí corriendo, negociando o con una cura en la mano.',
+        'La escalera se ha organizado a su manera, con turnos para vigilar el portal, una garrafa de agua compartida en el rellano y notas pegadas en las puertas para saber quién sigue dentro. Tu casa ya no es solo tuya, porque ahora forma parte de un refugio pequeño y frágil que se sostiene a base de favores, sopa recalentada y puertas que se abren solo cuando la voz de fuera es conocida.',
+        'De noche, la casa cruje como si respirara con pulmones de madera vieja, y cada ruido en la escalera se convierte en una pregunta que no quieres responder. Alguien ha dejado de bajar a su turno de guardia y nadie quiere decir en voz alta lo que eso significa. Puedes barricar la puerta, descansar un rato o salir a la calle; en realidad, ya no queda mucho más donde elegir.',
+        'Hoy toca preparar la casa como quien prepara una mochila grande: agua junto a la puerta, las llaves localizadas, la linterna cargada y una nota sobre la mesa por si alguien entra buscándote. Fuera, el barrio hace lo mismo en voz baja, entre trueques de comida y rumores sobre lo que el ejército hará cuando amanezca el día 7.',
+        'Esta es la última jornada completa que pasarás en esta casa, porque mañana al amanecer todo se decidirá fuera de estas paredes. La vivienda todavía guarda la forma de una vida que ya no vuelve, con sus fotos y sus marcas en el marco de la puerta, y lo que hagas hoy decidirá si sales de aquí corriendo, negociando o con una cura en la mano.',
       ]);
     },
     options: function (s) {
       var o = [];
       var r = registrar(s, 'casa', ['sarten', 'comida', 'vendas'], 'Registrar la cocina y los cajones');
       if (r) o.push(r);
+      if (s.day === 5 && !s.flags.casaPreparada) o.push({ id: 'preparar_casa', label: 'Dejar la mochila lista junto a la puerta', cost: 1, goto: 'casa',
+        effects: [['flag', 'casaPreparada'], ['item', 'vendas'], ['fear', -6],
+          ['log', 'narr', 'La mochila queda junto a la puerta con agua, vendas y la linterna a mano, y una nota breve espera sobre la mesa a quien entre buscándote. Preparar la salida no la hace menos terrible, pero te devuelve algo parecido a un plan.']] });
       if (s.items.includes('radio')) o.push({ id: 'escuchar_radio', label: 'Escuchar la radio: ¿dice algo nuevo?', cost: 1, goto: 'casa',
         effects: [['log', 'narr', dia(s, [
           'La radio repite su frase grabada sobre el incidente contenido y la ausencia de riesgo, con la misma pausa y la misma tos al fondo; a la segunda vuelta ya ni siquiera fingen que haya una persona viva al otro lado del micrófono.',
           'La locución ordena permanecer en casa y lo repite cada vez más deprisa, hasta que al fondo se escucha un gemido largo que no pertenece a ninguna sirena; entonces cortan la emisión a mitad de palabra y queda solo el zumbido.',
           'Un militar lee el comunicado del cerco sanitario con voz de papel: nadie entra y nadie sale, todo sea por vuestra seguridad. Detrás de él, alguien grita una pregunta que la interferencia se traga, y la emisión termina antes de que nadie pueda responderla.',
-          'Solo queda en pie una emisora pirata, y es Sara quien lee con la garganta rota los nombres de las calles seguras y de la gente buscada; tu barrio aparece en las dos listas, como si la ciudad no supiera aún de qué lado estás.',
-          'La radio pirata repite una sola frase con la voz de Sara ya casi sin aire: «Mañana al amanecer se decide todo, así que traed lo que tengáis». Después suena una canción antigua, y por un momento parece increíble que alguien, en alguna parte, haya decidido poner música.',
+          'Solo queda en pie una emisora pirata, y es Sara quien lee con la garganta rota los nombres de los refugios que aún reparten comida y de la gente buscada por sus familias; tu barrio aparece en las dos listas, como si la ciudad no supiera aún de qué lado estás.',
+          'La emisora pirata de Sara cuenta entre interferencias que el hospital ha perdido una planta y que la gente se ha marchado de los refugios con lo puesto. Después lee los nombres despacio, uno a uno, y el silencio que deja entre nombre y nombre pesa más que cualquier sirena.',
+          'Sara lee en la radio pirata una lista de trueques y necesidades de los refugios, desde reactivos y vendas hasta alguien que sepa arreglar un generador. «Preparad hoy lo que necesitéis mañana», dice, «porque al amanecer del día 7 nadie va a tener tiempo de improvisar».',
+          'La radio pirata repite una sola frase con la voz de Sara ya casi sin aire: «Mañana, al amanecer del día 7, se decide todo, así que traed lo que tengáis». Después suena una canción antigua, y por un momento parece increíble que alguien, en alguna parte, haya decidido poner música.',
         ])]] });
       if (s.items.includes('comida')) o.push({ id: 'comer', label: 'Comer algo caliente, como una persona', cost: 1, goto: 'casa',
         effects: [['removeItem', 'comida'], ['tired', -18], ['fear', -8], ['log', 'info', 'Comes despacio, saboreando el calor como si fuera un lujo de antes, y durante un rato el mundo casi parece normal otra vez.']] });
@@ -145,8 +154,10 @@
         'La calle finge normalidad con demasiado esfuerzo, como un actor que ha olvidado su papel. Tomás, tu vecino, riega unas plantas que ya están empapadas mientras mira hacia el polígono, y una furgoneta sin rotular dobla la esquina sin poner el intermitente. Al fondo, en la farmacia, Lucía baja la persiana a una hora en la que nunca la baja.',
         'La calle ya no finge nada. Hay una maleta abierta sobre la acera, con la ropa desparramada, un coche con todas las puertas abiertas y, al fondo, una figura que camina arrastrando un pie, como si le hubieran arrancado el manual de instrucciones del cuerpo. La gente corre en una dirección y el problema, con su gemido bajo, viene exactamente de la otra.',
         'Los contenedores volcados forman barricadas improvisadas entre cristales rotos, un todoterreno militar vigila desde la esquina y el zumbido de un helicóptero que nunca aterriza se mete en los dientes. El ejército ha dibujado un cerco alrededor de la ciudad y vosotros, quieras o no, estáis dentro del dibujo.',
-        'La calle pertenece ahora a quien la cruza rápido, pegado a las paredes y sin hacer ruido. La gente se mueve en grupos pequeños, con miradas largas y las manos cerca de cualquier cosa que sirva de arma, y ya nadie saluda a nadie. Lo que queda en las tiendas se defiende a golpes o se abandona a la horda.',
-        'El humo sube en dos direcciones y tiñe la luz de un gris sucio, mientras la horda deriva calle abajo siguiendo el ruido de anoche, arrastrando los pies sobre el asfalto. Hoy la calle ya no es un lugar al que ir, sino una cuenta atrás con aceras.',
+        'La calle se ha llenado de colas silenciosas y de gente que se mueve en grupos pequeños, pegada a las paredes y con las manos cerca de cualquier cosa que sirva de arma. En los portales se reparten turnos de guardia y garrafas de agua, y hasta los desconocidos se saludan con la cabeza, porque convivir también es una forma de barricada.',
+        'La calle pertenece ahora a quien la cruza rápido y sin hacer ruido. Tras la caída del hospital, los grupos se han roto en familias que discuten en los portales sobre si quedarse en los refugios o probar suerte en el cerco, y lo que queda en las tiendas se defiende a golpes o se abandona a la horda.',
+        'La calle huele a humo, a lejía y a comida recalentada en hornillos de camping. Los vecinos intercambian tablones, pilas y latas en las esquinas, mientras una patrulla militar observa desde la rotonda sin intervenir, como si ya solo estuviera contando cuántos quedáis dentro.',
+        'El humo sube en dos direcciones y tiñe la luz de un gris sucio, mientras la horda deriva calle abajo siguiendo el ruido de anoche, arrastrando los pies sobre el asfalto. Hoy, en el día 6, la calle ya no es un lugar al que ir, sino una cuenta atrás con aceras.',
       ]);
     },
     options: function (s) {
@@ -183,8 +194,10 @@
         'La farmacia huele a alcohol sanitario y a local cerrado demasiado tiempo. Lucía ha bajado la persiana hasta la cintura y habla por el hueco con la bata abrochada hasta arriba, como una armadura blanca. «Mi marido volvió anoche de la planta con fiebre y está durmiendo atrás», dice. «No entres, por favor, y sobre todo no hagas ruido». Detrás de ella, entre las estanterías en penumbra, algo se mueve con la lentitud torpe de quien ya no sabe escuchar.',
         'Lucía te mira a través del cristal con los ojos hinchados de quien no ha dormido en toda la noche. La persiana sigue a medio bajar y una silla atranca la puerta de atrás, con las patas encajadas bajo el pomo. «Sigue durmiendo», dice demasiado rápido, antes incluso de que preguntes. Sobre el mostrador hay una caja de antibióticos y, en la calle, una sirena se corta a mitad de su aullido.',
         'La farmacia se ha convertido en un puesto de socorro sin permiso, con vendas y bolsas de suero sobre el mostrador y gente sentada en el suelo entre las estanterías. Lucía manda con voz baja y manos firmes, repartiendo lo poco que queda. Al fondo, la puerta de atrás sigue atrancada y de vez en cuando se escucha un golpe sordo; nadie pregunta ya qué hay detrás, porque todos lo saben.',
-        'Quedan cuatro estanterías medio vacías y Lucía detrás del mostrador, porque todo lo demás se lo ha llevado la ciudad a mordiscos. Ella sigue repartiendo lo poco que hay y apuntando cada nombre en su libreta, como si escribirlo pudiera hacerlo justo.',
-        'Lucía ha preparado una mochila pequeña, la libreta de nombres y la foto de Andrés, y lo ha dejado todo junto a la puerta como quien ensaya una despedida. «Hoy tengo que decidir si me voy o si me quedo a terminar esto», dice, mirándote a los ojos. «Y la verdad es que depende de lo que traigas tú».',
+        'La farmacia funciona ya como una pequeña cocina de refugio, con turnos para calentar agua, una libreta de raciones junto a la caja y vecinos que duermen entre las estanterías. Lucía reparte lo poco que hay y apunta cada nombre con letra clara, como si escribirlo pudiera hacerlo justo, y de vez en cuando mira la puerta de atrás y se obliga a seguir trabajando.',
+        'Quedan las estanterías medio vacías y Lucía detrás del mostrador, porque todo lo demás se lo ha llevado la ciudad a mordiscos. Desde que el hospital se rompió, la gente llega con heridas peores y con menos paciencia, y ella sigue repartiendo y apuntando nombres, aunque la libreta ya tiene páginas que nadie quiere releer.',
+        'Lucía ha puesto sobre el mostrador los reactivos que le quedan, la libreta de nombres y una lista escrita a mano con lo que haría falta para intentar la síntesis si Elena no pudiera hacerla. «Hoy se prepara todo», dice, ajustándose las gafas. «Mañana solo quedará decidir, y pasado, al amanecer, ya no habrá ni eso».',
+        'Lucía ha preparado una mochila pequeña, la libreta de nombres y la foto de Andrés, y lo ha dejado todo junto a la puerta como quien ensaya una despedida. «Mañana al amanecer tengo que haber decidido si me voy o si me quedo a terminar esto», dice, mirándote a los ojos. «Y la verdad es que depende de lo que traigas tú».',
       ]);
     },
     options: function (s) {
@@ -206,6 +219,9 @@
             successEffects: [['item', 'antibioticos'], ['flag', 'antibioticosDados'], ['trust', 'lucia', 8],
               ['log', 'narr', 'Lucía te entrega la caja de antibióticos y baja la voz hasta convertirla en un hilo: «La técnica que no volvió a casa se llama Elena, y si alguien sabe qué es esto que nos está matando, es ella».'], ['cure', 'verdad']],
             failEffects: [['trust', 'lucia', -4], ['log', 'narr', '—No puedo darte nada, ¿entiendes? Si se despierta… —dice Lucía, y te pide que te vayas justo cuando la puerta de atrás deja escapar un ruido pequeño, húmedo y horrible.']] } });
+        if (s.day >= 5 && !s.flags.luciaReactivosPreparados) o.push({ id: 'lucia_prepara_reactivos', label: 'Ayudar a Lucía a dejar listos los reactivos', cost: 2, goto: 'farmacia',
+          effects: [['flag', 'luciaReactivosPreparados'], ['item', 'reactivos'], ['trust', 'lucia', 12], ['cure', 'verdad'],
+            ['log', 'narr', 'Lucía etiqueta cada frasco con pulso de farmacéutica y te los entrega envueltos para que no tintineen en la mochila. «Si Elena no puede sintetizar la cura, lo intentaré yo con su cuaderno», dice. «Pero no me dejes sola con la decisión, ¿vale?».']] });
         if (s.items.includes('comida')) o.push({ id: 'intercambio_lucia', label: 'Ofrecerle comida a cambio de medicinas y refugio', cost: 1, goto: 'farmacia',
           effects: [['removeItem', 'comida'], ['item', 'vendas'], ['trust', 'lucia', 14], ['flag', 'refugioFarmacia'],
             ['log', 'narr', 'Lucía acepta la comida, pero te devuelve la linterna con un gesto firme: «Guárdatela, que la vas a necesitar más que yo». Después mira la lata, sonríe de medio lado y murmura que es un menú degustación del fin del mundo, y se ríe por primera vez en días.']] });
@@ -294,7 +310,9 @@
         'El bar se ha convertido en un refugio con las normas escritas en la pizarra del menú, bajo el plato del día que ya nadie pide: «1. Nadie entra mordido. 2. El agua se apunta. 3. Si lloras, en la cocina». Marta manda entre las mesas como una sargento con delantal, mientras Sara carga el móvil con un generador que tose en el patio y sigue tomando notas, como si contar la historia pudiera salvar a alguien.',
         'Quedan doce personas durmiendo entre las mesas y una nevera que zumba a ratos, como si también ella tuviera miedo de callarse. Marta reparte sopa caliente y turnos de guardia con la misma cuchara, mientras su hermano, el que oficialmente «está de viaje», duerme escondido en el almacén y no sale nunca a la calle; es un desertor, aunque nadie pronuncia esa palabra en voz alta.',
         'El bar huele a humanidad encerrada, a sopa, a sudor y a ropa que lleva días sin lavarse. Dos grupos discuten a media voz si el ejército vendrá a rescatarlos o a limpiar la ciudad con ellos dentro, hasta que Marta golpea la barra con una cuchara: «Aquí se discute cenando y sin levantar la voz; el que quiera gritar, que salga a la calle, que allí ya gritan otros».',
-        'Marta anuncia que es la última noche de bar abierto y cuelga el cartel de cerrado al revés, para que solo se lea desde dentro. «Mañana cada uno buscará su final como pueda», dice sirviendo la sopa, «pero hoy cenamos como personas».',
+        'El bar se ha partido en dos mesas que ya no se miran: unos quieren negociar con el ejército entregando lo que saben de la planta, y otros dicen que eso es vender a Elena y a la ciudad entera. Marta sirve la sopa en silencio, con la cuchara golpeando la olla como un metrónomo, y su hermano escucha desde el almacén sin atreverse a salir.',
+        'Marta ha convertido la barra en una mesa de trueque y de planes, con latas, pilas, vendas y tablones ordenados como si fueran la carta del día. «Hoy se prepara todo lo que mañana no se podrá improvisar», anuncia, mientras Sara apunta quién necesita qué y quién puede darlo sin quedarse sin nada.',
+        'Marta anuncia que es la última noche de bar abierto y cuelga el cartel de cerrado al revés, para que solo se lea desde dentro. «Mañana, al amanecer del día 7, cada uno buscará su final como pueda», dice sirviendo la sopa, «pero hoy cenamos como personas».',
       ]);
     },
     options: function (s) {
@@ -308,6 +326,9 @@
           successGoto: 'bar', failGoto: 'bar',
           successEffects: [['cure', 'verdad'], ['trust', 'sara', 12], ['log', 'narr', 'Sara pasa las páginas hasta encontrar el nombre subrayado dos veces: «Elena, la técnica, sacó los datos antes de que cerraran la planta. Si sigue viva estará en el hospital, y si no… su cuaderno seguirá guardado en su taquilla».']],
           failEffects: [['log', 'narr', '—Protejo a mi fuente —dice Sara, cerrando la libreta, aunque su fuente lleve días sin contestar; hay lealtades que sobreviven incluso al fin del mundo.']] } });
+      if (s.day === 3 && !s.flags.mesaComun) o.push({ id: 'mesa_comun', label: 'Sentarte a la mesa común y repartir los turnos', cost: 2, goto: 'bar',
+        effects: [['flag', 'mesaComun'], ['trust', 'marta', 10], ['trust', 'sara', 8], ['fear', -8], ['stat', 'ayudaste', 'la mesa común del bar'],
+          ['log', 'narr', 'Marta pone una sopa aguada en el centro de la mesa y reparte los turnos de guardia con la cuchara en la mano, como quien dirige una orquesta pequeña y asustada. Sara apunta cada nombre en su libreta y murmura: «Esto también es la historia, aunque no salga en ningún titular».']] });
       var r = registrar(s, 'bar', ['comida', 'comida', null], 'Ayudar a Marta a inventariar la despensa');
       if (r && s.npcs.marta.trust >= 45) o.push(r);
       if (s.day >= 1 && !s.companion && s.npcs.marta.trust >= 55) o.push({ id: 'marta_acompana', label: 'Pedirle a Marta que venga contigo', cost: 1, goto: 'bar',
@@ -331,13 +352,17 @@
     text: function (s) {
       var t = s.npcs.tomas;
       if (!t.alive) return 'La puerta de Tomás está entreabierta y la casa ha sido saqueada por otros antes de que tú llegaras. Su chaleco de bolsillos cuelga todavía de una silla, y en cada bolsillo guarda algo útil y etiquetado con su letra pequeña; era de esas personas que se preparan para todo, menos para esto.';
-      if (s.day >= 3 && !s.flags.tomasResuelto) return 'Desde dentro se escucha una televisión a todo volumen y a Tomás hablando solo, o quizá no tan solo como él querría. «Mi mujer está mala», dice a través de la puerta antes de que puedas preguntar. «Está mala, no quiero visitas y tienes que irte». La televisión tapa otro sonido más bajo y rítmico, un gruñido que no viene de ningún programa.';
+      if (s.day >= 4 && !s.flags.tomasResuelto) return 'Desde dentro se escucha una televisión a todo volumen y a Tomás hablando solo, o quizá no tan solo como él querría. «Mi mujer está mala», dice a través de la puerta antes de que puedas preguntar. «Está mala, no quiero visitas y tienes que irte». La televisión tapa otro sonido más bajo y rítmico, un gruñido que no viene de ningún programa.' +
+        (s.day >= 6 ? ' Mañana al amanecer el cerco se cerrará del todo, y Tomás lo sabe, porque su nota de la puerta ya no pide visitas: pide una respuesta.' :
+          s.day === 5 ? ' Hoy el barrio prepara su final entre trueques y mochilas, y Tomás sigue sin abrir, como si preparar también fuera una forma de despedirse.' : '');
       return dia(s, [
         'La casa de Tomás tiene las persianas a medio bajar y un cartel nuevo pegado en la puerta: «NO SE VENDE NADA. NO SE REGALA NADA. PREGUNTEN EN LA FARMACIA». Tomás abre una rendija con la cadena puesta y la linterna de la frente encendida a pleno día, deslumbrándote. «¿Qué quieres?», pregunta. «Y no me digas que nada, porque ya nadie viene a esta puerta por nada».',
         'Tomás ha reforzado la puerta empujando una estantería contra ella, y solo se escucha el mueble arrastrarse cuando reconoce la voz de quien llama. Dentro huele a sopa y a miedo bien organizado, con todo etiquetado. «Tengo comida para un mes», dice, «y ni un gramo para regalar a desconocidos; tú… tú no eres un desconocido del todo, casi».',
         'La casa de Tomás se ha convertido en una fortaleza pequeña y triste, con las ventanas tapadas y la despensa contada al gramo. Su mujer tose en la habitación del fondo, un sonido húmedo que atraviesa las paredes, y él baja la voz: «Está mala desde ayer, pero mala normal, ¿eh?, mala de las de antes». Lo repite como un conjuro, como si decirlo bastara para que fuera verdad.',
+        'Tomás ha empezado a participar en los turnos de la escalera sin salir de casa, dejando sopa en el rellano y apuntando en su libreta quién ha hecho guardia y quién debe un favor. Su mujer tose en la habitación del fondo, un sonido húmedo que atraviesa las paredes, y él baja la voz: «Está mala, pero mala normal, ¿eh?, mala de las de antes».',
         'Tomás habla a través de la puerta sin abrir ni un dedo, con la televisión a todo volumen tapando la casa entera. Su mujer ya no tose, y ese silencio nuevo es mucho peor que la tos de ayer.',
-        'La puerta de Tomás está cerrada con tres cerraduras y una nota pegada con cinta a la altura de los ojos: «Si eres tú, llama dos veces; si no eres tú, ya sabes lo que tienes que hacer».',
+        'Tomás ha preparado el trastero como quien prepara una segunda casa en miniatura, con agua, latas y la linterna buena colgada junto a la puerta. «Hoy se deja todo listo», dice a través de la rendija, «porque cuando llegue el amanecer del día 7 no pienso ponerme a buscar llaves».',
+        'La puerta de Tomás está cerrada con tres cerraduras y una nota pegada con cinta a la altura de los ojos: «Si eres tú, llama dos veces; si no eres tú, ya sabes lo que tienes que hacer». Debajo, con letra más pequeña, ha añadido: «Mañana se decide».',
       ]);
     },
     options: function (s) {
@@ -358,7 +383,7 @@
       if (s.items.includes('comida') || s.items.includes('antibioticos')) o.push({ id: 'negociar_tomas', label: 'Negociar un intercambio a través de la puerta', cost: 1, goto: 'casa_tomas',
         effects: [['trust', 'tomas', 12], ['item', 'tablones'], ['flag', 'negociasteTomas'],
           ['log', 'narr', 'Tomás negocia a través de la puerta como un notario del apocalipsis, con papel, cantidades exactas y testigos imaginarios que él mismo se inventa. Al final te llevas los tablones y también su respeto, que en este barrio cercado vale bastante más que la madera.']] });
-      if (s.day >= 3 && !s.flags.tomasResuelto) o.push({ id: 'tomas_mujer', label: 'Decirle la verdad sobre su mujer, con cuidado', cost: 1, goto: 'tomas_crisis',
+      if (s.day >= 4 && !s.flags.tomasResuelto) o.push({ id: 'tomas_mujer', label: 'Decirle la verdad sobre su mujer, con cuidado', cost: 1, goto: 'tomas_crisis',
         effects: [['met', 'tomas']] });
       o.push({ id: 'forzar_tomas', label: 'Forzar la puerta (es tu vecino, pero hay prisa)', cost: 2, goto: 'tomas_interior',
         effects: [['noise', 'casa_tomas', 4], ['trust', 'tomas', -35], ['stat', 'robaste', 'la casa de Tomás'], ['flag', 'forzasteTomas'], ['fear', 6],
@@ -422,7 +447,9 @@
         'El polígono huele a gasoil, a asfalto caliente y a un desinfectante tan fuerte que pica en la garganta. Las furgonetas sin rotular entran y salen por una puerta lateral sin detenerse nunca del todo, mientras Bruno, el guardia, fuma mirando hacia otro lado con disciplina profesional. Junto a la valla, una mujer con gorra roja discute a gritos con un militar de paisano: «¡Yo misma firmé ese protocolo, así que no me digas que esto está contenido!»',
         'La planta mantiene todas las luces encendidas, aunque ya no quede nadie dentro que pueda apagarlas. La valla está cortada por un sitio y remendada con alambre por otro, y Bruno ya no fuma: vigila con la porra en la mano y la cara de quien no ha dormido en dos noches. «Anoche salieron tres furgonetas y ninguna volvió», dice. «Haz tú las cuentas».',
         'El ejército ha levantado un control en la rotonda y la planta ha quedado dentro del cerco, como todo lo demás que importa. Tras la valla se mueven siluetas con bata blanca, lentas y sin rumbo, y una de ellas parece llevar una gorra roja, o al menos la llevaba cuando aún era una persona.',
+        'El polígono se ha convertido en una frontera dentro de la frontera, con vecinos que vigilan la valla por turnos y militares que fingen no verlos. Bruno reparte café de un termo entre quien haga guardia y dice, sin mirar la planta: «Aquí dentro ya solo convivimos nosotros, ellos y lo que sea que dejaran encerrado».',
         'La planta se ha convertido en un mausoleo con aire acondicionado, zumbando en mitad del polígono vacío. El almacén lateral sigue cerrado con llave y dentro, según cuenta Bruno en voz baja, duerme en frío «lo que sea que empezara todo esto».',
+        'Una patrulla militar ha empezado a cargar cajas en un camión junto a la planta, mientras los vecinos miran desde la valla y discuten si están evacuando pruebas o borrándolas. Bruno se acerca a la alambrada y susurra: «Hoy preparan su salida; si vas a necesitar algo de ahí dentro, no esperes a la cuenta atrás».',
         'Una columna de humo negro se levanta sobre la planta, porque alguien está quemando papeles o porque el edificio ha empezado a arder por dentro. El almacén lateral sigue en pie entre el olor a plástico quemado, y la muestra, si todavía existe, está a una sola puerta de distancia.',
       ]);
     },
@@ -501,7 +528,9 @@
         'El hospital es un barco que se hunde con muy buena megafonía, porque la orden de mantener la calma suena en bucle sobre las camillas que bloquean el pasillo. Elena, con su gorra roja, ayuda a clasificar heridos como si todavía tuviera un puesto allí, y en cierto modo lo tiene: es la única persona que sabe de verdad a qué se enfrentan.',
         'Solo quedan dos plantas con luz estable y una tercera que respira gracias a un generador que tose en el sótano. El laboratorio de abajo sigue cerrado con llave y con el frío funcionando dentro, mientras en el tejado el helicóptero sanitario espera a un piloto que ya no va a venir.',
         'El hospital se ha convertido en un refugio con camas, donde los heridos de verdad conviven con quienes fingen estarlo para no tener que salir a la calle. Elena duerme a ratos en una camilla, con el cuaderno escondido bajo la almohada, si es que todavía consigue dormir.',
-        'Es el último día en que el hospital funcionará como hospital. Quien puede andar se marcha con lo puesto, y quien no puede se queda con quien decida quedarse a su lado. Abajo, el laboratorio del sótano zumba alimentado por el generador, una última oportunidad bañada en luz azul.',
+        'El hospital ya no consigue fingir que es un hospital: una planta entera está cerrada con camillas cruzadas en las puertas y los pasillos huelen a desinfectante, a sangre seca y a miedo. Quien puede andar ayuda a quien no puede, y Elena, si sigue en pie, se mueve entre la gente con la gorra roja como una señal que todos buscan sin decirlo.',
+        'Hoy el hospital se prepara para lo que venga, con el generador revisado, las camillas contadas y una lista de evacuación pegada junto a los ascensores que no funcionan. Abajo, el laboratorio del sótano sigue frío y en silencio, esperando la muestra, los datos y unas manos capaces de convertirlos en una cura.',
+        'Esta es la última jornada en que el hospital funcionará como hospital, porque mañana al amanecer el cerco y la horda decidirán por todos. Quien puede andar se marcha con lo puesto, y quien no puede se queda con quien decida quedarse a su lado. Abajo, el laboratorio del sótano zumba alimentado por el generador, una última oportunidad bañada en luz azul.',
       ]);
     },
     options: function (s) {
@@ -555,12 +584,18 @@
         'El colegio huele a tiza, a pasillo encerado y a bocadillos de media mañana. Hoy todavía es solo un colegio, aunque el conserje mira la radio de su garita como si el aparato le debiera dinero y no pensara pagárselo.',
         'El gimnasio del colegio se ha convertido en un refugio de colchonetas alineadas, mantas prestadas y cuarenta personas que duermen con un ojo abierto. En la pizarra cuelga la lista de turnos de guardia, Sara entrevista a quien se deja grabar y los niños dibujan zombis con sonrisas enormes, que también es una forma de domar el miedo.',
         'El refugio del colegio tiene normas escritas a mano, una cocina que nunca se apaga del todo y un patio vigilado por turnos. También tiene miedo, pero es un miedo organizado, que siempre es mejor que el pánico suelto. Dormir aquí es seguro; quedarse para siempre, en cambio, es imposible, porque la comida manda y se está acabando.',
-        'Dos familias se marcharon de noche hacia el cerco con las mochilas a la espalda y nadie sabe si llegaron a alguna parte. En la pizarra del gimnasio alguien ha escrito con tiza grande «DÍA 3. SEGUIMOS», y debajo, con una letra mucho más pequeña, otra mano ha añadido: «de momento».',
-        'El colegio se va vaciando porque cada grupo prepara su propio final y nadie quiere quedarse a esperar el de los demás. Quedan las colchonetas en filas, los dibujos de zombis sonrientes pegados en la pared y una pizarra que nadie se atreve a borrar.',
+        'Dos familias se marcharon de noche hacia el cerco con las mochilas a la espalda y nadie sabe si llegaron a alguna parte. En la pizarra del gimnasio alguien ha escrito con tiza grande «DÍA TRES: SEGUIMOS», y debajo, con una letra mucho más pequeña, otra mano ha añadido: «de momento».',
+        'El refugio del colegio se ha agrietado por dentro, porque unas familias quieren marcharse hacia el cerco y otras acusan a quien se va de abandonar a los niños y a los viejos. En la pizarra, bajo el «DÍA TRES: SEGUIMOS» de ayer, que nadie ha borrado, alguien ha escrito con tiza temblorosa: «¿Seguimos quiénes?».',
+        'Hoy el gimnasio huele a sopa, a mantas húmedas y a mochilas preparadas junto a cada colchoneta. Sara ayuda a repartir comida, vendas y pilas según la lista de la pizarra, mientras los niños dibujan mapas de salida con ceras de colores y los adultos fingen que esos mapas son solo un juego.',
+        'El colegio se va vaciando porque cada grupo prepara su propio final y nadie quiere quedarse a esperar el de los demás. Quedan las colchonetas en filas, los dibujos de zombis sonrientes pegados en la pared y una pizarra que nadie se atreve a borrar antes del amanecer de mañana.',
       ]);
     },
     options: function (s) {
       var o = [];
+      if (s.day >= 5 && !s.flags.planEvacuacionColegio) o.push({ id: 'plan_colegio', label: 'Revisar mochilas y salidas con Sara', cost: 1, goto: 'colegio',
+        effects: [['flag', 'planEvacuacionColegio'], ['trust', 'sara', 12], ['fear', -8], ['item', 'comida'],
+          ['clue', 'Sara anotó las salidas del colegio y los turnos del cerco que se ven desde el patio.'],
+          ['log', 'narr', 'Sara recorre el gimnasio contigo, mochila a mochila, comprobando agua, comida y quién puede caminar sin ayuda cuando llegue el amanecer. «Preparar la salida no es rendirse», dice, cerrando la libreta. «Es darle a la gente una oportunidad de seguir siendo gente».']] });
       if (s.day >= 1 && !s.flags.ayudasteColegio) o.push({ id: 'ayudar_colegio', label: 'Ayudar en el refugio: guardia, cocina, niños', cost: 2, goto: 'colegio',
         effects: [['flag', 'ayudasteColegio'], ['stat', 'ayudaste', 'el refugio del colegio'], ['fear', -10], ['tired', 6],
           ['log', 'narr', 'Un niño te dibuja con una capa enorme y una espada que no tienes, y te entrega el papel como quien concede una medalla. No llevas capa, pero el dibujo manda, y esta noche dormirás como un héroe de primaria entre las colchonetas del gimnasio.']] });
@@ -611,18 +646,18 @@
         partialEffects: [['cure', 'sintetizada'], ['health', -12], ['fear', 10],
           ['log', 'danger', 'La cura sale adelante entre el ruido de la campana, pero tú sales de la puerta tocado y con la madera astillada a tu espalda.']],
         loseEffects: [['health', -22, 'Los muertos entraron en el laboratorio y sus manos frías te arrastraron lejos de la mesa antes de que pudieras cerrar la puerta.'], ['fear', 18], ['place', 'hospital'],
-          ['log', 'danger', 'La síntesis se interrumpe entre cristales rotos y gemidos, aunque no se pierde todo: los datos quedan a salvo y mañana, el último día, aún podrías intentarlo otra vez.']],
+          ['log', 'danger', 'La síntesis se interrumpe entre cristales rotos y gemidos, aunque no se pierde todo: los datos quedan a salvo para otro intento, si la ciudad te deja volver al laboratorio antes del amanecer del día 7.']],
       }),
       { id: 'barricar_lab', label: 'Barricar la puerta y ganar minutos', cost: 1, goto: 'sintesis',
         if: function (st) { return st.items.includes('tablones') && !st.flags.labBarricado; },
         effects: [['removeItem', 'tablones'], ['flag', 'labBarricado'], ['fear', -8], ['noise', 'laboratorio', 2],
           ['log', 'mech', 'Clavas los tablones cruzados sobre la puerta del laboratorio y la madera cruje prometiendo aguantar un poco más; el martilleo, eso sí, resonará por los pasillos y llamará a todo lo que aún se mueva en el hospital.']] },
       { id: 'abortar_sintesis', label: 'Abortar y huir con los datos', cost: 1, goto: 'hospital',
-        if: function (st) { return st.day < 5; },
+        if: function (st) { return st.day < 7; },
         effects: [['fear', 8], ['place', 'hospital'], ['log', 'narr', 'Sales por la puerta de servicio con el cuaderno apretado contra el pecho y el ruido de los golpes alejándose a tu espalda; la cura puede esperar un día más, pero la horda no espera a nadie.']] },
       { id: 'abortar_final', label: 'Abortar: ya no hay mañana para la cura', cost: 0, goto: 'final',
-        if: function (st) { return st.day >= 5; },
-        effects: [['finish', { id: 'huida_amarga', title: 'Huida amarga', cause: 'Abortaste la síntesis al amanecer del último día y saliste del laboratorio con los datos bajo el brazo, pero sin la cura que la ciudad necesitaba.' }]] },
+        if: function (st) { return st.day >= 7; },
+        effects: [['finish', { id: 'huida_amarga', title: 'Huida amarga', cause: 'Abortaste la síntesis al amanecer del día 7 y saliste del laboratorio con los datos bajo el brazo, pero sin la cura que la ciudad necesitaba.' }]] },
     ],
   };
   SCENES.final_cura = {
@@ -646,8 +681,8 @@
       var o = [];
       if (s.day >= 2) {
         o.push({ id: 'observar_cerco', label: 'Observar el cerco: turnos, puntos débiles', cost: 2, goto: 'cerco',
-          effects: [['flag', 'conocesCerco'], ['clue', 'El cerco militar se cerrará del todo al amanecer del último día.'],
-            ['log', 'mech', 'Observando los turnos entiendes que el cerco se cerrará del todo al amanecer del último día, con más focos, más soldados y órdenes mucho peores; después de eso no habrá ni cura que entregar ni huida que intentar, solo la limpieza que el ejército no se atreve a nombrar.']] });
+          effects: [['flag', 'conocesCerco'], ['clue', 'El cerco militar se cerrará del todo al amanecer del día 7.'],
+            ['log', 'mech', 'Observando los turnos entiendes que el cerco se cerrará del todo al amanecer del día 7, con más focos, más soldados y órdenes mucho peores; después de eso no habrá ni cura que entregar ni huida que intentar, solo la limpieza que el ejército no se atreve a nombrar.']] });
         o.push({ id: 'negociar_cerco', label: 'Negociar con el oficial: información por salida', cost: 1, goto: 'cerco',
           check: { label: 'Persuasión (oficial del cerco)', base: 30, threshold: 70,
             bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { flag: 'conocesCerco', value: 10, label: 'conoces sus turnos' }],
@@ -669,7 +704,7 @@
       return 'La noche cae de golpe sobre la ciudad cercada y las calles cambian de dueño, porque en la oscuridad los gemidos se escuchan antes de ver de dónde vienen. ' +
         (seguro ? 'Donde estás puedes dormir con la puerta cerrada y alguien de guardia al otro lado, y tu cuerpo lo sabe, porque empieza a apagarse solo en cuanto te sientas.' :
           'Donde estás no es un buen sitio para dormir y lo sabes perfectamente, porque fuera los ruidos ya no son de gente viva. Dormir aquí es una apuesta contra la horda, y seguir despierto hasta el amanecer es otra apuesta todavía peor.') +
-        ' Cuando amanezca será el día ' + (s.day + 1) + (s.day + 1 >= 5 ? ', el amanecer en el que todo se decide de una vez.' : ' de una ciudad que cada mañana amanece un poco menos ciudad.');
+        ' Cuando amanezca será el día ' + (s.day + 1) + (s.day + 1 >= 7 ? ', el amanecer en el que todo se decide de una vez.' : ' de una ciudad que cada mañana amanece un poco menos ciudad.');
     },
     options: function (s) {
       var seguro = (s.flags.casaBarricada && s.place === 'casa') || s.place === 'colegio' || s.place === 'bar' || (s.flags.refugioFarmacia && s.place === 'farmacia');
@@ -677,7 +712,7 @@
         { id: 'dormir', label: seguro ? 'Dormir aquí, a salvo' : 'Dormir aquí, sea lo que sea', cost: 0, goto: '__return__',
           effects: [['sleep', seguro ? 'seguro' : (s.place === 'casa' || s.place === 'farmacia' ? 'regular' : 'intemperie')]] },
       ];
-      if (s.day < 4) o.push({ id: 'seguir_despierto', label: 'Seguir despierto unas horas más (miedo y errores)', cost: 0, goto: '__return__',
+      if (s.day < 6) o.push({ id: 'seguir_despierto', label: 'Seguir despierto unas horas más (miedo y errores)', cost: 0, goto: '__return__',
         effects: [['actions', 4], ['fear', 12], ['tired', 20], ['health', -4, 'Tu cuerpo, exhausto y sin dormir, dijo basta en mitad de la noche y te obligó a sentarte contra la pared.'], ['log', 'mech', 'Le robas unas horas a la noche a fuerza de café frío y de miedo, y cada ruido de la calle te mantiene despierto un poco más; mañana tu cuerpo te pasará la factura entera.']] });
       return o;
     },
@@ -729,10 +764,33 @@
       { id: 'buscar_elena_beat', label: 'Buscar a Elena: si hay cura, es ahora', cost: 2, goto: 'hospital', effects: [['place', 'hospital']] },
     ],
   };
+  SCENES.beat_convivencia = {
+    title: 'Por lo tanto… aprender a convivir', place: 'colegio',
+    art: { priority: 'npc', actors: ['marta', 'sara'], ono: '¡TOC TOC!', bubble: 'Aquí se duerme por turnos. Y se reparte por turnos.' },
+    text: 'En el día 3, el gimnasio del colegio huele a sopa aguada, a mantas húmedas y a humanidad que lleva demasiado tiempo durmiendo con un ojo abierto. Marta ha escrito los turnos de guardia y de cocina en la pizarra, bajo la lista de raciones, y Sara apunta los nombres de quienes han llegado durante la noche con la libreta apoyada en las rodillas. Entonces llaman a la puerta con los nudillos, despacio, como llama quien teme que al otro lado ya no quede nadie vivo: es una familia del bloque de al lado, con una niña dormida en brazos y una mochila vacía. «Si entran, la comida dura menos», dice un hombre desde su colchoneta, sin levantar la voz. Marta te mira a ti antes de contestar, con la cuchara en la mano: «Aquí nadie sobra, pero tampoco sobra nada, así que dime tú cómo lo repartimos».',
+    options: function (s) {
+      var tieneComida = s.items.includes('comida');
+      return [
+        { id: 'convivencia_turno', label: 'Apuntarte a la guardia y a la cocina', cost: 2, goto: '__return__',
+          effects: [['flag', 'convivenciaTurno'], ['trust', 'marta', 12], ['trust', 'sara', 8], ['fear', -8], ['tired', 6],
+            ['stat', 'ayudaste', 'el refugio en la convivencia'],
+            ['log', 'narr', 'Pasas la tarde fregando ollas, repartiendo agua y haciendo guardia junto a la puerta mientras la familia nueva se instala entre las colchonetas. Marta lo apunta todo en su libreta, también tu nombre, y dice: «Quien ayuda hoy, mañana no cena solo».']] },
+        { id: 'convivencia_compartir', label: tieneComida ? 'Compartir tu comida y que entren' : 'Defender que entren y repartir las raciones', cost: 1, goto: '__return__',
+          effects: [['flag', 'convivenciaAbierta'], ['trust', 'marta', 8], ['trust', 'sara', 10], ['fear', -4],
+            ['stat', 'ayudaste', 'la familia que llegó al refugio']].concat(tieneComida ? [['removeItem', 'comida']] : [['tired', 6]]).concat([
+            ['log', 'narr', tieneComida
+              ? 'Dejas tu comida sobre la mesa común y la niña se despierta con el olor de la sopa, mirándote como si hubieras hecho un truco de magia. Sara lo escribe en su libreta y murmura: «Esto, cuando todo acabe, va a importar más que los titulares».'
+              : 'Defiendes en voz alta que la puerta se abra y que las raciones se repartan entre todos, aunque toquen a menos. Marta asiente y sirve la primera cucharada a la niña, y el hombre de la colchoneta baja la mirada y le hace sitio sin decir nada.']]) },
+        { id: 'convivencia_apartado', label: 'Guardar lo tuyo y dormir apartado', cost: 1, goto: '__return__',
+          effects: [['flag', 'convivenciaApartado'], ['trust', 'marta', -8], ['fear', -4], ['tired', -10],
+            ['log', 'narr', 'Te apartas a un rincón del gimnasio con tus cosas bien pegadas al cuerpo y duermes de un tirón, como no dormías desde que empezó todo. Al despertar, la familia nueva ya forma parte del refugio y Marta te sirve la sopa sin mirarte, que en su idioma es una frase entera.']] },
+      ];
+    },
+  };
   SCENES.beat_fractura = {
     title: 'Pero… la fractura', place: 'hospital',
     art: { priority: 'peligro', actors: ['elena', 'zombi'], ono: '¡ELENA!', bubble: '¡La taquilla! ¡El cuaderno!' },
-    text: 'Al tercer día, el hospital pierde una planta entera en menos de una hora: un paciente que figuraba como «estable» se levanta en la sala de espera con los ojos blancos y el pánico hace el resto, entre camillas volcadas y gritos que se pisan. Elena queda atrapada al fondo, con su gorra roja visible sobre la multitud que empuja. Te ve entre la gente y grita por encima del ruido: «¡La taquilla, acuérdate de la taquilla! ¡Si no salgo de aquí, coge el cuaderno!»',
+    text: 'En el día 4, el hospital pierde una planta entera en menos de una hora: un paciente que figuraba como «estable» se levanta en la sala de espera con los ojos blancos y el pánico hace el resto, entre camillas volcadas y gritos que se pisan. Elena queda atrapada al fondo, con su gorra roja visible sobre la multitud que empuja. Te ve entre la gente y grita por encima del ruido: «¡La taquilla, acuérdate de la taquilla! ¡Si no salgo de aquí, coge el cuaderno!»',
     options: [
       combatOpt('rescatar_elena', 'Abrirte paso hasta Elena', 1, {
         enemy: 'La sala de espera se levanta', pulses: 9, noisePlace: 'hospital', noise: 3,
@@ -756,7 +814,7 @@
   SCENES.beat_sara = {
     title: 'Por lo tanto… Sara te busca', place: 'bar',
     art: { priority: 'npc', actors: ['sara'], ono: null, bubble: 'Te he estado buscando. Escucha.' },
-    text: 'Sara te encuentra donde estés, con la libreta empapada por la humedad de la calle y la grabadora en alto, como una antorcha pequeña. «Llevo dos días juntando piezas y todas apuntan a lo mismo: la planta, Elena, una muestra y un protocolo de antídoto», dice sin darte tiempo a saludar. «Si no lo persigues tú no lo perseguirá nadie, y dentro de dos días el ejército limpiará la ciudad con nosotros dentro». Te deja en la mano una nota con tres nombres y una dirección, y añade, ya marchándose: «No me hagas escribir tu obituario».',
+    text: 'Sara te encuentra donde estés, con la libreta empapada por la humedad de la calle y la grabadora en alto, como una antorcha pequeña. «Llevo días juntando piezas y todas apuntan a lo mismo: la planta, Elena, una muestra y un protocolo de antídoto», dice sin darte tiempo a saludar. «Si no lo persigues tú no lo perseguirá nadie, y al amanecer del día 7 el ejército limpiará la ciudad con nosotros dentro». Te deja en la mano una nota con tres nombres y una dirección, y añade, ya marchándose: «No me hagas escribir tu obituario».',
     options: [
       { id: 'aceptar_sara', label: 'Aceptar: perseguir la cura en serio', cost: 1, goto: '__return__',
         effects: [['cure', 'verdad'], ['trust', 'sara', 15], ['flag', 'saraTeEmpujo'],
@@ -769,10 +827,60 @@
           ['log', 'narr', 'Sara te mira como se mira un titular triste antes de imprimirlo. «Entonces corre todo lo que quieras», dice, «pero el cerco no tiene puerta y tú lo sabes tan bien como yo».']] },
     ],
   };
+  SCENES.beat_preparacion = {
+    title: 'Pero… preparar el final', place: 'bar',
+    art: { priority: 'npc', actors: ['marta', 'sara'], ono: '¡TOC TOC!', bubble: 'Hoy se prepara todo. Mañana ya veremos.' },
+    text: function (s) {
+      var memoria = s.flags.convivenciaTurno || s.flags.convivenciaAbierta
+        ? 'La gente del refugio te hace sitio en la mesa sin preguntar, porque todavía recuerdan quién ayudó cuando la comida empezó a faltar y quién defendió que la puerta se abriera.'
+        : s.flags.convivenciaApartado
+          ? 'La gente del refugio te deja un hueco en la mesa, pero es un hueco estrecho, y Marta te mira como se mira a quien durmió apartado mientras los demás repartían lo poco que había.'
+          : 'La gente del refugio te hace sitio en la mesa entre latas, pilas y vendas ordenadas como si fueran la carta del día.';
+      return 'En el día 5, el bar de Marta se ha convertido en una mesa de trueque y de planes, con el olor de la sopa mezclado con el de la lejía y el humo que entra cada vez que se abre la puerta. ' + memoria +
+        ' Sara lee en voz alta lo que falta para la cura y lo que sobra para huir, y entonces una patrulla militar golpea el cristal desde la calle: el oficial quiere hablar con quien represente al barrio, y algunos vecinos ya murmuran que entregar lo que se sabe de la planta podría comprar una salida. Marta golpea la barra con la cuchara y te mira: «Hoy se prepara el final, cariño, así que elige bien qué preparamos».';
+    },
+    options: function (s) {
+      var o = [];
+      var itemCura = !s.items.includes('reactivos') ? 'reactivos' : 'vendas';
+      o.push({ id: 'preparacion_plan_cura', label: 'Revisar el plan de la cura, pieza a pieza', cost: 2, goto: '__return__',
+        effects: [['flag', 'planCuraRevisado'], ['cure', 'verdad'], ['item', itemCura], ['trust', 'sara', 10], ['fear', -6],
+          ['log', 'narr', 'Sara despliega su libreta sobre la barra y repasáis en voz baja la muestra, el cuaderno, el laboratorio y quién puede sintetizar la cura si Elena ya no puede hacerlo. ' +
+            (itemCura === 'reactivos'
+              ? 'Del trueque de la mesa salen unos reactivos envueltos para que no tintineen, y Marta los empuja hacia ti: «Para Lucía, por si tiene que intentarlo ella».'
+              : 'Del trueque de la mesa salen vendas limpias y pilas para la linterna, y Marta las empuja hacia ti: «Para el laboratorio, que allí abajo la luz también se acaba».')]] });
+      if (!s.flags.oficialTeDebe) o.push({ id: 'preparacion_negociar_patrulla', label: 'Hablar con la patrulla en nombre del barrio', cost: 1, goto: '__return__',
+        check: { label: 'Persuasión (patrulla del cerco)', base: 32, threshold: 64,
+          bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { flag: 'conocesCerco', value: 10, label: 'conoces sus turnos' },
+            { flag: 'convivenciaTurno', value: 10, label: 'el refugio te respalda' }, { flag: 'convivenciaAbierta', value: 10, label: 'el refugio te respalda' },
+            { flag: 'mesaComun', value: 6, label: 'te sentaste a la mesa común' }],
+          successGoto: '__return__', failGoto: '__return__',
+          successEffects: [['flag', 'oficialTeDebe'], ['flag', 'conocesCerco'], ['trust', 'marta', 8],
+            ['log', 'narr', 'El oficial escucha con la visera baja y, cuando sus soldados miran hacia la rotonda, baja la voz: «Si traes la cura o algo que de verdad valga la pena, miraré a otro lado una vez; no me hagas arrepentirme». Marta, desde la puerta, asiente como quien apunta una deuda en la libreta.']],
+          failEffects: [['fear', 8], ['trust', 'marta', -4],
+            ['log', 'narr', '—Nadie sale y nadie negocia, son órdenes —dice el oficial, y la patrulla se aleja calle abajo entre el ruido de las botas. Sara cierra la libreta de golpe: «Pues entonces la cura, porque el cerco no tiene puerta».']] } });
+      else o.push({ id: 'preparacion_confirmar_cerco', label: 'Confirmar con la patrulla lo prometido', cost: 1, goto: '__return__',
+        effects: [['flag', 'planCercoRevisado'], ['flag', 'conocesCerco'], ['fear', -6],
+          ['log', 'narr', 'El oficial te reconoce junto a la valla y asiente una sola vez, sin bajar la visera ni decir palabra. No es una promesa escrita en ningún sitio, pero en una ciudad cercada un gesto así vale casi tanto como una llave.']] });
+      var tieneComida = s.items.includes('comida');
+      o.push({ id: 'preparacion_trueque', label: tieneComida ? 'Cambiar tu comida por tablones y pilas' : 'Ayudar en el trueque y el inventario', cost: tieneComida ? 1 : 2, goto: '__return__',
+        effects: [['flag', 'truequePreparacion'], ['trust', 'marta', 10], ['fear', -4]].concat(
+          tieneComida ? [['removeItem', 'comida'], ['item', 'tablones']] : [['item', 'comida'], ['tired', 6]]).concat([
+          ['log', 'narr', tieneComida
+            ? 'Tu comida pasa a la despensa común y a cambio te llevas tablones y clavos para barricar una puerta cuando haga falta. Marta lo apunta en la libreta y dice: «Trato justo, que es lo único que nos queda por inventar».'
+            : 'Pasas la tarde contando latas, pilas y vendas con Marta, y al terminar te entrega comida de la despensa común sin apuntarla como deuda. «Hoy se prepara todo», dice, «y nadie prepara nada con el estómago vacío».']]) });
+      o.push({ id: 'preparacion_refugio', label: 'Preparar el refugio con los vecinos', cost: 2, goto: '__return__',
+        effects: [['flag', 'refugioPreparado'], ['trust', 'marta', s.flags.convivenciaApartado ? 6 : 12], ['fear', -8], ['tired', 6],
+          ['stat', 'ayudaste', 'preparar el refugio'],
+          ['log', 'narr', s.flags.convivenciaApartado
+            ? 'Esta vez te quedas hasta el final, moviendo mesas, contando agua y reforzando la puerta del bar junto a los vecinos. Marta te sirve la sopa mirándote a los ojos, y ese gesto, en su idioma, también es una frase entera.'
+            : 'Movís mesas, contáis el agua y reforzáis la puerta del bar entre todos, con la radio pirata de Sara sonando bajito al fondo. Cuando termináis, el refugio sigue siendo frágil, pero ya es un plan y no solo un sitio donde esperar.']] });
+      return o;
+    },
+  };
   SCENES.beat_cuenta = {
     title: 'Pero… la cuenta atrás', place: 'calle',
     art: { priority: 'peligro', actors: ['zombi'], ono: '¡GRRR! ¡GRRR!', bubble: null },
-    text: 'Al cuarto día, la horda deriva hacia el barrio siguiendo el rastro de ruido, humo y sangre de cuatro jornadas, mientras el ejército refuerza el cerco preparándose para el amanecer de mañana. Marta lo dice desde la puerta del bar, con la cuchara en la mano como una batuta de directora de orquesta: «Hoy se decide todo, porque mañana solo se cobra». Lo que te falte para completar la cura tendrás que conseguirlo hoy, porque ya no habrá un mañana tranquilo para buscarlo.',
+    text: 'En el día 6, la horda deriva hacia el barrio siguiendo el rastro de ruido, humo y sangre de toda la semana, mientras el ejército refuerza el cerco preparándose para el amanecer de mañana. Marta lo dice desde la puerta del bar, con la cuchara en la mano como una batuta de directora de orquesta: «Hoy se decide todo, porque mañana, al amanecer del día 7, solo se cobra». Lo que te falte para completar la cura tendrás que conseguirlo hoy, porque ya no habrá un mañana tranquilo para buscarlo.',
     options: [
       { id: 'preparar_final', label: 'Preparar el final: laboratorio, hoy', cost: 2, goto: 'laboratorio', effects: [['place', 'laboratorio']] },
       { id: 'buscar_falta', label: 'Buscar lo que te falta, sin parar', cost: 1, goto: '__return__', effects: [['fear', 6], ['clock', 'horda', 2]] },
@@ -784,13 +892,13 @@
 
   // ================= DESENLACE FORZADO / FINAL =================
   SCENES.amanecer_final = {
-    title: 'Amanecer del día 5', place: 'calle',
+    title: 'Amanecer del día 7', place: 'calle',
     art: { priority: 'peligro', actors: ['zombi', 'soldado'], ono: '¡ALTO! ¡GRRR!', bubble: null },
     text: function (s) {
       var listo = (s.cure.muestra || s.cure.cuaderno) && (s.cure.cientifica || s.cure.alternativa);
-      if (s.cure.sintetizada) return 'Amanece el último día con la cura guardada contra tu pecho y las radios de la ciudad despertando una a una con la noticia; ante eso, el cerco militar tendrá que abrirse o dar explicaciones que nadie le va a aceptar.';
-      if (listo) return 'Amanece el último día con el cerco cerrándose entre focos y alambradas, y con la horda ya ocupando las calles del barrio. Tienes lo necesario para sintetizar la cura y unas pocas horas robadas al ejército, así que la elección es sencilla y terrible: el laboratorio o nada.';
-      return 'Amanece el último día y el cerco se cierra del todo, con los blindados ocupando las rotondas y los altavoces ya sin frases amables. Sin la cura lista, el destino de la ciudad se decidirá entre la horda que gime en las calles y el ejército que espera fuera, y tú estás justo en medio con lo que hayas conseguido reunir estos días.';
+      if (s.cure.sintetizada) return 'Amanece el día 7 con la cura guardada contra tu pecho y las radios de la ciudad despertando una a una con la noticia; ante eso, el cerco militar tendrá que abrirse o dar explicaciones que nadie le va a aceptar.';
+      if (listo) return 'Amanece el día 7 con el cerco cerrándose entre focos y alambradas, y con la horda ya ocupando las calles del barrio. Tienes lo necesario para sintetizar la cura y unas pocas horas robadas al ejército, así que la elección es sencilla y terrible: el laboratorio o nada.';
+      return 'Amanece el día 7 y el cerco se cierra del todo, con los blindados ocupando las rotondas y los altavoces ya sin frases amables. Sin la cura lista, el destino de la ciudad se decidirá entre la horda que gime en las calles y el ejército que espera fuera, y tú estás justo en medio con lo que hayas conseguido reunir estos días.';
     },
     options: function (s) {
       var listo = (s.cure.muestra || s.cure.cuaderno) && (s.cure.cientifica || s.cure.alternativa);
@@ -855,15 +963,21 @@
     { id: 'cerco', kind: 'por_lo_tanto', once: true, scene: 'beat_cerco',
       why: 'El ejército cierra la ciudad con un cerco y convierte la huida en un problema con alambrada.',
       when: function (s) { return s.day === 2; } },
+    { id: 'convivencia', kind: 'por_lo_tanto', once: true, scene: 'beat_convivencia',
+      why: 'Los refugios se organizan y la ciudad aprende a convivir, con turnos, raciones y decisiones que volverán cuando falte de todo.',
+      when: function (s) { return s.day === 3; } },
     { id: 'fractura', kind: 'pero', once: true, scene: 'beat_fractura',
       why: 'Elena queda atrapada en el hospital y el hilo de la cura entra en su peor crisis.',
-      when: function (s) { return s.day === 3 && s.npcs.elena.alive; } },
+      when: function (s) { return s.day === 4 && s.npcs.elena.alive; } },
     { id: 'sara_busca', kind: 'por_lo_tanto', once: true, scene: 'beat_sara',
       why: 'El hilo de la cura no puede morir por inacción, así que Sara sale a buscarte con todo lo que ha averiguado.',
-      when: function (s) { return s.day >= 3 && !s.cure.verdad; } },
+      when: function (s) { return s.day >= 4 && !s.cure.verdad; } },
+    { id: 'preparacion', kind: 'pero', once: true, scene: 'beat_preparacion',
+      why: 'La escasez y la patrulla obligan a preparar el final hoy, revisando el plan de la cura o negociando con el cerco.',
+      when: function (s) { return s.day === 5; } },
     { id: 'cuenta_atras', kind: 'pero', once: true, scene: 'beat_cuenta',
-      why: 'La horda que se acerca y el cerco que se refuerza fuerzan la decisión final.',
-      when: function (s) { return s.day === 4; } },
+      why: 'La horda que se acerca y el cerco que se refuerza fuerzan la decisión final antes del amanecer del día 7.',
+      when: function (s) { return s.day === 6; } },
   ];
 
   E.registerOrigin({
@@ -874,6 +988,6 @@
       ['cuaderno', 'Recuperar el cuaderno de Elena con el protocolo'], ['cientifica', 'Convencer a Elena de que sintetice la cura'],
       ['alternativa', 'Preparar la vía alternativa con Lucía y los reactivos'], ['sintetizada', 'Sintetizar la cura en el laboratorio del hospital']],
     routes: ['Puedes perseguir la cura reuniendo la muestra o el cuaderno de Elena, convenciendo a Elena de sintetizarla —o a Lucía si Elena ya no puede— y defendiendo el laboratorio del hospital mientras trabaja.',
-      'También puedes intentar cruzar el cerco militar al amanecer del último día, una salida posible pero amarga, porque te marcharías sin cura para los que se quedan dentro.'],
+      'También puedes intentar cruzar el cerco militar al amanecer del día 7, una salida posible pero amarga, porque te marcharías sin cura para los que se quedan dentro.'],
   });
 })(typeof window !== 'undefined' ? window : globalThis);

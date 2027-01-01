@@ -83,6 +83,7 @@ const E = require('../js/engine.js');
 require('../js/content-lab.js');
 require('../js/content-meteorito.js');
 require('../js/content-grimorio.js');
+require('../js/content-ampliacion.js');
 
 let rafCb = null, nowMs = 0;
 const sandbox = {

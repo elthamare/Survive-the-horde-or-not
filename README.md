@@ -3,12 +3,12 @@
 **Elige tu propia aventura de supervivencia zombi** en cómic de horror, para web
 (móvil en vertical y PC). Es el **día 0**: la radio se corta a mitad de frase,
 algo —una fuga de laboratorio, una luz en el cielo o un libro que nadie debió
-abrir— ha empezado a pudrir la ciudad. Nadie lo cree todavía. Tienes **cinco días** —indicios, brote,
-cerco militar, fractura y cuenta atrás— y un desenlace garantizado al amanecer
-del sexto.
+abrir— ha empezado a pudrir la ciudad. Nadie lo cree todavía. Tienes **siete días** —indicios, brote,
+cerco militar, convivencia, fractura, preparación y cuenta atrás— y un
+desenlace garantizado al amanecer del octavo.
 
 **Estado: diseño 4.0 completo** (aprobado por Ithmn el 31 de diciembre de
-2026; ampliado el 1 de enero de 2027 tras su primera prueba en el móvil).
+2026; ampliado el 1 de enero de 2027 tras pasarse meteorito y grimorio: de 5 a 7 días, tres personajes y lugares nuevos).
 Diseño en [DISENO-4.0.md](DISENO-4.0.md); los diseños 1.0–3.0 quedan como
 historia. Incluye los **tres orígenes** —laboratorio, meteorito y grimorio
 maldito—, elegidos en secreto en cada partida, con finales de **cura,
@@ -73,9 +73,12 @@ descripciones no salen mecánicas: los números viven en el registro. El **regis
 - `js/content-lab.js`, `js/content-meteorito.js`, `js/content-grimorio.js` —
   los tres orígenes como **datos**: NPC, lugares, objetos, escenas y cartas
   del director, cada uno con su hilo y sus finales.
-- `js/images.js` + `assets/img/*.webp` — 24 paneles cómic generados
+- `js/content-ampliacion.js` — ampliación a siete días: Vera, Mateo y Clara
+  con variantes, barrio, subestación, cochera, residencia y mercado de
+  trueque, comunes a los tres orígenes.
+- `js/images.js` + `assets/img/*.webp` — 41 paneles cómic generados
   (personajes con personalidad, zombis, fondos identificables), recortados
-  de cuatro láminas y comprimidos a WebP; embebidos para publicar por
+  de láminas y comprimidos a WebP; embebidos para publicar por
   snapshot sin binarios sueltos.
 - `js/art.js` — viñeta sobre la ilustración generada: luz por fase,
   semitono, onomatopeyas, bocadillos y marco irregular de tinta.
@@ -90,7 +93,7 @@ descripciones no salen mecánicas: los números viven en el registro. El **regis
 ```bash
 for f in js/*.js; do node --check "$f"; done
 node test/engine.test.js   # tres orígenes: rutas, garantía de desenlace, muerte de personaje clave, presión, propiedad social, combate, diario, fuzz por origen
-node test/art.test.js      # 24 imágenes generadas, prioridad de ilustración y viñeta en todas las fases
+node test/art.test.js      # imágenes generadas, prioridad de ilustración y viñeta en todas las fases
 node test/audio.test.js    # WebAudio simulado: eventos, gemidos presentes, silencio/volumen
 node test/style.test.js    # guía de estilo §17: frases completas, sin patrones robóticos en descripciones
 ```
@@ -117,3 +120,17 @@ node test/style.test.js    # guía de estilo §17: frases completas, sin patrone
 - Profundidad extra: vínculo personal elegido al crear personaje,
   consecuencias retardadas que vuelven al día siguiente, reputación con
   vecinos/militares en el diario y rumores sin confirmar (alguno falso).
+
+## Ampliación a siete días (1 de enero de 2027)
+
+- La partida pasa de 5 a **7 días** (0–6) con desenlace al amanecer del
+  día 7: el día 3 es de **convivencia** y el 5 de **preparación**, para
+  que las subtramas respiren antes de la fractura y la cuenta atrás.
+- Beats nuevos de convivencia y preparación en los tres orígenes, textos
+  de lugar para los siete días y plazos recalculados.
+- Tres personajes nuevos con variantes e historia: **Vera** (electricista
+  / fontanera / operadora), **Mateo** (conductor / maquinista /
+  gasolinera) y **Clara** (cuidadora / entrenadora / voluntaria), con
+  lugares propios, mercado de trueque y clima por días.
+- Las partidas guardadas de cinco días migran sin perderse y la galería
+  de finales queda intacta.

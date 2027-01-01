@@ -12,7 +12,7 @@ como historia.
 «¡Que vienen!» 4.0 es un **elige tu propia aventura de supervivencia zombi
 enfocado al texto**: entras en un lugar, lees qué hay, decides qué hacer y
 asumes las consecuencias. La ilustración apoya lo que dice el texto, no lo
-sustituye. Una partida dura **5 días** dentro de una ciudad que se viene
+sustituye. Una partida dura **7 días** dentro de una ciudad que se viene
 abajo, con un origen de la infección secreto y un desenlace garantizado:
 huir, escapar en helicóptero o encontrar la cura.
 
@@ -46,7 +46,7 @@ parodia. Lo sobrenatural solo existe en las partidas del grimorio.
 Interfaz móvil vertical, a una mano, sin desplazamiento de página. De arriba
 abajo:
 
-1. **Barra de estado compacta**: día (Día 0–5), fase del día
+1. **Barra de estado compacta**: día (Día 0–7), fase del día
    (mañana / mediodía / tarde / anochecer / noche), acciones que quedan
    hoy como marcas de tinta, salud/heridas, miedo y acompañante si lo hay.
    La hora exacta solo aparece si llevas reloj o la ves en escena.
@@ -144,19 +144,25 @@ cuenta en el texto y no se dibuja.
 
 ## 4. Estructura por actos y días
 
-Una partida son **5 días** de juego (día 0 a día 4) y un desenlace forzado
-al amanecer del sexto si el jugador no ha cerrado antes su final. Cada día
-es un acto con su función narrativa; el director (§7) rellena los actos con
-escenas según el origen, las banderas y la aleatoriedad.
+Una partida son **7 días** de juego (día 0 a día 6) y un desenlace forzado
+al amanecer del octavo, el día 7, si el jugador no ha cerrado antes su
+final. Cada día es un acto con su función narrativa; el director (§7)
+rellena los actos con escenas según el origen, las banderas y la
+aleatoriedad. La ampliación del 1 de enero de 2027 añadió dos días porque
+con cinco todo sucedía demasiado rápido y las subtramas se perdían: ahora
+hay un día para convivir antes de que todo se rompa y otro para preparar
+el final antes de la cuenta atrás.
 
 | Día | Acto | Qué pasa |
 |---|---|---|
 | 0 | **Indicios** | La vida normal con grietas. Señales del origen según su tipo (§5). Nadie cree nada todavía. Se conocen NPC en su vida normal. |
 | 1 | **Brote** | Primeros ataques visibles. Pánico, rumores contradictorios, primeras huidas. La ciudad aún finge que es un incidente. |
 | 2 | **Cerco** | El ejército rodea la ciudad y no deja salir. Grupos de vecinos, refugios, saqueos. Las vías de final empiezan a concretarse. |
-| 3 | **Fractura** | Facciones, escasez, familiares infectados protegidos en secreto. El origen se puede descubrir del todo. |
-| 4 | **Cuenta atrás** | La horda, el ejército o el ritual fuerzan la decisión. Preparativos del final elegido o impuesto. |
-| 5 (amanecer) | **Desenlace** | Huida, helicóptero, cura, muerte o final amargo. Resumen de la historia. |
+| 3 | **Convivencia** | Los refugios aprenden a repartir comida, guardias y silencios. Cenas, encargos con dilema, reencuentros y decisiones que volverán. Las subtramas respiran y la gente importa antes de perderse. |
+| 4 | **Fractura** | Facciones, escasez, familiares infectados protegidos en secreto. Crisis del personaje clave y origen descubierto del todo. |
+| 5 | **Preparación** | Trueque con escasez, vecinos contra militares, revisión del plan y despedidas que nadie nombra como tales. Cada grupo afila su salida. |
+| 6 | **Cuenta atrás** | La horda, el ejército o el ritual fuerzan la decisión. Últimos preparativos del final elegido o impuesto. |
+| 7 (amanecer) | **Desenlace** | Huida, helicóptero, cura, muerte o final amargo. Resumen de la historia. |
 
 La fase del día también narra: la mañana es para moverse y negociar; el
 mediodía, para lugares concurridos; la tarde, para preparar; el anochecer,
@@ -601,8 +607,8 @@ Antes de programar, este diseño se considera cerrado si Ithmn confirma:
    opciones; el log explica las mecánicas sin estorbar.
 2. La dirección de arte de §3 es la que quiere ver: tinta, tramado,
    paleta sucia, rojo sangre, viñetas irregulares y onomatopeyas.
-3. Duración de 5 días, 12–16 acciones por día y desenlace forzado al
-   amanecer del sexto.
+3. Duración de 7 días, 14 acciones por día y desenlace forzado al
+   amanecer del octavo.
 4. Dos vías de final viables por partida y garantía de desenlace aunque
    muera un personaje clave.
 5. El combate por ritmo con medidores de §11, incluido el ejemplo
@@ -651,3 +657,73 @@ manda sobre cualquier texto nuevo:
   lugar, nombres de objeto, etiquetas de opción y diálogo entrecortado
   por el miedo pueden ser fragmentos, porque en un cómic de horror eso
   también es lenguaje. Todo lo demás, frase completa.
+
+
+## 18. Ampliación a siete días (1 de enero de 2027)
+
+Feedback literal de Ithmn tras pasarse meteorito y grimorio: «Aumenta en
+dos los días de los escenarios. Recalcula todo, añade diálogos y
+situaciones para dar cabida a los dos días. El problema con 5 días es que
+sucede todo muy rápido y se pierden subtramas. Añade esos dos días y añade
+dos o tres personajes más con su historia asociada. Incluye las
+localizaciones que sean necesarias con diferentes versiones como hasta
+ahora. Si se te ocurre alguna cosa más para añadir variedad adelante».
+
+### Ritmo recalculado
+
+- **Actos**: indicios (0), brote (1), cerco (2), convivencia (3),
+  fractura (4), preparación (5), cuenta atrás (6) y desenlace al
+  amanecer del día 7.
+- **Director**: señal el día 0, brote el 1, cerco el 2, beat de
+  convivencia el 3, crisis del personaje clave el 4, búsqueda de la
+  verdad desde el 4, beat de preparación el 5 y cuenta atrás el 6, en
+  los tres orígenes con escenas propias.
+- **Presión**: se mantienen 14 acciones por día, pero el riesgo alto de
+  registrar y moverse llega más tarde (días 4 y 5), el encuentro forzado
+  por llevar demasiado sin combatir pide más acciones sin pelea y el
+  vínculo personal se presenta en la noche de convivencia. Los lugares
+  siguen agotándose y haciendo ruido, así que dos días más no son un
+  paseo: son más gente a la que ayudar, más promesas y más noche.
+- **Plazos**: noche, síntesis, ritual, convoy, rutas y amanecer final
+  apuntan al día 7; los textos de cada lugar evolucionan los siete días.
+
+### Personajes y lugares nuevos
+
+Tres personajes comunes a los tres orígenes, con nombre aleatorio,
+variantes «iguales pero diferentes», arco, secreto, habilidad de
+acompañante y destino en el epílogo:
+
+- **Vera**, la electricista de la subestación (variantes: fontanera del
+  depósito y operadora de la centralita). Desvía energía al refugio y
+  el día 5 decide contigo quién tendrá luz la última noche.
+- **Mateo**, el conductor de autobús (variantes: maquinista de
+  cercanías y el de la gasolinera). Guarda una ruta de evacuación y el
+  día 5 se decide a quién llevará la última ruta.
+- **Clara**, la cuidadora de la residencia (variantes: entrenadora del
+  polideportivo y voluntaria del centro cívico). Protege a sus mayores
+  y esconde a dos residentes mordidos que aún hablan.
+
+Lugares nuevos con textos e imágenes cómic propias: calles del barrio
+como nodo, subestación/depósito, cochera/estación, residencia/
+polideportivo y mercado de trueque del patio desde el día 3. Cada
+personaje cruza su historia con el origen: Vera nota el pico de la
+planta, el pulso del fragmento o el canto de los cables; Mateo vio las
+furgonetas, la procesión hacia el bosque o pasajeros que recitaban;
+Clara conoce al residente de la planta, el despertar con el pulso o la
+residente que recita dormida.
+
+### Variedad extra y compatibilidad
+
+- **Clima por días** determinista por partida (despejado, lluvia, viento,
+  calor, tormenta): tiñe las escenas del barrio, sale en el diario y al
+  amanecer en el registro, y mueve la probabilidad de encuentro (la
+  lluvia apaga pasos; la tormenta tapa unos ruidos y finge otros).
+- **Trueque con escasez** en el mercado y en los beats de preparación,
+  con promesas que quedan apuntadas, y **facción vecinos contra
+  militares** en la preparación de cada origen.
+- **Migración de guardados**: una partida de cinco días no se pierde.
+  Quien estaba en su amanecer final antiguo despierta en el día de
+  preparación con objetos, relaciones y galería de finales intactos, y
+  los personajes y lugares nuevos se añaden sin renombrar a nadie.
+- Fuera de esta ampliación: más orígenes, más finales y un segundo
+  acompañante; el alcance era dar aire a las subtramas, no otra capa.

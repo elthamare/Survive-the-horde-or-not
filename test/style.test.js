@@ -12,6 +12,7 @@ const E = require('../js/engine.js');
 require('../js/content-lab.js');
 require('../js/content-meteorito.js');
 require('../js/content-grimorio.js');
+require('../js/content-ampliacion.js');
 
 let n = 0;
 function ok(cond, msg) { assert(cond, msg); n++; }
@@ -106,7 +107,7 @@ function scanRobotic(text, where) {
 for (const origin of ['laboratorio', 'meteorito', 'grimorio']) {
   const def = E.ORIGINS[origin];
   Object.values(def.items).forEach(it => { scan(it.desc, origin + ' objeto ' + it.name); scanRobotic(it.desc, origin); });
-  for (let day = 0; day <= 5; day++) {
+  for (let day = 0; day <= 7; day++) {
     const s = E.newGame({ seed: 123, origin, profession: 'enfermera', traits: ['negociadora', 'oido_fino'] });
     s.day = day;
     for (const [id, sc] of Object.entries(def.scenes)) {
@@ -124,6 +125,13 @@ for (const origin of ['laboratorio', 'meteorito', 'grimorio']) {
   for (const m of src.matchAll(/\['log', '(?:narr|info|danger)', '((?:[^'\\]|\\.)*)'\]/g)) {
     scan(m[1], origin + ' consecuencia');
     scanRobotic(m[1], origin + ' consecuencia');
+  }
+}
+{
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'content-ampliacion.js'), 'utf8');
+  for (const m of src.matchAll(/\['log', '(?:narr|info|danger)', '((?:[^'\\]|\\.)*)'\]/g)) {
+    scan(m[1], 'ampliación consecuencia');
+    scanRobotic(m[1], 'ampliación consecuencia');
   }
 }
 Object.values(E.PROFESSIONS).forEach(p => scan(p.desc, 'profesión ' + p.name));

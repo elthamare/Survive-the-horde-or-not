@@ -6,6 +6,7 @@ const E = require('../js/engine.js');
 require('../js/content-lab.js');
 require('../js/content-meteorito.js');
 require('../js/content-grimorio.js');
+require('../js/content-ampliacion.js');
 let n = 0;
 function ok(c, m) { assert(c, m); n++; }
 function eq(a, b, m) { assert.strictEqual(a, b, m + ' (' + a + ' !== ' + b + ')'); n++; }
@@ -22,7 +23,9 @@ function resolveCombatWin(s, combat) {
   }
   return E.resolveCombat(s, combat);
 }
-const SAFE_BEAT = ['dormir', 'ignorar_furgonetas', 'mirar_brote', 'organizar_beat', 'buscar_falta', 'aceptar_sara', 'pelea_encuentro'];
+const SAFE_BEAT = ['dormir', 'ignorar_furgonetas', 'mirar_brote', 'organizar_beat', 'buscar_falta', 'aceptar_sara', 'pelea_encuentro',
+  'convivencia_turno', 'preparacion_refugio', 'ayudar_cena', 'organizar_vecinos_preparacion',
+  'normas_convivencia', 'seguir_preparando', 'aceptar_hector', 'aceptar_ruiz'];
 function chooseId(s, id) {
   for (let step = 0; step < 12; step++) {
     if (s.finished) throw new Error('partida terminada buscando ' + id);
@@ -93,19 +96,19 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   ok(E.summary(s).length >= 3, 'resumen final con historia');
 }
 
-// --- garantía: Elena muere (día 3) y la cura sigue por Lucía ---
+// --- garantía: Elena muere (día 4) y la cura sigue por Lucía ---
 {
   const s = newState(23);
-  // avanzar ignorando casi todo hasta la fractura del día 3
+  // avanzar ignorando casi todo hasta la fractura del día 4
   let guard = 0;
   while (s.sceneId !== 'beat_fractura' && !s.finished && guard++ < 200) {
     const sc = E.currentScene(s);
-    const pref = ['dormir', 'ignorar_furgonetas', 'huir_brote', 'organizar_beat', 'ir_calle', 'salir'];
+    const pref = ['dormir', 'ignorar_furgonetas', 'huir_brote', 'organizar_beat', 'convivencia_turno', 'ir_calle', 'salir'];
     const opt = sc.options.find(o => pref.includes(o.id)) || sc.options[sc.options.length - 1];
     const r = E.choose(s, opt.index);
     if (r.combat) resolveCombatWin(s, r.combat);
   }
-  eq(s.sceneId, 'beat_fractura', 'la fractura llega el día 3 aunque ignores el hilo');
+  eq(s.sceneId, 'beat_fractura', 'la fractura llega el día 4 aunque ignores el hilo');
   chooseId(s, 'cuaderno_beat');
   ok(!s.npcs.elena.alive, 'Elena muere en esta ruta');
   ok(s.cure.cuaderno, 'el cuaderno sobrevive a Elena');
@@ -137,7 +140,7 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   while (!s.finished && guard++ < 300) {
     const sc = E.currentScene(s);
     ok(sc.options.length >= 1 && sc.options.length <= 5, 'opciones 1-5 en ' + sc.id);
-    const pref = ['dormir', 'ignorar_furgonetas', 'huir_brote', 'rechazar_sara', 'quedarse_final', 'ir_calle', 'salir'];
+    const pref = ['dormir', 'ignorar_furgonetas', 'huir_brote', 'convivencia_apartado', 'cerrar_verja', 'echar_anciano', 'preparacion_refugio', 'organizar_vecinos_preparacion', 'seguir_preparando', 'rechazar_sara', 'rechazar_hector', 'rechazar_ruiz', 'quedarse_final', 'ir_calle', 'salir'];
     const opt = sc.options.find(o => pref.includes(o.id)) || sc.options[sc.options.length - 1];
     const r = E.choose(s, opt.index);
     if (r.combat) { // ni siquiera pelea: deja pasar todos los pulsos
@@ -146,7 +149,7 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
     }
   }
   ok(s.finished && s.ending, 'desenlace forzado para el jugador pasivo: ' + (s.ending && s.ending.id));
-  ok(s.day <= 5, 'termina a más tardar el día 5');
+  ok(s.day <= 7, 'termina a más tardar al amanecer del día 7');
 }
 
 // --- presión anti-bucle: registrar agota y hace ruido ---
@@ -335,7 +338,7 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
     const d = E.diary(s);
     ok(d.thread.length >= 5 && d.routes.length >= 2, origin + ' diario con hilo y vías');
     // encuentro por presión: tras el brote, ~9 acciones sin combate fuerzan uno
-    s.day = 2; s.sinceCombat = 12;
+    s.day = 2; s.sinceCombat = 14; s.beatsDone = { senal: true, furgonetas: true, brote: true, cerco: true };
     const r = E.moveTo(s, def.startPlace === 'casa' ? 'calle' : def.startPlace);
     ok(s.sceneId === 'encuentro', origin + ' encuentro forzado por presión (escena ' + s.sceneId + ')');
   }
@@ -433,7 +436,7 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
     const def = E.ORIGINS[origin];
     Object.values(def.items).forEach(it => scanText(it.desc, origin + ' objeto ' + it.name));
     Object.values(def.npcs).forEach(npc => { scanText(npc.look, origin + ' npc'); scanText(npc.fear, origin + ' npc miedo'); });
-    for (let day = 0; day <= 5; day++) {
+    for (let day = 0; day <= 7; day++) {
       const s = E.newGame({ seed: 99, origin, profession: 'enfermera', traits: ['negociadora', 'oido_fino'] });
       s.day = day;
       for (const [id, sc] of Object.entries(def.scenes)) {
@@ -775,6 +778,55 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   // Recargar el guardado ya migrado no vuelve a renombrar (sin doble paso).
   const reloaded = E.deserialize(E.serialize(loaded));
   eq(JSON.stringify(reloaded.log), JSON.stringify(loaded.log), 'recargar no re-renombra el registro');
+}
+
+// --- ampliación a siete días: actos, personajes, lugares, migración ---
+{
+  eq(E.CHAPTERS.length, 8, 'siete días jugables y amanecer del octavo');
+  eq(E.CHAPTERS.map(c => c.title).join('|'),
+    'Los indicios|El brote|El cerco|La convivencia|La fractura|La preparación|La cuenta atrás|El amanecer',
+    'nueva estructura por días');
+  eq(E.DAWN_DAY, 7, 'desenlace al amanecer del día 7');
+  for (const origin of ['laboratorio', 'meteorito', 'grimorio']) {
+    const def = E.ORIGINS[origin];
+    for (const id of ['vera', 'mateo', 'clara']) {
+      ok(def.npcs[id] && def.npcs[id].secret && def.npcs[id].fear, origin + ': ' + id + ' con historia, miedo y secreto');
+    }
+    for (const id of ['barrio', 'subestacion', 'cochera', 'residencia', 'mercado']) {
+      ok(def.places[id] && def.scenes[id], origin + ': lugar nuevo ' + id);
+    }
+    ok(def.scenes.beat_convivencia && def.scenes.beat_preparacion, origin + ': beats de convivencia y preparación');
+    const cards = Object.fromEntries(def.director.map(c => [c.id, c]));
+    ok(cards.convivencia && cards.preparacion && cards.cuenta_atras, origin + ': director con los días nuevos');
+    const st = E.newGame({ seed: 2027, origin, profession: 'enfermera', traits: ['negociadora', 'oido_fino'] });
+    const names = Object.values(st.cast).map(x => x.name);
+    eq(new Set(names).size, names.length, origin + ': nombres sin duplicados con los tres nuevos');
+    for (const id of ['vera', 'mateo', 'clara']) {
+      ok(st.cast[id] && st.cast[id].variant && st.cast[id].hook, origin + ': variante e historia de ' + id);
+    }
+    st.day = 3; st.sceneId = 'barrio'; st.place = 'barrio';
+    ok(E.currentScene(st).options.some(o => o.id === 'ir_mercado'), origin + ': mercado de trueque desde el día 3');
+    ok(E.diary(st).weather && E.diary(st).weather.name, origin + ': clima del día en el diario');
+  }
+  // Variantes «iguales pero diferentes» de los tres personajes nuevos.
+  const variants = { vera: new Set(), mateo: new Set(), clara: new Set() };
+  for (let seed = 1; seed <= 60; seed++) {
+    const st = E.newGame({ seed, origin: 'laboratorio', profession: 'enfermera', traits: ['negociadora', 'oido_fino'] });
+    Object.keys(variants).forEach(id => variants[id].add(st.cast[id].variant));
+  }
+  Object.entries(variants).forEach(([id, set]) => eq(set.size, 3, id + ' tiene tres variantes: ' + [...set].join(',')));
+  // Migración de una partida guardada de cinco días en su amanecer final.
+  const oldSave = JSON.parse(E.serialize(newState(314)));
+  delete oldSave.calendar;
+  oldSave.day = 5; oldSave.sceneId = 'amanecer_final'; oldSave.nightPending = true;
+  oldSave.beatsDone = { cuenta_atras: true };
+  delete oldSave.npcs.vera; delete oldSave.places.subestacion; delete oldSave.cast.vera;
+  const migrated = E.deserialize(JSON.stringify(oldSave));
+  eq(migrated.calendar, 7, 'guardado antiguo migra al calendario de siete días');
+  eq(migrated.day, 5, 'el amanecer antiguo se convierte en día de preparación');
+  ok(migrated.sceneId !== 'amanecer_final' && !migrated.nightPending, 'la partida migrada puede seguir jugando');
+  ok(migrated.npcs.vera && migrated.places.subestacion && migrated.cast.vera, 'la migración añade personajes y lugares nuevos');
+  ok(!migrated.beatsDone.cuenta_atras, 'la cuenta atrás nueva no queda consumida por la antigua');
 }
 
 console.log('engine.test.js OK — ' + n + ' comprobaciones');

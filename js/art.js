@@ -7,7 +7,7 @@
   'use strict';
   var ACTOR_IMG = {
     lucia: 'lucia', elena: 'elena', tomas: 'tomas', marta: 'marta',
-    noa: 'noa', hector: 'hector', ines: 'ines', dario: 'dario',
+    noa: 'noa', hector: 'hector', ines: 'ines', dario: 'dario', vera: 'vera', mateo: 'mateo', clara: 'clara',
     zombi: 'zombi1', zombi2: 'zombi2', andres: 'zombi2', ivan: 'zombi1',
     sara: 'bar', bruno: 'cerco', soldado: 'cerco', piloto: 'helicoptero',
     ruiz: 'casa_vieja', cura: 'casa_vieja', cazador: 'bosque'
@@ -18,7 +18,8 @@
     colegio: 'colegio', laboratorio: 'laboratorio', cerco: 'cerco',
     bosque: 'bosque', crater: 'meteorito', biblioteca: 'biblioteca',
     casa_vieja: 'casa_vieja', iglesia: 'casa_vieja', tejado: 'helicoptero',
-    helipuerto: 'helicoptero', tunel: 'cerco', almacen: 'laboratorio'
+    helipuerto: 'helicoptero', tunel: 'cerco', almacen: 'laboratorio',
+    barrio: 'calle', subestacion: 'subestacion', cochera: 'cochera', residencia: 'residencia', mercado: 'colegio'
   };
   var cache = {};
   function imgFor(key) {
