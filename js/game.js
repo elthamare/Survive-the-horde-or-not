@@ -396,6 +396,78 @@
       fb.className = quality === 'perfect' ? 'perfect' : 'good';
     }
   }
+  // Qué habría pasado en una partida real con este resultado, en lenguaje
+  // claro: veredicto, escena y consecuencias, sin mecánicas crípticas.
+  function combatStory(outcome) {
+    var main = outcome.main, second = outcome.second;
+    var scene = {
+      empujon: ['Lo empujas con todo el cuerpo y cae de espaldas entre los contenedores. Ganas los segundos que necesitabas y sales entero.',
+        'Lo apartas a medias: trastabilla, te araña la manga y sales de su alcance tocado, pero sales.'],
+      cuerpo: ['Le plantas cara y lo dejas en el suelo, quieto por fin. Sales entero, con las manos temblando.',
+        'Forcejeas con él y consigues zafarte, pero te llevas golpes y un susto que tardará en irse.'],
+      esquiva: ['Te apartas en el último instante y sus manos cierran el aire donde estabas. Sales entero.',
+        'Esquivas lo peor, pero te roza y pierdes el equilibrio: sales tocado y sin aliento.'],
+      huida: ['Echas a correr y lo dejas atrás, gruñendo a la nada. Escapas limpio.',
+        'Corres y escapas, pero te sigue unos metros y el corazón te va a estallar: sales tocado de miedo.'],
+      disparo: ['El disparo lo tumba antes de que te alcance. El barrio entero lo ha oído, eso sí.',
+        'Disparas y lo frenas, pero no lo tumbas: sales tocado y con todo el barrio mirando hacia el ruido.'],
+      objeto: ['Lo que llevabas encima hace su trabajo y lo deja fuera de combate. Sales entero.',
+        'Lo que llevabas lo distrae lo justo para zafarte, pero sales tocado.'],
+    };
+    var verdict, story, real;
+    if (!main) {
+      verdict = '😖 Mal: te habría alcanzado.';
+      story = 'Ninguna acción llegó a cuajar y el zombi se te echa encima. Sales como puedes, que ya es decir.';
+      real = 'En una partida real: herida seria, mucho más miedo y la escena seguiría por el camino malo.';
+    } else if (main.level === 'total') {
+      verdict = '🏆 ¡Muy bien! Acción total: ' + E.COMBAT_ACTIONS[main.id].name + '.';
+      story = (scene[main.id] || scene.empujon)[0];
+      real = 'En una partida real: sales entero y hasta se te pasa un poco el miedo.';
+    } else {
+      verdict = '😐 Regular, pero sales: ' + E.COMBAT_ACTIONS[main.id].name + ' a medias.';
+      story = (scene[main.id] || scene.empujon)[1];
+      real = 'En una partida real: sales tocado, con más miedo, pero la historia sigue por el camino bueno.';
+    }
+    if (second) {
+      story += ' Y además, ' + E.COMBAT_ACTIONS[second.id].name.toLowerCase() +
+        (second.level === 'total' ? ' te salió redondo' : ' te echó una mano') + ': combinación conseguida.';
+    }
+    if (main && outcome.threat >= outcome.threatThreshold + 3) {
+      real += ' Eso sí, la amenaza era alta: aun ganando habrías salido tocado del encuentro.';
+    } else if (main && outcome.threat >= outcome.threatThreshold) {
+      real += ' La amenaza quedó alta: en la partida real, tanto ruido y forcejeo atraerían miradas.';
+    }
+    var meters = outcome.ranked.map(function (r) {
+      var lvl = r.level === 'total' ? '<span class="lvl-total">✅ total</span>'
+        : r.level === 'parcial' ? '<span class="lvl-parcial">◐ parcial</span>'
+        : '<span class="lvl-nada">✕ no llegó</span>';
+      var falta = r.level === 'nada' ? ' · te faltaron ' + (r.partial - r.value) + ' para el parcial'
+        : r.level === 'parcial' ? ' · te faltaron ' + (r.total - r.value) + ' para el total' : '';
+      return '<li><span>' + esc(E.COMBAT_ACTIONS[r.id].name) + ' <b>' + r.value + '</b>' +
+        ' <small>(parcial ' + r.partial + ' · total ' + r.total + ')' + falta + '</small></span>' + lvl + '</li>';
+    }).join('');
+    return '<div class="result-verdict">' + esc(verdict) + '</div>' +
+      '<p style="margin:6px 0 0">' + esc(story) + '</p>' +
+      '<p style="margin:6px 0 0">' + esc(real) + '</p>' +
+      '<ul class="result-meters">' + meters +
+      '<li><span>Amenaza enemiga <b>' + outcome.threat + '/' + outcome.threatThreshold + '</b></span>' +
+      (outcome.threat >= outcome.threatThreshold
+        ? '<span class="lvl-nada">⚠️ alta</span>' : '<span class="lvl-total">contenida</span>') + '</li></ul>';
+  }
+  function resultButtons(box, buttons) {
+    var row = document.createElement('div');
+    row.className = 'result-btns';
+    buttons.forEach(function (cfg) {
+      var b = document.createElement('button');
+      b.id = cfg.id;
+      b.type = 'button';
+      if (cfg.secondary) b.className = 'secondary';
+      b.textContent = cfg.label;
+      b.onclick = cfg.onClick;
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+  }
   function finishCombat() {
     cancelAnimationFrame(combatRaf);
     $('combat').classList.add('combat-done');
@@ -403,22 +475,21 @@
     if (practice) {
       var outcomeP = E.combatOutcome(combat);
       combat = null; practice = false;
-      var mainP = outcomeP.main
-        ? E.COMBAT_ACTIONS[outcomeP.main.id].name + ' ' + outcomeP.main.level +
-          (outcomeP.second ? ' + ' + E.COMBAT_ACTIONS[outcomeP.second.id].name + ' ' + outcomeP.second.level : '')
-        : 'manda la amenaza';
-      box.innerHTML = '<b>Fin de la práctica.</b> Resultado de ejemplo: ' + esc(mainP) +
-        ' (amenaza ' + outcomeP.threat + '/' + outcomeP.threatThreshold + '). ' +
-        'En la partida de verdad, esto decidiría si sales entero, tocado o alcanzado. ' +
-        'Sin consecuencias: era solo para cogerle el ritmo.' +
-        '<button id="combat-continue">Volver a la selección ▸</button>';
+      box.innerHTML = '<b>Fin de la práctica.</b> Así se habría dado este combate en una partida real:' +
+        combatStory(outcomeP) +
+        '<p style="margin:6px 0 0">Sin consecuencias: era solo para cogerle el ritmo.</p>';
       box.classList.remove('hidden');
       $('pulse-count').textContent = '✓ Práctica terminada';
       updateMetersAfterEnd();
-      $('combat-continue').onclick = function () {
-        $('combat').classList.add('hidden');
-        $('cover').classList.remove('hidden');
-      };
+      resultButtons(box, [
+        { id: 'combat-repeat', label: '↻ Repetir práctica', secondary: true,
+          onClick: function () { sfx('puerta'); vibrate(20); startPractice(); } },
+        { id: 'combat-continue', label: 'Volver a la selección ▸',
+          onClick: function () {
+            $('combat').classList.add('hidden');
+            $('cover').classList.remove('hidden');
+          } },
+      ]);
       return;
     }
     var res = E.resolveCombat(state, combat);
@@ -432,17 +503,19 @@
     box.innerHTML = '<b>' + (outcome.result === 'victoria' ? '¡Lo consigues!' :
       outcome.result === 'parcial' ? 'Sales de esta, tocado.' : 'Te alcanza.') + '</b> ' +
       esc(mainTxt) + '. Amenaza ' + outcome.threat + '/' + outcome.threatThreshold +
-      '. El registro 📜 cuenta los números círculo a círculo.' +
-      '<button id="combat-continue">Seguir la historia ▸</button>';
+      '. El registro 📜 cuenta los números círculo a círculo.';
     box.classList.remove('hidden');
     $('pulse-count').textContent = '✓ Círculos terminados';
     updateMetersAfterEnd();
     if (outcome.result === 'derrota') sfx('fallo'); else sfx('perfecto');
-    $('combat-continue').onclick = function () {
-      $('combat').classList.add('hidden');
-      if (state.finished) sfx(state.ending && ['cura','ritual','helicoptero','cerco'].includes(state.ending.id) ? 'amanecer' : 'muerte');
-      render();
-    };
+    resultButtons(box, [
+      { id: 'combat-continue', label: 'Seguir la historia ▸',
+        onClick: function () {
+          $('combat').classList.add('hidden');
+          if (state.finished) sfx(state.ending && ['cura','ritual','helicoptero','cerco'].includes(state.ending.id) ? 'amanecer' : 'muerte');
+          render();
+        } },
+    ]);
   }
   function updateMetersAfterEnd() {
     // Los medidores finales quedan visibles junto al resultado.
