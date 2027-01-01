@@ -349,3 +349,29 @@ button{font-family:inherit;cursor:pointer}
   padding:1px 7px 1px 5px;white-space:nowrap}
 #options .cost{clear:right}
 @media (max-height:700px){ #bonds button small{display:none} }
+
+/* Descripción separada: consecuencia y escena vigente en primer plano;
+   la anterior, en gris, cursiva y plegada como «Antes». */
+.scene-modal-text{white-space:normal}
+.scene-block{margin:0 0 14px}
+.scene-block h3{font-family:"Arial Black",Impact,sans-serif;font-size:13px;letter-spacing:.6px;
+  text-transform:uppercase;margin:0 0 6px;color:var(--accent)}
+.scene-block.outcome{background:#fff3bf;border:3px solid var(--ink);border-left:10px solid var(--gold);
+  border-radius:4px 12px 5px 13px;padding:10px 12px 4px}
+.scene-block.outcome h3{color:#8a5a00}
+.scene-block.now h3{color:var(--blood)}
+.scene-para{margin:0 0 10px}
+.scene-para.dialogue{border-left:5px solid var(--accent);padding-left:10px;font-style:italic}
+.scene-lead{font-size:1.08em}
+.chapter-card{background:var(--night);color:#fff;border:4px solid var(--ink);
+  border-radius:6px 16px 8px 18px;box-shadow:5px 5px 0 var(--blood);
+  padding:14px 16px 8px;margin:0 0 16px;transform:rotate(-.5deg)}
+.chapter-kicker{font-family:"Arial Black",Impact,sans-serif;color:var(--gold);
+  font-size:13px;letter-spacing:2px;text-transform:uppercase}
+.chapter-title{font-family:"Arial Black",Impact,sans-serif;font-size:30px;line-height:1.05;
+  margin:2px 0 8px;text-shadow:3px 3px 0 var(--blood)}
+.chapter-card p{margin:0 0 8px;font-style:italic}
+.scene-previous{margin-top:16px;border-top:3px dashed rgba(10,10,10,.35);padding-top:10px;color:#6b7280}
+.scene-previous summary{cursor:pointer;font-family:"Arial Black",Impact,sans-serif;
+  font-size:12.5px;letter-spacing:.5px;text-transform:uppercase;color:#6b7280}
+.scene-previous-text{font-style:italic;color:#6b7280;margin-top:8px}

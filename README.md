@@ -92,6 +92,7 @@ for f in js/*.js; do node --check "$f"; done
 node test/engine.test.js   # tres orígenes: rutas, garantía de desenlace, muerte de personaje clave, presión, propiedad social, combate, diario, fuzz por origen
 node test/art.test.js      # 24 imágenes generadas, prioridad de ilustración y viñeta en todas las fases
 node test/audio.test.js    # WebAudio simulado: eventos, gemidos presentes, silencio/volumen
+node test/style.test.js    # guía de estilo §17: frases completas, sin patrones robóticos en descripciones
 ```
 
 ## Feedback del 1 de enero de 2027 (tras pasarse meteorito/helicóptero)

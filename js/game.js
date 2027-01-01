@@ -132,9 +132,12 @@
     render._scene = sc;
     // En pantalla queda la franja resumen; el texto completo se lee en un
     // modal delante, con todo el foco (se abre solo al llegar a la escena).
-    $('scene-text-body').textContent = sc.text;
+    // La franja muestra solo lo último que ha pasado o, si no hay
+    // consecuencia, el arranque de la escena: nunca las dos descripciones
+    // pegadas como si fueran una sola.
+    $('scene-text-body').textContent = sc.outcome || sc.text;
     $('scene-text-body').scrollTop = 0;
-    $('scene-text-kicker').textContent = 'Evento · ' + sc.title;
+    $('scene-text-kicker').textContent = (sc.outcome ? 'Lo que acaba de pasar · ' : 'Ahora · ') + sc.title;
     $('scene-text-chev').textContent = '▸ leer en grande';
     txt.classList.add('compact');
     txt.setAttribute('aria-expanded', 'false');
@@ -416,36 +419,36 @@
   function combatStory(outcome) {
     var main = outcome.main, second = outcome.second;
     var scene = {
-      empujon: ['Lo empujas con todo el cuerpo y cae de espaldas entre los contenedores. Ganas los segundos que necesitabas y sales entero.',
-        'Lo apartas a medias: trastabilla, te araña la manga y sales de su alcance tocado, pero sales.'],
-      cuerpo: ['Le plantas cara y lo dejas en el suelo, quieto por fin. Sales entero, con las manos temblando.',
-        'Forcejeas con él y consigues zafarte, pero te llevas golpes y un susto que tardará en irse.'],
-      esquiva: ['Te apartas en el último instante y sus manos cierran el aire donde estabas. Sales entero.',
-        'Esquivas lo peor, pero te roza y pierdes el equilibrio: sales tocado y sin aliento.'],
-      huida: ['Echas a correr y lo dejas atrás, gruñendo a la nada. Escapas limpio.',
-        'Corres y escapas, pero te sigue unos metros y el corazón te va a estallar: sales tocado de miedo.'],
-      disparo: ['El disparo lo tumba antes de que te alcance. El barrio entero lo ha oído, eso sí.',
-        'Disparas y lo frenas, pero no lo tumbas: sales tocado y con todo el barrio mirando hacia el ruido.'],
-      objeto: ['Lo que llevabas encima hace su trabajo y lo deja fuera de combate. Sales entero.',
-        'Lo que llevabas lo distrae lo justo para zafarte, pero sales tocado.'],
+      empujon: ['Lo empujas con todo el cuerpo y el muerto cae de espaldas entre los contenedores, pataleando sobre la basura mientras tú ganas los segundos que necesitabas para salir entero.',
+        'Lo apartas solo a medias, de modo que trastabilla, te araña la manga con unas uñas rotas y aun así consigues salir de su alcance tocado, pero vivo.'],
+      cuerpo: ['Le plantas cara entre el hedor de su boca abierta y lo dejas en el suelo, quieto por fin, mientras tus manos siguen temblando mucho después de soltarlo.',
+        'Forcejeas con él cuerpo a cuerpo y consigues zafarte de sus manos frías, pero te llevas los golpes y un susto que tardará días en irse.'],
+      esquiva: ['Te apartas en el último instante y sus manos se cierran sobre el aire donde estabas, tan cerca que notas el roce de sus dedos podridos.',
+        'Esquivas lo peor, pero su hombro te roza, pierdes el equilibrio contra una pared y sales tocado, sin aliento y con el gemido pegado a la oreja.'],
+      huida: ['Echas a correr calle abajo y lo dejas atrás, gruñendo a la nada entre coches abandonados, mientras la horda todavía no sabe hacia dónde mirar.',
+        'Corres y escapas, pero te sigue unos metros con ese paso torpe e incansable, y el corazón te golpea tan fuerte que temes que lo oiga toda la manzana.'],
+      disparo: ['El disparo lo tumba antes de que te alcance y el eco rebota entre las fachadas, porque en una ciudad en silencio un tiro es una invitación para la horda.',
+        'Disparas y consigues frenarlo, pero no tumbarlo, así que sales tocado mientras todo el barrio, vivo y muerto, mira hacia el lugar del ruido.'],
+      objeto: ['Lo que llevabas encima hace su trabajo y deja al muerto fuera de combate el tiempo suficiente para que te alejes entero, sin mirar atrás.',
+        'Lo que llevabas lo distrae apenas unos segundos, los justos para zafarte de sus manos y salir tocado, con su gemido siguiéndote calle abajo.'],
     };
     var verdict, story, real;
     if (!main) {
       verdict = '😖 Mal: te habría alcanzado.';
-      story = 'Ninguna acción llegó a cuajar y el zombi se te echa encima. Sales como puedes, que ya es decir.';
-      real = 'En una partida real: herida seria, mucho más miedo y la escena seguiría por el camino malo.';
+      story = 'Ninguna acción llegó a cuajar y el zombi se te echó encima con todo su peso muerto, así que saliste como pudiste, arañado y temblando, que en esta ciudad ya es decir mucho.';
+      real = 'En una partida real habrías salido con una herida seria y mucho más miedo, y la historia habría seguido por el camino malo.';
     } else if (main.level === 'total') {
       verdict = '🏆 ¡Muy bien! Acción total: ' + E.COMBAT_ACTIONS[main.id].name + '.';
       story = (scene[main.id] || scene.empujon)[0];
-      real = 'En una partida real: sales entero y hasta se te pasa un poco el miedo.';
+      real = 'En una partida real habrías salido entero, con el miedo aflojando un poco al comprobar que todavía puedes con ellos.';
     } else {
       verdict = '😐 Regular, pero sales: ' + E.COMBAT_ACTIONS[main.id].name + ' a medias.';
       story = (scene[main.id] || scene.empujon)[1];
-      real = 'En una partida real: sales tocado, con más miedo, pero la historia sigue por el camino bueno.';
+      real = 'En una partida real habrías salido tocado y con más miedo, pero la historia seguiría por el camino bueno.';
     }
     if (second) {
       story += ' Y además, ' + E.COMBAT_ACTIONS[second.id].name.toLowerCase() +
-        (second.level === 'total' ? ' te salió redondo' : ' te echó una mano') + ': combinación conseguida.';
+        (second.level === 'total' ? ' te salió redondo' : ' te echó una mano') + ', de modo que la combinación de ambas acciones te salvó el pellejo.';
     }
     if (main && outcome.threat >= outcome.threatThreshold + 3) {
       real += ' Eso sí, la amenaza era alta: aun ganando habrías salido tocado del encuentro.';
@@ -595,10 +598,48 @@
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape' && !$('modal').classList.contains('hidden')) closeModal();
   });
-  // Descripción del evento en modal: texto completo, legible, con el foco.
+  // Párrafos de la escena: la primera frase sensorial se destaca y los
+  // diálogos (guion o comillas) se marcan para que se sepa quién habla.
+  function sceneParagraphs(text, lead) {
+    return String(text || '').split(/\n\s*\n/).filter(Boolean).map(function (para, i) {
+      var clean = para.replace(/\s+/g, ' ').trim();
+      var cls = 'scene-para' + (/^[—«"]/.test(clean) ? ' dialogue' : '');
+      if (lead && i === 0) {
+        var m = clean.match(/^[^.!?…]+[.!?…]+[»”"]?\s*/);
+        if (m && m[0].trim().length < clean.length) {
+          return '<p class="' + cls + '"><strong class="scene-lead">' + esc(m[0].trim()) +
+            '</strong> ' + esc(clean.slice(m[0].length).trim()) + '</p>';
+        }
+        return '<p class="' + cls + '"><strong class="scene-lead">' + esc(clean) + '</strong></p>';
+      }
+      return '<p class="' + cls + '">' + esc(clean) + '</p>';
+    }).join('');
+  }
+  // Descripción del evento en modal: consecuencia y escena vigente en
+  // primer plano, separadas; lo anterior, si se conserva, en gris y
+  // plegado como «Antes», nunca mezclado con la descripción actual.
   function openSceneModal(sc) {
-    openModal('Evento · ' + sc.title,
-      '<div class="scene-modal-text fs' + settings.textSize + '">' + esc(sc.text) + '</div>',
+    var html = '<div class="scene-modal-text fs' + settings.textSize + '">';
+    if (state && state.chapterSeenDay !== state.day && sc.chapter) {
+      html += '<div class="chapter-card"><div class="chapter-kicker">Día ' + sc.chapter.day +
+        '</div><div class="chapter-title">' + esc(sc.chapter.title) + '</div>' +
+        '<p>' + esc(sc.chapter.line) + '</p></div>';
+      state.chapterSeenDay = state.day;
+      save();
+    }
+    if (sc.outcome) {
+      html += '<section class="scene-block outcome"><h3>Lo que acaba de pasar</h3>' +
+        sceneParagraphs(sc.outcome, false) + '</section>';
+    }
+    html += '<section class="scene-block now"><h3>Ahora · ' + esc(sc.title) + '</h3>' +
+      sceneParagraphs(sc.text, true) + '</section>';
+    if (sc.previous && sc.previous.text) {
+      html += '<details class="scene-previous"><summary>Antes · ' + esc(sc.previous.title) +
+        ' (descripción anterior)</summary><div class="scene-previous-text">' +
+        sceneParagraphs(sc.previous.text, false) + '</div></details>';
+    }
+    html += '</div>';
+    openModal(sc.title, html,
       { closeLabel: 'Seguir ▸', bodyClass: 'scene-modal' });
     $('scene-text').setAttribute('aria-expanded', 'true');
   }
@@ -620,7 +661,7 @@
           var it = def.items[id] || { name: id, desc: '' };
           return '<div class="inv-item"><b>' + esc(it.name) + '</b>' + esc(it.desc) + '</div>';
         }).join('')
-      : '<p>Vacía. Todo lo que lleves tendrá una mecánica; nada decorativo.</p>') +
+      : '<p>La mochila está vacía y pesa menos que el miedo, pero todo lo que metas en ella servirá para algo cuando la horda apriete.</p>') +
       '<h3>Hilo principal</h3><p>' + cureLines + '</p>' +
       '<p><b>Indicios del origen:</b> ' + (state.clues.length ? esc(E.diary(state).clues.join(' · ')) : 'ninguno todavía') + '</p>');
   };
@@ -637,7 +678,7 @@
         (r.fear && r.fear !== '—' ? '<br>Le da miedo: ' + esc(r.fear) : '') +
         '<span class="trustbar"><span style="width:' + r.trust + '%"></span></span>' +
         'Confianza ' + r.trust + '/100</div>';
-    }).join('') : '<p>Todavía no conoces a nadie. Sal y habla con la gente.</p>';
+    }).join('') : '<p>Todavía no conoces a nadie en esta ciudad cercada, así que sal a la calle y habla con la gente antes de que el pánico la vuelva irreconocible.</p>';
     var comp = d.companion
       ? '<h3>Tu acompañante</h3><p>🤝 <b>' + esc(d.companion.name) + '</b> — aporta ' + esc(d.companion.skill) +
         '. Te ha echado una mano <b>' + d.companion.helps + ' vez/veces</b>' +
@@ -693,7 +734,8 @@
       '<p><b>Cada partida, otro reparto.</b> Los personajes cambian de nombre y a veces de oficio: la farmacéutica puede ser veterinaria, dentista o tendera, ' +
       'con su local y sus manías. La historia se adapta; la memoria, también.</p>' +
       '<p><b>Final garantizado.</b> Cinco días y desenlace al amanecer del sexto. El origen es secreto: laboratorio, meteorito o grimorio, cada uno con sus indicios el día 0 y sus vías de final (cura, helicóptero, cruzar el cerco, ritual inverso). Si alguien clave muere, costará más, pero seguirá habiendo salida. El diario 📓 guarda indicios, hilos y relaciones.</p>' +
-      '<p><b>Texto del evento.</b> Al llegar a cada escena, la descripción se abre en grande, delante de todo, para leerla con calma. ' +
+      '<p><b>Texto del evento.</b> Al llegar a cada escena, la descripción se abre en grande, delante de todo, para leerla con calma: ' +
+      'primero lo que acaba de pasar y después dónde estás ahora, sin mezclar la descripción anterior, que queda plegada en gris como «Antes». ' +
       'Al cerrarla queda una franja resumen bajo la viñeta; tócala para volver a leerla en grande. El registro 📜 guarda los números.</p>' +
       '<div class="set-row"><b>Tamaño de texto:</b>' +
       [0, 1, 2].map(function (v) {
@@ -745,7 +787,7 @@
           return '<div class="inv-item"><b>' + esc(x.title) + '</b>' +
             esc(originName[x.origin] || x.origin) + ' · día ' + x.day + ' · ' + esc(x.date || '') + '</div>';
         }).join('')
-      : '<p>Todavía ninguno. Sobrevive a los cinco días —o no— y tu primer final quedará guardado aquí, entre partidas.</p>');
+      : '<p>Todavía no has descubierto ningún final, pero sobrevive a los cinco días —o no lo hagas— y tu primer desenlace quedará guardado aquí para las próximas partidas.</p>');
   };
 
   // ---------- arranque ----------

@@ -128,7 +128,7 @@ ok(/Así se habría dado este combate en una partida real/.test(result._html),
   'la práctica cuenta qué tal se habría dado el combate');
 ok(/Mal: te habría alcanzado|Regular, pero sales|¡Muy bien!/.test(result._html),
   'veredicto claro de bien, regular o mal');
-ok(/En una partida real:/.test(result._html), 'consecuencias en partida real explicadas');
+ok(/En una partida real habrías/.test(result._html), 'consecuencias en partida real explicadas');
 ok(/parcial \d+ · total \d+/.test(result._html) && /Amenaza enemiga/.test(result._html),
   'resumen de medidores frente a umbrales');
 const back = findById(result, 'combat-continue');

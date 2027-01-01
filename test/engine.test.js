@@ -255,9 +255,12 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   chooseId(s, 'tomas0');
   const despues = E.currentScene(s);
   ok(despues.text !== antes, 'preguntar a Tomás cambia el texto de escena');
-  ok(despues.text.includes('El marido de ' + E.firstName(s, 'lucia') + ' trabaja en la planta'),
-    'la consecuencia se lee en la escena, no solo en el log (con el nombre del reparto)');
-  ok(despues.outcome && despues.text.startsWith(despues.outcome), 'la consecuencia encabeza el texto');
+  ok(despues.outcome && despues.outcome.includes('El marido de ' + E.firstName(s, 'lucia') + ' trabaja en la planta'),
+    'la consecuencia se lee separada, no solo en el log (con el nombre del reparto)');
+  ok(despues.outcome && !despues.text.includes(despues.outcome),
+    'la descripción vigente no arrastra la consecuencia pegada');
+  ok(despues.previous && despues.previous.text && !despues.text.includes(despues.previous.text),
+    'la descripción anterior va aparte, en el bloque «Antes»');
   ok(despues.art.bubble.includes('no volvió'), 'la viñeta también refleja la conversación');
   chooseId(s, 'ir_farmacia');
   const labels = E.currentScene(s).options.map(o => o.label);
@@ -270,8 +273,13 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   chooseId(s2, 'ir_casa');
   const t0 = E.currentScene(s2).text;
   chooseId(s2, 'descansar');
-  ok(E.currentScene(s2).text !== t0 && E.currentScene(s2).text.startsWith('Descansas un rato'),
-    'descansar muestra su consecuencia en la escena');
+  const trasDescansar = E.currentScene(s2);
+  ok(trasDescansar.outcome && trasDescansar.outcome.startsWith('Descansas un rato'),
+    'descansar muestra su consecuencia separada de la escena');
+  ok(trasDescansar.text.length < trasDescansar.sceneText.length,
+    'si sigues en el mismo sitio, la escena se resume y no se repite entera');
+  ok(trasDescansar.previous && trasDescansar.previous.text === trasDescansar.sceneText,
+    'la descripción completa anterior queda en el bloque «Antes»');
   // HUD y portada (comprobación estática de la interfaz)
   const gameSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'game.js'), 'utf8');
   const cssSrc = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
@@ -280,7 +288,7 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   ok(gameSrc.includes("'●'.repeat(left)") && gameSrc.includes("'○'.repeat(state.actionsPerDay - left)"),
     'marcas llenas/vacías de acciones');
   ok(!gameSrc.includes("'✕'.repeat"), 'sin fila de ✕ para las acciones');
-  ok(!/\b(a|de) el\b/.test(contentSrc), 'contenido sin contracciones mal hechas');
+  ok(!/(?<![a-záéíóúüñ])(a|de) el(?![a-záéíóúüñ])/.test(contentSrc), 'contenido sin contracciones mal hechas');
   ok(/#cover\{[^}]*overflow:hidden/.test(cssSrc), 'portada sin desplazamiento de página');
   ok(/\.cover-card\{[^}]*height:100%[^}]*display:flex/.test(cssSrc), 'tarjeta de creación a altura completa');
   ok(cssSrc.includes('@media (max-width:560px),(max-height:780px)'), 'portada compacta en móvil vertical');
@@ -322,7 +330,7 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
     const sceneIds = new Set([...src.matchAll(/SCENES\.(\w+)\s*=/g)].map(m => m[1]));
     const gotos = [...src.matchAll(/(?:goto|successGoto|failGoto|winGoto|partialGoto|loseGoto):\s*'(\w+|__return__)'/g)].map(m => m[1]);
     gotos.forEach(g => ok(g === '__return__' || sceneIds.has(g), origin + ' goto existe: ' + g));
-    ok(!/\b(a|de) el\b/.test(src.replace(/'Ir a ' \+ x\[1\]/g, '')), origin + ' sin contracciones mal hechas');
+    ok(!/(?<![a-záéíóúüñ])(a|de) el(?![a-záéíóúüñ])/.test(src.replace(/'Ir a ' \+ x\[1\]/g, '')), origin + ' sin contracciones mal hechas');
     const s = E.newGame({ seed: 5, origin, profession: 'profesora', traits: ['negociadora', 'sangre_fria'] });
     const d = E.diary(s);
     ok(d.thread.length >= 5 && d.routes.length >= 2, origin + ' diario con hilo y vías');
@@ -353,6 +361,11 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   ok(gameSrc.includes('requestAnimationFrame') && gameSrc.indexOf('renderLog();') <
      gameSrc.indexOf('Art.drawPanel(canvas, sc.art'), 'viñeta dibujada tras el layout');
   ok(gameSrc.includes('btn-diary') && indexSrc.includes('btn-diary'), 'diario en la interfaz');
+  ok(gameSrc.includes('Lo que acaba de pasar') && gameSrc.includes('scene-previous') &&
+     gameSrc.includes('Antes · '), 'modal separa consecuencia, escena y anterior en gris');
+  ok(gameSrc.includes('chapter-card') && cssSrc.includes('.scene-previous{') &&
+     cssSrc.includes('color:#6b7280'), 'tarjeta de capítulo y anterior atenuada');
+  ok(gameSrc.includes('sc.outcome || sc.text'), 'la franja resumen no pega las dos descripciones');
   ok(gameSrc.includes('varios círculos cerrándose a la vez'), 'combate de círculos explicado en pantalla');
   ok(gameSrc.includes('showFeedback'), 'feedback inmediato de combate');
   ok(!/#e8dcc0|#f4ecd8|#fff8e6/.test(cssSrc), 'fuera beige años 20');

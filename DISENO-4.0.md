@@ -615,3 +615,39 @@ móvil de Ithmn —no solo en tests— que el texto se lee cómodo, que las
 opciones se entienden de un vistazo, que la viñeta apoya sin tapar y que
 el combate por ritmo se siente justo. Hasta entonces, nada se da por
 validado.
+
+## 17. Guía de estilo de textos (revisión del 1 de enero de 2027)
+
+La última revisión de Ithmn, tras pasarse el grimorio con el
+contrahechizo, fijó cómo deben sonar los textos del juego. Esta guía
+manda sobre cualquier texto nuevo:
+
+- **Frases completas siempre que sea posible.** Nada de fragmentos
+  telegráficos («Solo polvo y papeles», «Sin aviso: te ha olido») ni
+  plantillas robóticas repetidas. Cada descripción y cada consecuencia
+  se escribe como una frase con sujeto, verbo y respiración.
+- **Vocabulario del género, con naturalidad.** Horda, gemido, carne
+  muerta, barricada, cerco, contagio, mordida, pánico, hedor, silencio:
+  las palabras del terror zombi aparecen cuando la escena las pide, sin
+  saturar ni convertir cada párrafo en un catálogo.
+- **Detalle sensorial concreto.** En las escenas importantes se huele,
+  se oye, se toca y se ve algo preciso (incienso en una rendija, uñas
+  rotas, café frío, focos barriendo la calle), sin inflar el texto ni
+  perder ritmo de lectura en el móvil.
+- **Voz coherente y diálogos con dueño.** Segunda persona para el
+  protagonista, pasado o presente sostenido en cada bloque, y cuando un
+  NPC habla se nota quién habla: guion de diálogo o atribución clara,
+  con la personalidad de cada personaje y variante.
+- **La ficción no enseña las tripas.** En descripciones y consecuencias
+  no aparecen cifras, umbrales ni nombres de sistemas; los números
+  viven en el registro y en el diario. Las opciones pueden insinuar
+  coste o riesgo en lenguaje narrativo («te llevará un buen rato»).
+- **Consecuencia y escena, separadas.** Lo que acaba de pasar y dónde
+  estás ahora se leen en bloques distintos; la descripción anterior, si
+  se conserva, va plegada en gris como «Antes», nunca mezclada con la
+  vigente. Si sigues en el mismo sitio, la escena se resume en su
+  primera frase en vez de repetirse entera.
+- **Excepciones justificadas.** Onomatopeyas de viñeta, rótulos de
+  lugar, nombres de objeto, etiquetas de opción y diálogo entrecortado
+  por el miedo pueden ser fragmentos, porque en un cómic de horror eso
+  también es lenguaje. Todo lo demás, frase completa.

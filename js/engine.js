@@ -38,6 +38,21 @@
     return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
   }
 
+  // Tarjeta de capítulo al cambiar de día: una línea de tono que marca
+  // el acto antes de que la escena hable.
+  var CHAPTERS = [
+    { title: 'Los indicios', line: 'Todavía hay quien riega las plantas y quien pone la radio, pero la ciudad ya huele a carne muerta bajo el olor del café.' },
+    { title: 'El brote', line: 'Los muertos han dejado de ser un rumor y la horda aprende las calles a fuerza de gemidos.' },
+    { title: 'El cerco', line: 'El ejército cierra la ciudad con vallas y focos, mientras dentro cada barricada cuenta una historia distinta.' },
+    { title: 'La fractura', line: 'Los vecinos se agrupan, se esconden o protegen a los suyos, y el pánico empieza a tomar decisiones por ellos.' },
+    { title: 'La cuenta atrás', line: 'Queda una noche para preparar la salida, porque al amanecer el cerco, la horda o la llamada decidirán por ti.' },
+    { title: 'El amanecer', line: 'La luz vuelve a la ciudad, pero no promete que la ciudad vuelva con ella.' },
+  ];
+  function chapterOf(state) {
+    var day = Math.max(0, Math.min(state.day, CHAPTERS.length - 1));
+    return { day: day, title: CHAPTERS[day].title, line: CHAPTERS[day].line };
+  }
+
   // Repertorio amplio; en la pantalla inicial solo se ofrece una muestra
   // aleatoria (ver CREATION_COUNTS / sampleCreation), para que cada partida
   // empiece con combinaciones distintas. Las descripciones son narrativas:
@@ -45,18 +60,18 @@
   var PROFESSIONS = {
     enfermera: { name: 'Enfermera', desc: 'Sabes estabilizar, curar y leer un parte médico. La gente herida te cree antes.', tags: ['medicina', 'calma'] },
     repartidor: { name: 'Repartidor', desc: 'Conoces cada callejuela y cada portal. La ciudad, para ti, tiene atajos.', tags: ['barrio', 'huida'] },
-    mecanico: { name: 'Mecánico', desc: 'Manos de taller: forzar, barricar y apañar máquinas es lo tuyo.', tags: ['manitas', 'fuerza'] },
-    profesora: { name: 'Profesora', desc: 'Sabes hablar a una sala en pánico y que te escuchen.', tags: ['persuasion', 'calma'] },
+    mecanico: { name: 'Mecánico', desc: 'Tienes manos de taller y sabes forzar una puerta, levantar una barricada o devolverle la vida a una máquina que ya se rendía.', tags: ['manitas', 'fuerza'] },
+    profesora: { name: 'Profesora', desc: 'Sabes hablarle a una sala presa del pánico y conseguir que, por un momento, todos respiren a tu ritmo.', tags: ['persuasion', 'calma'] },
     bibliotecaria: { name: 'Bibliotecaria', desc: 'Recuerdas dónde está cada cosa y notas lo que falta en una estantería.', tags: ['percepcion', 'persuasion'] },
-    bombero: { name: 'Bombero', desc: 'Puertas, humo y gente en pánico: tu trabajo era entrar donde otros salen.', tags: ['fuerza', 'calma'] },
-    cocinera: { name: 'Cocinera', desc: 'Con cuatro latas haces una cena, y con una cena, amigos.', tags: ['persuasion', 'calma'] },
+    bombero: { name: 'Bombero', desc: 'Tu trabajo era entrar por puertas que escupían humo mientras la gente salía corriendo, y eso te enseñó a no perder la cabeza.', tags: ['fuerza', 'calma'] },
+    cocinera: { name: 'Cocinera', desc: 'Con cuatro latas eres capaz de improvisar una cena, y con una cena caliente has hecho amigos en sitios peores que este.', tags: ['persuasion', 'calma'] },
     taxista: { name: 'Taxista', desc: 'Has llevado a media ciudad a casa. Sabes qué calles evitan hasta los borrachos.', tags: ['barrio', 'huida'] },
-    electricista: { name: 'Electricista', desc: 'Cuadros, cables y cerraduras eléctricas: nada de eso te impone.', tags: ['manitas', 'percepcion'] },
-    guarda_forestal: { name: 'Guarda forestal', desc: 'Lees huellas, viento y silencios. El bosque no te esconde nada.', tags: ['percepcion', 'huida'] },
+    electricista: { name: 'Electricista', desc: 'Los cuadros eléctricos, los cables pelados y las cerraduras con motor no te imponen, porque llevas años metiendo las manos donde otros ni miran.', tags: ['manitas', 'percepcion'] },
+    guarda_forestal: { name: 'Guarda forestal', desc: 'Lees las huellas en el barro, el viento entre los pinos y los silencios que no deberían estar ahí, porque el bosque rara vez consigue esconderte algo.', tags: ['percepcion', 'huida'] },
     periodista: { name: 'Periodista', desc: 'Preguntas hasta que la verdad se cansa de esconderse.', tags: ['persuasion', 'percepcion'] },
-    albanil: { name: 'Albañil', desc: 'Sabes qué muro aguanta, qué puerta cede y cómo apuntalar lo demás.', tags: ['manitas', 'fuerza'] },
-    veterinaria: { name: 'Veterinaria', desc: 'Has cosido de todo y calmado a bichos que mordían. Y a sus dueños.', tags: ['medicina', 'calma'] },
-    cartero: { name: 'Cartero', desc: 'Cada portal, cada vecino, cada perro del barrio te conoce.', tags: ['barrio', 'persuasion'] },
+    albanil: { name: 'Albañil', desc: 'Sabes qué muro aguantará un empujón de la horda, qué puerta cederá al primer golpe y cómo apuntalar todo lo demás con lo que haya.', tags: ['manitas', 'fuerza'] },
+    veterinaria: { name: 'Veterinaria', desc: 'Has cosido heridas de todo tipo y calmado a animales que mordían de puro miedo, y también a sus dueños, que a veces mordían más.', tags: ['medicina', 'calma'] },
+    cartero: { name: 'Cartero', desc: 'Cada portal, cada vecino y cada perro del barrio te conoce, y tú recuerdas quién vive detrás de cada puerta.', tags: ['barrio', 'persuasion'] },
   };
   var TRAITS = {
     negociadora: { name: 'Buena negociadora', desc: 'La gente acaba diciendo que sí sin saber muy bien por qué.', tags: ['persuasion'] },
@@ -67,13 +82,13 @@
     piernas: { name: 'Piernas de corredor', desc: 'Correr no es tu plan B: es tu plan A, y funciona.', tags: ['huida'] },
     vista_aguda: { name: 'Vista aguda', desc: 'Ves el detalle que no encaja antes de saber por qué no encaja.', tags: ['percepcion'] },
     espalda_fuerte: { name: 'Espalda fuerte', desc: 'Cargas, empujas y aguantas más que la media.', tags: ['fuerza'] },
-    manoso: { name: 'Mañoso', desc: 'Con alambre, cinta y paciencia arreglas casi cualquier cosa.', tags: ['manitas'] },
+    manoso: { name: 'Mañoso', desc: 'Con un trozo de alambre, cinta adhesiva y una paciencia que parece inagotable, eres capaz de arreglar casi cualquier cosa.', tags: ['manitas'] },
     voz_serena: { name: 'Voz serena', desc: 'Tu tono baja las pulsaciones de quien te escucha.', tags: ['calma', 'persuasion'] },
     instinto: { name: 'Instinto', desc: 'A veces ya estás corriendo antes de saber de qué.', tags: ['percepcion', 'huida'] },
-    primeros_auxilios: { name: 'Primeros auxilios', desc: 'Vendas, torniquetes y calma: sabes el orden de las cosas.', tags: ['medicina'] },
+    primeros_auxilios: { name: 'Primeros auxilios', desc: 'Sabes vendar una herida, apretar un torniquete y mantener la calma mientras la sangre convierte cualquier suelo en una mala noticia.', tags: ['medicina'] },
     memoria: { name: 'Memoria fotográfica', desc: 'Lo que ves una vez, lo recuerdas tal cual era.', tags: ['percepcion', 'barrio'] },
     bailarin: { name: 'Bailarín', desc: 'El ritmo se te da solo: esquivar es casi bailar.', tags: ['ritmo', 'huida'] },
-    cazador: { name: 'Cazador', desc: 'Paciencia, puntería y respeto por lo que se mueve entre árboles.', tags: ['percepcion', 'fuerza'] },
+    cazador: { name: 'Cazador', desc: 'Tienes paciencia para esperar, puntería para no desperdiciar un tiro y respeto por todo lo que se mueve entre los árboles sin hacer ruido.', tags: ['percepcion', 'fuerza'] },
   };
   // Cuántas opciones se muestran en la creación (como hasta ahora); salen
   // al azar del repertorio completo en cada visita / nueva partida.
@@ -320,7 +335,12 @@
     Object.keys(state.cast).forEach(function (id) {
       var c = state.cast[id];
       (c.repl || []).forEach(function (pair) {
-        out = out.split(pair[0]).join(pair[1].split('{name}').join(firstName(state, id)));
+        // Por palabra/frase completa: «bar» no debe tocar «barrio» ni
+        // «barricada» al convertirse en panadería.
+        var escRe = pair[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        var re = new RegExp('(?<![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])' + escRe +
+          '(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])', 'g');
+        out = out.replace(re, pair[1].split('{name}').join(firstName(state, id)));
       });
     });
     // Dos pasadas con marcadores: si el nuevo Héctor se llama Darío y el
@@ -339,14 +359,14 @@
 
   // Vínculo personal del protagonista: alguien a quien buscar o proteger.
   var BONDS = {
-    hermana: { name: 'Tu hermana, al otro lado del cerco', desc: 'Está fuera. Cada día sin noticias pesa más que el miedo.',
-      line: 'Piensas en tu hermana, al otro lado del cerco, mirando las vallas desde fuera. Eso también es una brújula.' },
-    hijo: { name: 'Tu hijo, con su abuela en el barrio alto', desc: 'No sabes si el barrio alto sigue en pie. Tienes que saberlo.',
-      line: 'Piensas en tu hijo, con su abuela en el barrio alto. Cada decisión pasa primero por esa puerta.' },
+    hermana: { name: 'Tu hermana, al otro lado del cerco', desc: 'Ella está fuera del cerco y tú estás dentro, y cada día que pasa sin noticias pesa más que el propio miedo a la horda.',
+      line: 'En la oscuridad piensas en tu hermana, al otro lado del cerco, mirando las vallas desde fuera mientras los focos barren la calle. Su imagen te sirve de brújula cuando el miedo intenta decidir por ti.' },
+    hijo: { name: 'Tu hijo, con su abuela en el barrio alto', desc: 'No sabes si el barrio alto sigue en pie ni si tu hijo sigue a salvo con su abuela, y necesitas averiguarlo antes de que sea tarde.',
+      line: 'En la oscuridad piensas en tu hijo, dormido quizá en casa de su abuela mientras los gemidos suben desde las calles bajas. Cada decisión que tomas pasa primero por esa puerta.' },
     madre: { name: 'Tu madre, que no quiso evacuar', desc: '«De mi casa no me echa ni el ejército», dijo. Y era verdad.',
-      line: 'Piensas en tu madre, atrincherada en su casa con la radio y su orgullo. Eso también hay que salvarlo.' },
-    pareja: { name: 'Tu pareja, de guardia la noche del brote', desc: 'No volvió del turno. Nadie sabe decirte por qué.',
-      line: 'Piensas en tu pareja, que no volvió del turno. Buscar respuestas también es una forma de seguir.' },
+      line: 'En la oscuridad piensas en tu madre, atrincherada en su casa con la radio encendida y el orgullo haciendo de barricada. Salvarla también forma parte de salir de aquí.' },
+    pareja: { name: 'Tu pareja, de guardia la noche del brote', desc: 'No volvió del turno la noche en que empezó el brote, y nadie ha sabido decirte si se escondió, si la evacuaron o si la mordida la alcanzó.',
+      line: 'En la oscuridad piensas en tu pareja, que no volvió del turno la noche del brote, y te preguntas si estará escondida o vagando entre la carne muerta. Buscar una respuesta también es una forma de seguir vivo.' },
   };
 
 
@@ -424,17 +444,17 @@
     if (id.indexOf('registrar_') === 0) {
       var place = state.place;
       if (state.places[place]) state.places[place].noise = Math.max(0, state.places[place].noise - 1);
-      return noteHelp(state, c.name + ' ' + c.info.registrar + ': menos ruido y manos más rápidas.');
+      return noteHelp(state, c.name + ' ' + c.info.registrar + ', y gracias a esa vigilancia puedes registrar sin que cada cajón suene como una alarma.');
     }
     if (/barricar|descansar|comer|sopa/.test(id)) {
       state.fear = clamp(state.fear - 3, 0, 100);
-      return noteHelp(state, c.name + ' echa una mano y la cabeza se te ordena un poco: miedo −3.');
+      return noteHelp(state, c.name + ' se sienta a tu lado y, sin decir gran cosa, consigue que el miedo afloje lo bastante para que vuelvas a pensar con claridad.');
     }
     if (opt.move && optionRisk(state, opt).level >= 2) {
-      return noteHelp(state, c.name + ' te agarra del brazo antes de salir: «Espera. Escucha.» Y tenía razón: algo se movía fuera.');
+      return noteHelp(state, c.name + ' te agarra del brazo antes de salir y susurra: «Espera, escucha un momento». Entonces oyes el arrastre de unos pies que no deberían estar caminando.');
     }
     if (optionIcon(state, opt) && state.stats.escenas % 3 === 0) {
-      return noteHelp(state, c.name + ' opina sobre el paso clave: «Eso nos acerca. No lo dejemos para mañana.»');
+      return noteHelp(state, c.name + ' mira lo que estás a punto de hacer y asiente con gravedad: «Eso nos acerca a salir de aquí, así que no lo dejemos para mañana».');
     }
     return null;
   }
@@ -507,19 +527,19 @@
   function makeRumors(state) {
     var byOrigin = {
       laboratorio: [
-        { text: 'La planta tenía una segunda salida por el polígono. Nadie la ha visto abierta.', true: true },
-        { text: 'El ejército evacuará el barrio alto mañana. Lo ha dicho un soldado a su prima.', true: false },
-        { text: 'La periodista tiene una fuente dentro de la planta y guarda grabaciones.', true: true },
+        { text: 'Dicen que la planta tiene una segunda salida por el polígono, una puerta de servicio que nadie ha visto abierta desde que empezó el contagio.', true: true },
+        { text: 'Corre la voz de que el ejército evacuará el barrio alto mañana, porque un soldado se lo ha contado a su prima entre susurros.', true: false },
+        { text: 'Se dice que la periodista guarda grabaciones de una fuente que trabajaba dentro de la planta y que vio la primera mordida.', true: true },
       ],
       meteorito: [
-        { text: 'El fragmento llama más fuerte de noche. Los muertos lo siguen como polillas.', true: true },
-        { text: 'Hay otro fragmento en el río. Quien lo toque, se cura.', true: false },
-        { text: 'El helicóptero del hospital aún puede volar si alguien se atreve.', true: true },
+        { text: 'Dicen que el fragmento llama con más fuerza cuando cae la noche y que los muertos lo siguen como polillas alrededor de una lámpara.', true: true },
+        { text: 'Alguien jura que hay otro fragmento hundido en el río y que quien lo toque se curará del contagio, aunque nadie ha vuelto para contarlo.', true: false },
+        { text: 'Se dice que el helicóptero del hospital todavía puede volar si alguien consigue combustible, una batería y el valor de despegar sobre la horda.', true: true },
       ],
       grimorio: [
-        { text: 'Las campanas suenan cuando la llamada busca un nombre nuevo.', true: true },
-        { text: 'Si cruzas el cerco recitando al revés, los muertos no te ven.', true: false },
-        { text: 'El túnel del colegio sigue abierto bajo el colector.', true: true },
+        { text: 'Dicen que las campanas suenan solas cuando la llamada anda buscando un nombre nuevo entre los vivos.', true: true },
+        { text: 'Corre el rumor de que, si cruzas el cerco recitando el hechizo al revés, los muertos pasarán a tu lado sin verte.', true: false },
+        { text: 'Se dice que el túnel del colegio sigue abierto bajo el colector y que por él se puede salir sin cruzar las vallas del ejército.', true: true },
       ],
     };
     return (byOrigin[state.origin] || []).map(function (r) {
@@ -534,7 +554,7 @@
     });
     if (met) vecinos += Math.round((trustAvg / met - 45) / 10);
     var militares = (state.flags.oficialTeDebe ? 2 : 0) - (state.stats.robaste.some(function (x) { return /cerco|vehículo/.test(x); }) ? 3 : 0);
-    function label(v) { return v >= 4 ? 'te deben favores' : v >= 1 ? 'hablan bien de ti' : v <= -4 ? 'te tienen marcado' : v <= -1 ? 'desconfían de ti' : 'ni fu ni fa'; }
+    function label(v) { return v >= 4 ? 'te deben favores' : v >= 1 ? 'hablan bien de ti' : v <= -4 ? 'te tienen marcado' : v <= -1 ? 'desconfían de ti' : 'aún no saben qué pensar de ti'; }
     return { vecinos: vecinos, militares: militares,
       vecinosLabel: label(vecinos), militaresLabel: label(militares) };
   }
@@ -544,11 +564,11 @@
     if (state.pending.some(function (x) { return x.key === key; })) return;
     if (kind === 'ayudaste') {
       state.pending.push({ key: key, day: state.day + 1, kind: kind, what: what,
-        text: 'Consecuencia retardada: porque ayudaste (' + what + '), hoy alguien te devuelve el favor sin hacer ruido: comida, vendas y un «gracias» que vale más que todo eso.',
+        text: 'Al amanecer descubres que el favor que hiciste (' + what + ') ha vuelto en silencio, porque alguien ha dejado comida y vendas junto a tu puerta con una nota que solo dice «gracias».',
         effects: [['item', 'comida'], ['item', 'vendas'], ['fear', -6]] });
     } else if (kind === 'robaste') {
       state.pending.push({ key: key, day: state.day + 1, kind: kind, what: what,
-        text: 'Consecuencia retardada: lo de ' + what + ' ya se sabe en el barrio. Hoy las miradas duran un segundo más y una puerta que ayer se abría, hoy no.',
+        text: 'Al amanecer notas que lo de ' + what + ' ya se sabe en todo el barrio, porque las miradas duran un segundo más de lo normal y una puerta que ayer se abría hoy permanece cerrada.',
         effects: [['fear', 8]] });
     }
   }
@@ -582,7 +602,7 @@
       health: 100, fear: 10, tired: 15,
       items: [], flags: {}, clues: [], log: [],
       npcs: {}, places: {}, clocks: { infeccion: 0, cerco: 0, horda: 0 },
-      companion: null, place: def.startPlace, sceneId: def.startScene, outcome: null, pendingOutcome: null, prevOutcome: null,
+      companion: null, place: def.startPlace, sceneId: def.startScene, outcome: null, pendingOutcome: null, prevOutcome: null, prevScene: null, chapterSeenDay: null,
       returnTo: null, ending: null, dead: false, finished: false,
       stats: { ayudaste: [], robaste: [], promesas: [], combates: 0, escenas: 0, decisiones: [],
         companionHelps: 0, lastHelp: null },
@@ -617,7 +637,7 @@
     if (!ef) return;
     var k = ef[0];
     if (k === 'flag') state.flags[ef[1]] = ef.length > 2 ? ef[2] : true;
-    else if (k === 'item') { if (!state.items.includes(ef[1])) { state.items.push(ef[1]); addLog(state, 'info', 'Guardas en la mochila: ' + itemName(state, ef[1]).toLowerCase() + '.'); } }
+    else if (k === 'item') { if (!state.items.includes(ef[1])) { state.items.push(ef[1]); addLog(state, 'info', 'Guardas ' + itemName(state, ef[1]).toLowerCase() + ' en la mochila, con el cuidado de quien sabe que cualquier objeto puede marcar la diferencia entre salir o quedarse.'); } }
     else if (k === 'removeItem') state.items = state.items.filter(function (i) { return i !== ef[1]; });
     else if (k === 'trust') { var n = state.npcs[ef[1]]; if (n) { n.trust = clamp(n.trust + ef[2], 0, 100); addLog(state, 'mech', 'Confianza de ' + npcName(state, ef[1]) + ' ' + (ef[2] >= 0 ? '+' : '') + ef[2] + ' → ' + n.trust + '.'); } }
     else if (k === 'fear') { var d = ef[1] > 0 && hasTag(state, 'calma') && state.traits.includes('sangre_fria') ? Math.ceil(ef[1] / 2) : ef[1]; state.fear = clamp(state.fear + d, 0, 100); addLog(state, 'mech', 'Miedo ' + (d >= 0 ? '+' : '') + d + ' → ' + state.fear + (d !== ef[1] ? ' (sangre fría: era +' + ef[1] + ')' : '') + '.'); }
@@ -627,7 +647,7 @@
     else if (k === 'clock') { state.clocks[ef[1]] = (state.clocks[ef[1]] || 0) + ef[2]; addLog(state, 'mech', 'Reloj «' + ef[1] + '» +' + ef[2] + ' → ' + state.clocks[ef[1]] + '.'); }
     else if (k === 'clue') { if (!state.clues.includes(ef[1])) { state.clues.push(ef[1]); addLog(state, 'mech', 'Indicio del origen registrado: ' + ef[1] + ' (' + state.clues.length + ' en total).'); } }
     else if (k === 'npcStage') { if (state.npcs[ef[1]]) state.npcs[ef[1]].stage = ef[2]; }
-    else if (k === 'npcAlive') { if (state.npcs[ef[1]]) { state.npcs[ef[1]].alive = !!ef[2]; if (!ef[2]) addLog(state, 'danger', npcName(state, ef[1]) + ' ha muerto.'); } }
+    else if (k === 'npcAlive') { if (state.npcs[ef[1]]) { state.npcs[ef[1]].alive = !!ef[2]; if (!ef[2]) addLog(state, 'danger', npcName(state, ef[1]) + ' ha muerto, y el silencio que deja atrás pesa más que los gemidos que se oyen en la calle.'); } }
     else if (k === 'npcInfected') { if (state.npcs[ef[1]]) state.npcs[ef[1]].infected = !!ef[2]; }
     else if (k === 'met') { if (state.npcs[ef[1]]) state.npcs[ef[1]].met = true; }
     else if (k === 'companion') setCompanion(state, ef[1]);
@@ -648,14 +668,14 @@
 
   function setCompanion(state, npcId) {
     if (state.companion && state.companion !== npcId) {
-      addLog(state, 'info', npcName(state, state.companion) + ' se queda atrás. No puedes cargar con todo el mundo, aunque quieras.');
+      addLog(state, 'info', npcName(state, state.companion) + ' se queda atrás mirándote desde la puerta, porque ni siquiera tú puedes cargar con todo el mundo cuando la horda aprieta.');
       if (state.npcs[state.companion]) state.npcs[state.companion].companion = false;
     }
     state.companion = npcId || null;
     if (npcId) { state.flags.companionSinceDay = state.day; state.flags.companionMoment = false; }
     if (npcId && state.npcs[npcId]) {
       state.npcs[npcId].companion = true; state.npcs[npcId].met = true;
-      addLog(state, 'info', npcName(state, npcId) + ' se queda a tu lado. A partir de ahora, lo que pase os pasa a los dos.');
+      addLog(state, 'info', npcName(state, npcId) + ' se queda a tu lado y ajusta el paso al tuyo, porque a partir de ahora lo que os pase a uno os pasará a los dos.');
     }
   }
 
@@ -688,19 +708,18 @@
       title: 'Un momento con ' + c.name, place: state.place,
       art: { priority: 'npc', actors: state.companion ? [state.companion] : [], ono: null,
         bubble: '¿Tienes un minuto? Es importante.' },
-      text: c.name + ' te aparta un momento del ruido y de los planes. «Antes de que esto siga», dice, «tengo algo pendiente: ' +
-        c.hook + '. No te lo pido como estrategia. Te lo pido como persona.» No es el plan de escape ni la cura: es lo que le queda a ' +
-        c.name + ' de su vida de antes, y te lo está confiando a ti.',
+      text: c.name + ' te aparta un momento del ruido, de los planes y del olor a humo que se pega a la ropa. —Antes de que esto siga tengo algo pendiente: ' +
+        c.hook + '. No te lo pido como estrategia, te lo pido como persona.\n\nNo forma parte del plan de escape ni de ninguna cura, pero es lo último que le queda de su vida de antes, y ha decidido confiártelo a ti.',
       options: [
         { id: 'companero_ayudar', label: 'Ayudarle con eso, aunque cueste tiempo', cost: 2, goto: '__return__',
           effects: [['flag', 'companionMoment'], ['fear', -8],
-            ['log', 'narr', 'Lo hacéis juntos, sin prisa y sin testigos. ' + c.name + ' respira como no respiraba desde el día 0. «Vale. Ahora sí: a por tu final, que también es el mío.»']] },
+            ['log', 'narr', 'Lo hacéis juntos, sin prisa y sin testigos, mientras la ciudad contiene la respiración al otro lado de la puerta. ' + c.name + ' respira como no respiraba desde el día 0 y te dice: «Vale, ahora sí, a por tu final, que también es el mío».']] },
         { id: 'companero_escuchar', label: 'Escucharle y prometerle que, si salís, lo haréis', cost: 1, goto: '__return__',
           effects: [['flag', 'companionMoment'], ['stat', 'promesas', 'lo pendiente de ' + c.name], ['fear', -4],
-            ['log', 'narr', '«Prometido queda», dice ' + c.name + '. Y en esta ciudad, una promesa apuntada vale como una barricada.']] },
+            ['log', 'narr', '—Prometido queda —dice ' + c.name + ', y en una ciudad cercada por el ejército y recorrida por la horda, una promesa sincera puede sostener tanto como una barricada.']] },
         { id: 'companero_posponer', label: 'Posponerlo: primero sobrevivir', cost: 1, goto: '__return__',
           effects: [['flag', 'companionMoment'], ['fear', 6],
-            ['log', 'narr', c.name + ' asiente demasiado rápido. «Claro. Primero sobrevivir.» Lo dice como quien guarda algo en un cajón que ya no abrirá.']] },
+            ['log', 'narr', c.name + ' asiente demasiado rápido y murmura: «Claro, primero sobrevivir». Lo dice como quien guarda algo querido en un cajón que sabe que ya no volverá a abrir.']] },
       ],
     };
   }
@@ -722,6 +741,18 @@
   // se retiran tras el primer uso del día (descansar, si estás agotado, no).
   var REPEAT_LIMIT = { sopa_bar: 1, observar_fragmento: 1, observar_ciudad: 1,
     mirar_bosque_cerco: 1, descansar: 1, descansar_caseta: 1, descansar_colegio: 1 };
+  // Primera frase de una descripción: sirve de resumen cuando sigues en
+  // el mismo sitio y repetir la escena entera solo arrastraría la anterior.
+  function firstSentence(text) {
+    var clean = String(text || '').replace(/\s+/g, ' ').trim();
+    var m = clean.match(/^[^.!?…]+[.!?…]+[»”"]?/);
+    return m ? m[0].trim() : clean;
+  }
+  function rememberScene(state, scene) {
+    if (!scene) return;
+    state.prevScene = { id: scene.id, title: scene.title,
+      text: scene.sceneText || scene.text || '' };
+  }
   function currentScene(state) {
     var sc = sceneDef(state, state.sceneId);
     var text = typeof sc.text === 'function' ? sc.text(state) : sc.text;
@@ -776,12 +807,22 @@
       if (art.priority === 'estancia' && c.placeImage) art.image = c.placeImage;
     }
     if (art.bubble) art.bubble = narrate(state, art.bubble);
+    var sceneText = narrate(state, text) + (variantLine ? '\n\n' + variantLine : '');
+    var sameScene = !!(state.prevScene && state.prevScene.id === state.sceneId && state.outcome);
+    // La consecuencia y la escena vigente van separadas: mezclarlas hacía
+    // que la descripción arrastrara la anterior. Si sigues en el mismo
+    // sitio, la escena se resume en su primera frase y el texto completo
+    // queda en el bloque «Antes», en gris, para quien quiera releerlo.
+    var displayText = sameScene ? firstSentence(sceneText) : sceneText;
     return {
       id: state.sceneId,
       title: narrate(state, typeof sc.title === 'function' ? sc.title(state) : sc.title),
-      text: (state.outcome ? state.outcome + '\n\n' : '') + narrate(state, text) +
-        (variantLine ? '\n\n' + variantLine : ''),
+      text: displayText,
+      sceneText: sceneText,
       outcome: state.outcome || null,
+      previous: state.prevScene && (state.outcome || state.prevScene.id !== state.sceneId)
+        ? { id: state.prevScene.id, title: state.prevScene.title, text: state.prevScene.text } : null,
+      chapter: chapterOf(state),
       art: art,
       options: opts.map(function (o, i) {
         return { index: i, id: o.id || ('opt' + i), label: narrate(state, o.label),
@@ -864,11 +905,11 @@
   }
   function outcomeFallback(opt) {
     var id = opt.id || '';
-    if (id.indexOf('registrar_') === 0) return 'Revuelves cajones y estanterías. Lo que merecía la pena ya lo llevas encima; seguir haciendo ruido aquí no compensa.';
-    if (id === 'descansar') return 'Descansas un rato. El cuerpo afloja, la respiración se ordena y la ciudad sigue moviéndose sin ti.';
-    if (id.indexOf('barricar') === 0) return 'Barricas la puerta. El martilleo se oye en todo el bloque, pero dormir detrás de tablones es otra cosa.';
-    if (id.indexOf('observar') === 0) return 'Observas con calma. Nada nuevo que no supieras ya, pero confirmarlo también es información.';
-    return 'Lo haces. A simple vista nada cambia, pero el tiempo ha pasado y eso también es una consecuencia.';
+    if (id.indexOf('registrar_') === 0) return 'Revuelves cajones y estanterías con las manos temblando, pero lo que merecía la pena ya lo llevas encima y seguir haciendo ruido solo serviría para llamar a la horda.';
+    if (id === 'descansar') return 'Descansas un rato con la espalda contra la pared, escuchando cómo la ciudad cercada sigue moviéndose sin ti entre gemidos lejanos y sirenas que ya no vienen.';
+    if (id.indexOf('barricar') === 0) return 'Barricas la puerta tablón a tablón, consciente de que el martilleo se oye en todo el bloque, pero también de que dormir detrás de una barricada es otra cosa.';
+    if (id.indexOf('observar') === 0) return 'Observas la calle con calma, contando sombras y escuchando el arrastre de la carne muerta, y aunque no descubres nada nuevo, confirmar que sigue ahí también es información.';
+    return 'Lo haces y, a simple vista, nada cambia en la habitación, pero el tiempo ha pasado y en una ciudad que se pudre eso también es una consecuencia.';
   }
   function setOutcome(state, beforeSet, fallback, extraLines) {
     var lines = (extraLines || []).concat(outcomeLines(state, beforeSet));
@@ -876,7 +917,7 @@
     // Repetir la misma decisión no debe dejar el texto idéntico:
     // se nota que el tiempo ha pasado otra vez.
     if (state.outcome && state.outcome === state.prevOutcome && !state.finished) {
-      state.outcome += '\n\nOtra vez. Fuera, la luz ya no es la misma y la ciudad no ha esperado.';
+      state.outcome += '\n\nLo repites una vez más, pero fuera la luz ya no es la misma y la ciudad, cercada y hambrienta, no ha esperado a que terminaras.';
     }
   }
 
@@ -888,6 +929,7 @@
     if (!opt) throw new Error('Opción inválida');
     var cost = optionCost(state, opt);
     var beforeSceneId = state.sceneId;
+    rememberScene(state, cur);
     var beforeSet = new Set(state.log);
     state.prevOutcome = state.outcome;
     state.outcome = null; state.pendingOutcome = null;
@@ -925,8 +967,8 @@
       state.sinceCombat = 0;
       var warned = riskBefore.exact;
       addLog(state, 'danger', warned
-        ? 'Lo viste venir: señales claras, y aun así no bastó. Te ha olido.'
-        : 'Sin aviso: el ruido te ha delatado y algo sale de las sombras.');
+        ? 'Lo habías visto venir en las señales —el silencio de los pájaros, el hedor dulzón, una sombra que no encajaba—, pero aun así no ha bastado, porque el muerto ya te ha olido.'
+        : 'No ha habido aviso que valga: el ruido te ha delatado y algo sale de las sombras con las manos por delante y la boca abierta.');
       if (warned) state.fear = clamp(state.fear - 4, 0, 100);
       enterScene(state, 'encuentro');
       setOutcome(state, beforeSet, null, helpLine ? [helpLine] : []);
@@ -959,7 +1001,7 @@
         ['amanecer_final', 'sintesis', 'final_cura', 'final'].indexOf(goto) < 0) {
       state.returnTo = goto || state.sceneId;
       state.sinceCombat = 0; // huir también cuenta: sin bucle de encuentros
-      addLog(state, 'danger', 'La calle lleva demasiado rato en silencio. Algo te ha olido.');
+      addLog(state, 'danger', 'La calle lleva demasiado rato en silencio, ese silencio espeso que precede a los gemidos, y de pronto entiendes que algo te ha olido.');
       enterScene(state, 'encuentro');
       return { scene: currentScene(state) };
     }
@@ -1253,14 +1295,14 @@
     // Consecuencias genéricas; la escena afina con sus goto por resultado.
     var spec = combat.spec;
     if (outcome.result === 'derrota') {
-      applyEffects(state, spec.loseEffects || [['health', -18, 'El zombi te alcanzó.'], ['fear', 12]]);
+      applyEffects(state, spec.loseEffects || [['health', -18, 'El zombi te alcanzó antes de que pudieras apartarte y sus manos frías se cerraron sobre ti.'], ['fear', 12]]);
     } else if (outcome.result === 'parcial') {
       applyEffects(state, spec.partialEffects || [['fear', 6]]);
     } else {
       applyEffects(state, spec.winEffects || [['fear', -4]]);
     }
     if (second) applyEffects(state, (spec.secondEffects || {})[second.id] || []);
-    if (threatWins && main) applyEffects(state, [['fear', 6], ['log', 'danger', 'Aun así, la amenaza era alta: sales tocado del encuentro.']]);
+    if (threatWins && main) applyEffects(state, [['fear', 6], ['log', 'danger', 'Aun así, la amenaza era tan alta que sales tocado del encuentro, con el corazón golpeándote las costillas y el hedor del muerto pegado a la ropa.']]);
     if (spec.noisePlace) applyEffect(state, ['noise', spec.noisePlace, spec.noise || 2]);
     if (main && main.id === 'disparo') {
       if (state.items.includes('balas')) applyEffect(state, ['log', 'mech', 'Gastas una bala. Ruido de disparo: el barrio lo ha oído.']);
@@ -1274,9 +1316,9 @@
     }
     var moved = moveTo(state, goto);
     setOutcome(state, beforeSet,
-      outcome.result === 'victoria' ? 'Sales del encuentro entero. El corazón tarda en enterarse.' :
-      outcome.result === 'parcial' ? 'Sales de esta, tocado. No es una victoria: es una prórroga.' :
-      'Te alcanza. Sales como puedes, que ya es decir.', pending);
+      outcome.result === 'victoria' ? 'Sales del encuentro entero, aunque el corazón tarda un rato en enterarse de que el peligro ya ha pasado.' :
+      outcome.result === 'parcial' ? 'Sales de esta tocado y sin aliento, porque no ha sido una victoria, sino una prórroga que la horda te ha concedido sin querer.' :
+      'El muerto te alcanza y sales como puedes, arañado y temblando, que en esta ciudad ya es decir mucho.', pending);
     return { outcome: outcome, scene: currentScene(state) };
   }
 
@@ -1284,34 +1326,48 @@
     if (state.finished) return;
     state.dead = true; state.finished = true;
     state.ending = { id: 'muerte', title: 'Última página', cause: cause };
-    addLog(state, 'danger', 'Mueres el día ' + state.day + '. ' + cause);
+    addLog(state, 'danger', 'Mueres el día ' + state.day + ', mientras la ciudad sigue gimiendo al otro lado de las barricadas. ' + cause);
     state.sceneId = 'final';
   }
   function finish(state, ending) {
     state.finished = true;
     state.ending = ending;
-    addLog(state, 'info', 'Desenlace: ' + ending.title + '.');
+    addLog(state, 'info', 'La historia llega a su desenlace: ' + ending.title + ', y la ciudad, por fin, guarda un silencio distinto.');
     state.sceneId = 'final';
   }
   function summary(state) {
     var def = originDef(state);
     var lines = [];
-    lines.push('Sobreviviste ' + state.day + ' día(s) como ' + PROFESSIONS[state.profession].name.toLowerCase() + '.');
-    if (state.stats.ayudaste.length) lines.push('Ayudaste a: ' + state.stats.ayudaste.join(', ') + '.');
-    if (state.stats.robaste.length) lines.push('Robaste o forzaste: ' + state.stats.robaste.join(', ') + '. El barrio lo recuerda.');
-    if (state.companion) lines.push('A tu lado, hasta el final: ' + npcName(state, state.companion) +
-      (state.stats.companionHelps ? ', que te echó una mano ' + state.stats.companionHelps + ' veces por el camino.' : '.'));
-    if (state.bond && BONDS[state.bond]) lines.push('Y en tu cabeza, hasta el final: ' + BONDS[state.bond].name.toLowerCase() + '.');
+    lines.push(state.dead
+      ? 'Tu historia se apagó el día ' + state.day + ', cuando la ciudad cercada ya olía a humo, a lejía y a carne muerta.'
+      : 'Sobreviviste ' + state.day + ' días como ' + PROFESSIONS[state.profession].name.toLowerCase() +
+        ', cruzando calles donde la horda aprendía tu olor y durmiendo detrás de barricadas que crujían en la oscuridad.');
+    if (state.stats.ayudaste.length) lines.push('Por el camino ayudaste a quien pudiste (' + state.stats.ayudaste.join(', ') +
+      '), y en una ciudad que se desmoronaba eso también fue una forma de resistir.');
+    if (state.stats.robaste.length) lines.push('También robaste o forzaste lo que necesitaste (' + state.stats.robaste.join(', ') +
+      '), y el barrio, que lo recuerda todo, aprendió a mirarte de otra manera.');
+    if (state.companion) lines.push('A tu lado, hasta el final, caminó ' + npcName(state, state.companion) +
+      (state.stats.companionHelps ? ', que te echó una mano ' + state.stats.companionHelps +
+        ' veces entre registros, negociaciones, guardias nocturnas y manos que se cerraban sobre ti.' : '.'));
+    if (state.bond && BONDS[state.bond]) lines.push('Y en tu cabeza, hasta el último amanecer, siguió presente ' +
+      BONDS[state.bond].name.toLowerCase() + ', como una promesa que ni el cerco consiguió callar.');
     var rep = reputation(state);
-    lines.push('En el barrio, al final, ' + rep.vecinosLabel + '; en el cerco, ' + rep.militaresLabel + '.');
-    lines.push(state.clues.length ? 'Fuiste juntando señales hasta que el dibujo se vio entero.' : 'Nunca llegaste a juntar las señales del todo.');
-    lines.push('El origen era: ' + (def.name || state.origin) + '.');
+    lines.push('Al final, en el barrio ' + rep.vecinosLabel + ', mientras que en el cerco los militares ' + rep.militaresLabel + '.');
+    lines.push(state.clues.length
+      ? 'Fuiste juntando señales —campanas, rumores, hedores y silencios— hasta que el dibujo del origen se vio entero.'
+      : 'Nunca llegaste a juntar todas las señales, y la ciudad se guardó parte de su secreto hasta el final.');
+    lines.push('El origen de todo aquello era, como sospechabas demasiado tarde, ' + (def.name || state.origin) + '.');
     var dec = state.stats.decisiones || [];
-    if (dec.length) lines.push('Decisiones que te trajeron aquí: ' +
-      dec.slice(-5).map(function (d) { return 'día ' + d.day + ', «' + d.label + '»'; }).join('; ') + '.');
+    if (dec.length) lines.push('Las decisiones que te trajeron hasta aquí fueron estas: ' +
+      dec.slice(-5).map(function (d) { return 'el día ' + d.day + ' elegiste «' + d.label + '»'; }).join('; ') + '.');
     Object.keys(def.npcs).forEach(function (id) {
       var n = state.npcs[id];
-      if (n.met) lines.push(npcName(state, id) + ': ' + (!n.alive ? 'murió' : n.infected ? 'quedó infectado/a' : 'seguía en pie') + '.');
+      if (!n.met) return;
+      lines.push(!n.alive
+        ? npcName(state, id) + ' murió por el camino, y su ausencia siguió caminando contigo mucho después de que dejaras de nombrarla.'
+        : n.infected
+          ? npcName(state, id) + ' quedó infectado, atrapado entre la persona que fue y el gemido que empezaba a salirle de la garganta.'
+          : npcName(state, id) + ' seguía en pie al final, con la mirada cansada de quien ha visto a la horda pasar demasiado cerca.');
     });
     return lines.map(function (l) { return narrate(state, l); });
   }
@@ -1354,6 +1410,8 @@
     if (s.outcome === undefined) s.outcome = null;
     if (s.pendingOutcome === undefined) s.pendingOutcome = null;
     if (s.prevOutcome === undefined) s.prevOutcome = null;
+    if (s.prevScene === undefined) s.prevScene = null;
+    if (s.chapterSeenDay === undefined) s.chapterSeenDay = null;
     if (s.sinceCombat === undefined) s.sinceCombat = 0;
     if (s.stats && !s.stats.decisiones) s.stats.decisiones = [];
     if (!s.pending) s.pending = [];
@@ -1376,6 +1434,10 @@
       });
       if (Array.isArray(s.pendingOutcome)) {
         s.pendingOutcome = s.pendingOutcome.map(function (l) { return narrate(s, l); });
+      }
+      if (s.prevScene) {
+        if (s.prevScene.title) s.prevScene.title = narrate(s, s.prevScene.title);
+        if (s.prevScene.text) s.prevScene.text = narrate(s, s.prevScene.text);
       }
       if (s.stats && typeof s.stats.lastHelp === 'string') {
         s.stats.lastHelp = narrate(s, s.stats.lastHelp);
@@ -1400,7 +1462,7 @@
     npcName: npcName, placeName: placeName, itemName: itemName, diary: diary,
     BONDS: BONDS, ROLE_VARIANTS: ROLE_VARIANTS, narrate: narrate, castOf: castOf,
     firstName: firstName, companionInfo: companionInfo, optionIcon: optionIcon,
-    optionRisk: optionRisk, RISK_PROB: RISK_PROB, reputation: reputation,
+    optionRisk: optionRisk, RISK_PROB: RISK_PROB, reputation: reputation, chapterOf: chapterOf, CHAPTERS: CHAPTERS,
   };
   root.QueVienen4 = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
