@@ -79,7 +79,13 @@
       : s.origin === 'meteorito' ? ['datos', 'fragmento']
       : ['grimorio', 'transcripcion'];
     for (var i = 0; i < candidatos.length; i++) {
-      if (s.items.includes(candidatos[i])) return candidatos[i];
+      var id = candidatos[i];
+      if (!s.items.includes(id)) continue;
+      // Un cuaderno ilegible o una muestra estropeada ya no prueban nada
+      // ante un parte: el oficial los miraría y negaría despacio.
+      if (id === 'cuaderno' && s.flags.cuadernoDanado) continue;
+      if (id === 'muestra' && s.flags.muestraDanada) continue;
+      return id;
     }
     return null;
   }
@@ -636,7 +642,7 @@
         var tardiaPendiente = routeTardia(s, 'militares') && !prepared(s, 'favorPatrulla');
         if (sabeOrigen(s, 3)) {
           var req = {}; req[concepto] = 3;
-          o.push({ id: 'entregar_conocimiento', label: 'Contarle todo lo que has comprendido, entero y sin adornarlo', cost: 0, goto: 'final',
+          o.push({ id: 'entregar_conocimiento', label: 'Contarle todo lo que has comprendido y cruzar sin volver', cost: 0, goto: 'final',
             requiresKnowledge: req,
             blockedWhen: function (st) {
               return routeTardia(st, 'militares') && !prepared(st, 'favorPatrulla')
@@ -647,8 +653,10 @@
         }
         if (objeto && sabeOrigen(s, 2)) {
           var motO = motivacionObjeto(s, objeto);
+          var reqO = {}; reqO[concepto] = 2;
           o.push({ id: 'entregar_objeto', label: 'Entregarle ' + nombreObjeto(s, objeto).charAt(0).toLowerCase() + nombreObjeto(s, objeto).slice(1) +
-            ' a cambio de paso' + (motO ? ' ' + motO.costeCorto : ''), cost: 0, goto: 'final',
+            ' y cruzar sin volver' + (motO ? ' ' + motO.costeCorto : ''), cost: 0, goto: 'final',
+            requiresKnowledge: reqO,
             blockedWhen: function (st) {
               return routeTardia(st, 'militares') && !prepared(st, 'favorPatrulla')
                 ? 'El oficial aún no te escucha: antes la patrulla tiene que deberte un favor.' : null;
@@ -657,7 +665,7 @@
               ['finish', { id: 'militares', title: 'Paso a cambio de la prueba', cause: motO ? motO.final : 'Entregaste la prueba que llevabas en la mochila y el oficial, al verla, dejó de negociar. La valla se abrió para ti, aunque doliera soltarla.' }]] });
         }
         if (tienePase(s)) {
-          o.push({ id: 'usar_pase', label: 'Enseñar el pase y cobrar la deuda del oficial', cost: 0, goto: 'final',
+          o.push({ id: 'usar_pase', label: 'Enseñar el pase, cobrar la deuda y cruzar sin volver', cost: 0, goto: 'final',
             blockedWhen: function (st) {
               return routeTardia(st, 'militares') && !prepared(st, 'favorPatrulla')
                 ? 'El oficial aún no te escucha: antes la patrulla tiene que deberte un favor.' : null;
@@ -684,7 +692,7 @@
             },
             effects: [['place', 'mercado']] });
         }
-        if (s.day < 7 && falta.length) o.push({ id: 'volver_barrio_trato', label: 'Alejarte de la valla y seguir preparándote', cost: 1, goto: 'barrio',
+        if (s.day < 7) o.push({ id: 'volver_barrio_trato', label: 'Alejarte de la valla sin cerrar el trato', cost: 1, goto: 'barrio',
           effects: [['place', 'barrio']] });
         if (s.day >= 7 && falta.length) o.push({ id: 'quedarse_tras_trato', label: 'Quedarte con los tuyos tras la barricada', cost: 0, goto: 'final',
           effects: [['finish', { id: 'quedarse', title: 'Quedarse', cause: 'Sin trato que cerrar en la valla, elegiste quedarte con los tuyos hasta el final, tras la barricada y con los nombres de siempre a tu lado.' }]] });

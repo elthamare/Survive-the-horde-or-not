@@ -139,6 +139,27 @@ for (const [origin, know, items] of [
     origin + ' ' + items[0] + ' no vale como prueba');
 }
 
+// Alejarse de la valla siempre es posible antes del amanecer final, y
+// una prueba dañada no compra paso.
+{
+  const s = trato('laboratorio', { verdad: 2, elena: 2, militares: 1 }, ['cuaderno']);
+  const sc = E.currentScene(s);
+  ok(sc.options.some(o => o.id === 'volver_barrio_trato' && !o.blocked),
+    'con el trato listo también puedes alejarte sin cerrarlo');
+  const entrega = sc.options.find(o => o.id === 'entregar_objeto');
+  ok(entrega.requiresKnowledge && entrega.requiresKnowledge.verdad === 2,
+    'entregar la prueba declara el conocimiento que exige');
+  ok(/cruzar sin volver/.test(entrega.label), 'la etiqueta telegrafía la irreversibilidad');
+  const danado = trato('laboratorio', { verdad: 2, elena: 2, militares: 1 }, ['cuaderno']);
+  danado.flags.cuadernoDanado = true;
+  ok(!E.currentScene(danado).options.some(o => o.id === 'entregar_objeto'),
+    'un cuaderno ilegible no vale como prueba');
+  const muestra = trato('laboratorio', { verdad: 2, militares: 1 }, ['muestra']);
+  muestra.flags.muestraDanada = true;
+  ok(!E.currentScene(muestra).options.some(o => o.id === 'entregar_objeto'),
+    'una muestra estropeada no vale como prueba');
+}
+
 // Muerte: también hay log completo, con el combate y el desenlace.
 {
   const s = fresh('grimorio');
@@ -181,7 +202,7 @@ for (const [origin, know, items] of [
     'la UI copia y tiene cuadro seleccionable de reserva');
   ok(game.includes('qv4-last-log'), 'el log sobrevive al borrado del save final');
   ok(index.includes('btn-last-log'), 'la portada permite recuperar el último log');
-  ok(/v=54/.test(index), 'la build sube la caché a v54');
+  ok(/v=55/.test(index), 'la build sube la caché a v55');
 }
 
 console.log('log.test.js: ' + n + ' comprobaciones OK');
