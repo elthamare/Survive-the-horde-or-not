@@ -178,10 +178,10 @@
     options: [
       { id: 'escuchar', label: 'Escuchar la radio hasta que digan algo de verdad', cost: 1, goto: 'calle',
         effects: [['clue', 'La locución oficial sobre la planta se cortaba a mitad de frase, como si alguien hubiera apagado el micrófono.'], ['item', 'radio'], ['place', 'calle'],
-          ['log', 'info', 'La locución vuelve a empezar, palabra por palabra, con la misma tos grabada al fondo; a la segunda vez ya ni siquiera fingen que alguien esté hablando en directo.']] },
+          ['log', 'info', 'La locución vuelve a empezar, palabra por palabra, con la misma tos grabada al fondo; a la segunda vez ya ni siquiera fingen que alguien esté hablando en directo. Con la radio en la mochila y el café frío en la mesa, sales a la calle a verlo con tus propios ojos.']] },
       { id: 'ventana', label: 'Mirar por la ventana: contar furgonetas', cost: 1, goto: 'calle',
         effects: [['clue', 'Varias furgonetas sin rotular recorrían el barrio camino del polígono.'], ['place', 'calle'],
-          ['log', 'info', 'Cuentas tres furgonetas en diez minutos, todas sin rotular y todas mirando hacia el polígono; una de ellas lleva el logotipo tapado con cinta adhesiva, como si alguien hubiera querido borrar su nombre con prisa.']] },
+          ['log', 'info', 'Cuentas tres furgonetas en diez minutos, todas sin rotular y todas mirando hacia el polígono; una de ellas lleva el logotipo tapado con cinta adhesiva, como si alguien hubiera querido borrar su nombre con prisa. Bajas a la calle detrás de la última, sin saber todavía si la sigues o si te está llevando.']] },
       { id: 'preparar', label: 'Preparar la mochila antes de salir', cost: 1, goto: 'casa',
         effects: [['item', 'reloj'], ['item', 'linterna'], ['log', 'info', 'Guardas el reloj, la linterna y una botella de agua con las manías ordenadas de una persona normal, aunque ya sospechas que la normalidad tiene las horas contadas.']] },
       { id: 'salir', label: 'Salir a la calle como si fuera un día normal', cost: 1, goto: 'calle',
@@ -277,7 +277,9 @@
     title: 'Farmacia de Lucía', place: 'farmacia',
     art: function (s) {
       return { priority: 'npc', actors: ['lucia'], ono: '¡CLANC!',
-        bubble: s.day === 0 ? '¿Tú también con lo de las furgonetas?' : 'No te acerques a la puerta de atrás.' };
+        bubble: s.day === 0 && !s.flags.avisasteLucia ? '¿Tú también con lo de las furgonetas?'
+        : s.day === 0 ? (s.npcs.lucia.trust >= 60 ? 'No abro la puerta de atrás. Ni por ti.' : 'Series, cariño. Estás viendo series.')
+        : 'No te acerques a la puerta de atrás.' };
     },
     text: function (s) {
       if (!s.npcs.lucia.alive) return 'La farmacia está abierta de par en par y vacía de una forma que duele mirar. La persiana cuelga arrancada de un lado, el suelo cruje bajo cristales y cajas pisoteadas, y detrás del mostrador la bata de Lucía sigue doblada con cuidado, como si fuera a volver a ponérsela. Nadie va a volver.';
@@ -304,9 +306,9 @@
             bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { tag: 'percepcion', value: 6, label: 'detalles que solo tú oíste' }],
             successGoto: 'farmacia', failGoto: 'farmacia',
             successEffects: [['met', 'lucia'], ['flag', 'avisasteLucia'], ['know', 'verdad', 1], ['trust', 'lucia', 20], ['stat', 'ayudaste', 'Lucía'],
-              ['log', 'narr', 'Lucía se ríe por inercia y la risa se le muere a mitad de camino. «Andrés me dijo que, si pasaba algo en la planta, no abriera nunca la puerta de atrás», confiesa. «Pensé que era una de esas bromas macabras que hacen allí dentro».']],
+              ['log', 'narr', 'Cuando le cuentas lo de las furgonetas sin rotular y la locución que se cortaba a mitad de frase, Lucía se ríe por inercia y la risa se le muere a mitad de camino. «Andrés me dijo que, si pasaba algo en la planta, no abriera nunca la puerta de atrás», confiesa, mirando hacia la trastienda. «Pensé que era una de esas bromas macabras que hacen allí dentro».']],
             failEffects: [['met', 'lucia'], ['flag', 'avisasteLucia'], ['trust', 'lucia', -5],
-              ['log', 'narr', '—Estás viendo demasiadas series, cariño —dice Lucía, y baja la persiana un palmo más, aunque no llega a cerrarla del todo.']] } });
+              ['log', 'narr', '—Estás viendo demasiadas series, cariño —dice Lucía cuando le hablas de las furgonetas, y baja la persiana un palmo más, aunque no llega a cerrarla del todo: por la rendija sigue mirando la calle, por si pasa otra.']] } });
         if (!s.items.includes('antibioticos') && !s.flags.antibioticosDados) o.push({ id: 'pedir_antibioticos', label: 'Pedirle antibióticos y contarle la verdad', cost: 1, goto: 'farmacia',
           check: { label: 'Persuasión (antibióticos)', npc: 'lucia', base: 40, threshold: 60,
             bonuses: [{ flag: 'avisasteLucia', value: 20, label: 'la avisaste ayer' }, { tag: 'persuasion', value: 12, label: 'persuasión' }, { tag: 'medicina', value: 10, label: 'sabes de qué hablas' }],

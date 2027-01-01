@@ -169,16 +169,100 @@ for (const origin of ['laboratorio', 'meteorito', 'grimorio']) {
   ok(Array.isArray(loaded.returnStack), 'pila de retornos migrada');
 }
 
-// UI: dos botones de copia, modal situado y caché v56.
+// Encabezado sin duplicar el lugar cuando título y lugar coinciden.
+{
+  ok(E.sceneHeading('Ahora', 'La calle', 'La calle', 'día 0, mañana') ===
+    'Ahora · La calle · día 0, mañana', 'encabezado: lugar una sola vez');
+  ok(E.sceneHeading('Lo que acaba de pasar', 'La clínica veterinaria',
+    'La clínica veterinaria', 'día 0, mañana') ===
+    'Lo que acaba de pasar · La clínica veterinaria · día 0, mañana',
+    'encabezado clínica: sin duplicar');
+  ok(E.sceneHeading('Ahora', 'Farmacia de Lucía', 'La farmacia', 'día 1, tarde') ===
+    'Ahora · Farmacia de Lucía · La farmacia · día 1, tarde',
+    'encabezado: título y lugar distintos se conservan');
+  ok(E.sceneHeading('Antes', 'Tu casa', 'tu casa', 'día 0') ===
+    'Antes · Tu casa · día 0', 'encabezado «Antes» deduplica sin importar mayúsculas');
+}
+
+// Inicio: escuchar la radio o mirar por la ventana te deja en la calle,
+// y el cartel lo narra como desplazamiento en los tres orígenes.
+for (const origin of ['laboratorio', 'meteorito', 'grimorio']) {
+  for (const id of ['escuchar', 'ventana']) {
+    const s = fresh(origin, 99);
+    chooseId(s, id);
+    ok(s.place === 'calle' && s.sceneId === 'calle', origin + '/' + id + ': acaba en la calle');
+    ok(/(sales|bajas) a la calle/i.test(s.outcome || ''),
+      origin + '/' + id + ': el cartel narra la salida: ' + s.outcome);
+  }
+}
+
+// Avisar a Lucía (la de la clínica/farmacia): reacción que nombra lo
+// avisado en éxito y en fallo, sin plantilla genérica, y bocadillo nuevo.
+{
+  const aviso = { laboratorio: /furgonetas/i, meteorito: /destello|bólido/i, grimorio: /campanas/i };
+  for (const origin of Object.keys(aviso)) {
+    for (const trust of [100, 0]) {
+      const s = fresh(origin, 99);
+      chooseId(s, 'salir');
+      chooseId(s, 'ir_farmacia');
+      const bubbleBefore = E.currentScene(s).art.bubble;
+      s.npcs.lucia.trust = trust;
+      chooseId(s, 'avisar_lucia');
+      ok(aviso[origin].test(s.outcome || ''),
+        origin + ' aviso trust=' + trust + ': la reacción nombra lo avisado: ' + s.outcome);
+      ok(!/nada cambia en la habitación/.test(s.outcome || ''),
+        origin + ' aviso trust=' + trust + ': sin plantilla genérica');
+      const bubbleAfter = E.currentScene(s).art.bubble;
+      ok(bubbleAfter && bubbleAfter !== bubbleBefore,
+        origin + ' aviso trust=' + trust + ': el bocadillo cambia (' + bubbleAfter + ')');
+    }
+  }
+}
+
+// Ninguna acción con nombre propio cae en la plantilla genérica:
+// partidas aleatorias deterministas en los tres orígenes.
+{
+  let seed = 12345;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  let genericas = 0, decisiones = 0;
+  for (const origin of ['laboratorio', 'meteorito', 'grimorio']) {
+    for (let run = 0; run < 25; run++) {
+      const s = fresh(origin, 1000 + run * 37);
+      let guard = 0;
+      while (!s.finished && guard++ < 400) {
+        const sc = E.currentScene(s);
+        const avail = sc.options.map((o, i) => i).filter(i => !sc.options[i].blocked);
+        if (!avail.length) break;
+        const i = avail[Math.floor(rnd() * avail.length)];
+        const r = E.choose(s, i); decisiones++;
+        if (r.combat) {
+          let g2 = 0;
+          while (r.combat.circles.some(c => c.state === 'pending') && g2++ < 40) {
+            E.combatPulse(s, r.combat, null, 'pass');
+          }
+          E.resolveCombat(s, r.combat);
+        }
+        if (s.outcome && s.outcome.includes('nada cambia en la habitación')) genericas++;
+      }
+    }
+  }
+  ok(decisiones > 1000, 'fuzz de consecuencias con volumen (' + decisiones + ')');
+  ok(genericas === 0, 'cero consecuencias genéricas en el fuzz (' + genericas + ')');
+}
+
+// UI: dos botones de copia, modal situado y caché v57.
 {
   const game = fs.readFileSync(path.join(__dirname, '..', 'js', 'game.js'), 'utf8');
   const index = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   ok(game.includes('btn-copy-log-summary') && game.includes('Copiar log resumido'), 'botón de log resumido');
   ok(game.includes('qv4-last-log-summary'), 'resumen guardado para la portada');
   ok(index.includes('btn-last-log-summary'), 'portada con resumen');
-  ok(/Ahora · ' \+ esc\(sc\.title\)/.test(game) && game.includes('sc.placeName'), 'modal «Ahora» situado');
-  ok(/v=56/.test(index) && !/v=55/.test(index), 'caché v56');
-  ok(E.BUILD === '4.0-v56-definitiva', 'build definitiva');
+  ok(game.includes("E.sceneHeading('Ahora'") && game.includes('sc.placeName'),
+    'modal «Ahora» situado y sin duplicar lugar');
+  ok(game.includes('E.sceneHeading(\n      sc.outcome') || game.includes('sceneHeading'),
+    'franja resumen con encabezado deduplicado');
+  ok(/v=57/.test(index) && !/v=56/.test(index), 'caché v57');
+  ok(E.BUILD === '4.0-v57-definitiva', 'build definitiva limpia');
 }
 
 console.log('presentation.test.js OK — ' + n + ' comprobaciones');

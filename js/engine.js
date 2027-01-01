@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
 
-  var BUILD = '4.0-v56-definitiva';
+  var BUILD = '4.0-v57-definitiva';
   var ORIGINS = {};
   function registerOrigin(def) { ORIGINS[def.id] = def; return def; }
   function originDef(state) { return ORIGINS[state.origin]; }
@@ -1006,6 +1006,21 @@
     var d = originDef(state).places[id]; if (!d) return id;
     return narrate(state, d.name);
   }
+  // Encabezado de escena sin duplicar el lugar: cuando el título de la
+  // escena y el nombre del lugar son el mismo («La calle» en La calle),
+  // se imprime una sola vez en cartel, franja resumen y modal.
+  function headingKey(x) {
+    return String(x || '').toLowerCase().normalize('NFD')
+      .replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function sceneHeading(prefix, title, place, suffix) {
+    var parts = [];
+    if (prefix) parts.push(prefix);
+    if (title) parts.push(title);
+    if (place && headingKey(place) !== headingKey(title)) parts.push(place);
+    if (suffix) parts.push(suffix);
+    return parts.join(' · ');
+  }
   function itemName(state, id) {
     var d = (originDef(state).items || {})[id];
     return d ? conceal(state, narrate(state, d.name)) : id;
@@ -1254,7 +1269,12 @@
 
   // Consecuencia visible: líneas narrativas/info/peligro que la decisión
   // añadió al log, para mostrarlas al principio del texto de escena.
-  var SYSTEM_LOG = /^(▸|—|Combate:|Salud [+-]|Desenlace:|Mueres el día|Indicio|Director|Tiempo:|Conocimiento:|Confianza de |Miedo [+-]|Cansancio [+-]|Ruido en |Registro nº|Reloj «|Hilo principal:|Persuasión|Resolución:|Círculo \d|Acciones [+-]|Intento consumido:|Duermes \(|Gastas una bala)/;
+  // Ojo: el guion largo NO es sistema en general, es diálogo («—Estás
+  // viendo demasiadas series, cariño —dice Lucía…»). Excluirlo dejaba
+  // acciones con nombre propio sin consecuencia narrada y caían en la
+  // plantilla genérica. Solo se excluye el marcador de entrada de escena
+  // «— Título (día N, fase)», que sí es sistema.
+  var SYSTEM_LOG = /^(▸|— .+ \(día \d+,|Combate:|Salud [+-]|Desenlace:|Mueres el día|Indicio|Director|Tiempo:|Conocimiento:|Confianza de |Miedo [+-]|Cansancio [+-]|Ruido en |Registro nº|Reloj «|Hilo principal:|Persuasión|Resolución:|Círculo \d|Acciones [+-]|Intento consumido:|Duermes \(|Gastas una bala)/;
   function outcomeLines(state, beforeSet) {
     var lines = state.log.filter(function (e) {
       if (beforeSet.has(e) || SYSTEM_LOG.test(e.text)) return false;
@@ -1311,13 +1331,20 @@
     }
     return null;
   }
-  function outcomeFallback(opt) {
+  function outcomeFallback(state, opt) {
     var id = opt.id || '';
     if (id.indexOf('registrar_') === 0) return 'Revuelves cajones y estanterías con las manos temblando, pero lo que merecía la pena ya lo llevas encima y seguir haciendo ruido solo serviría para llamar a la horda.';
-    if (id === 'descansar') return 'Descansas un rato con la espalda contra la pared, escuchando cómo la ciudad cercada sigue moviéndose sin ti entre gemidos lejanos y sirenas que ya no vienen.';
+    if (id.indexOf('descansar') === 0) return 'Descansas un rato con la espalda contra la pared, escuchando cómo la ciudad cercada sigue moviéndose sin ti entre gemidos lejanos y sirenas que ya no vienen.';
     if (id.indexOf('barricar') === 0) return 'Barricas la puerta tablón a tablón, consciente de que el martilleo se oye en todo el bloque, pero también de que dormir detrás de una barricada es otra cosa.';
     if (id.indexOf('observar') === 0) return 'Observas la calle con calma, contando sombras y escuchando el arrastre de la carne muerta, y aunque no descubres nada nuevo, confirmar que sigue ahí también es información.';
-    return 'Lo haces y, a simple vista, nada cambia en la habitación, pero el tiempo ha pasado y en una ciudad que se pudre eso también es una consecuencia.';
+    // Última red, nunca plantilla ciega: nombra la acción elegida y el
+    // lugar real. Una acción con nombre propio debe traer su consecuencia
+    // narrada en el contenido; si alguna se escapa, esto al menos cuenta
+    // qué hiciste y dónde, no que «nada cambia en la habitación».
+    var label = narrate(state, opt.label || 'seguir');
+    label = label.charAt(0).toLowerCase() + label.slice(1);
+    return 'Te decides a ' + label + ', y en ' + placePhrase(state, state.place) +
+      ' el tiempo pasa de otra manera desde que lo has hecho, aunque la ciudad cercada no se detenga a celebrarlo.';
   }
   function setOutcome(state, beforeSet, fallback, extraLines, afterLines) {
     var lines = (extraLines || []).concat(outcomeLines(state, beforeSet))
@@ -1429,7 +1456,7 @@
     // situarte en un sitio sin que el cartel explique cómo llegaste.
     var disp = displacementLine(state, moved, beforePlace, goto);
     setOutcome(state, beforeSet,
-      state.sceneId === beforeSceneId ? outcomeFallback(opt) : null,
+      state.sceneId === beforeSceneId ? outcomeFallback(state, opt) : null,
       helpLine ? [helpLine] : [], disp ? [disp] : []);
     traceFinish(state, traceEvent, beforeSnap, beforeSet,
       { result: state.finished ? 'final' : 'escena', goto: goto || null });
@@ -2352,7 +2379,8 @@
     sleep: sleep, die: die, finish: finish, summary: summary,
     serialize: serialize, deserialize: deserialize, addLog: addLog,
     applyEffects: applyEffects, setCompanion: setCompanion, hasTag: hasTag, rngNext: rngNext, pick: pick,
-    npcName: npcName, placeName: placeName, placePhrase: placePhrase, itemName: itemName, diary: diary,
+    npcName: npcName, placeName: placeName, placePhrase: placePhrase, sceneHeading: sceneHeading,
+    itemName: itemName, diary: diary,
     BONDS: BONDS, ROLE_VARIANTS: ROLE_VARIANTS, narrate: narrate, castOf: castOf,
     firstName: firstName, companionInfo: companionInfo, optionIcon: optionIcon,
     optionRisk: optionRisk, RISK_PROB: RISK_PROB, reputation: reputation, chapterOf: chapterOf, CHAPTERS: CHAPTERS,

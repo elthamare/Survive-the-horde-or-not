@@ -955,3 +955,16 @@ del hospital retenida por beat, combate en cada resultado con «Ahora»
 coincidiendo en lugar/día/fase, encuentro dentro de un edificio, noche
 sin retroceso en los tres orígenes, indicios con variante, log
 resumido completo y corto, migración de guardados y UI.
+
+## 23. Limpieza de presentación (v57, 1 de enero de 2027)
+
+Pasada en navegador real sobre la v56: encabezado que duplicaba el
+lugar («La calle · La calle»), aviso de Lucía con consecuencia genérica
+y bocadillo sin cambiar, radio de la cocina que dejaba al personaje en
+la calle sin narrarlo y aviso de más opciones con la última ya visible.
+Correcciones: `sceneHeading` deduplica título/lugar en cartel, franja
+y modal; el filtro de líneas de sistema solo excluye el marcador de
+entrada de escena, no el diálogo con guion; avisar nombra lo avisado
+en los tres orígenes y el bocadillo reacciona; el inicio narra la
+salida a la calle; el indicador de opciones mide la última opción real
+contra el borde visible. Sin capas nuevas: versión definitiva limpia.

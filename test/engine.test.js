@@ -340,7 +340,7 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
      gameSrc.indexOf('Art.drawPanel(canvas, sc.art'), 'viñeta dibujada tras el layout');
   ok(gameSrc.includes('btn-diary') && indexSrc.includes('btn-diary'), 'diario en la interfaz');
   ok(gameSrc.includes('Lo que acaba de pasar') && gameSrc.includes('scene-previous') &&
-     gameSrc.includes('Antes · '), 'modal separa consecuencia, escena y anterior en gris');
+     gameSrc.includes("sceneHeading('Antes'"), 'modal separa consecuencia, escena y anterior en gris');
   ok(gameSrc.includes('chapter-card') && cssSrc.includes('.scene-previous{') &&
      cssSrc.includes('color:#6b7280'), 'tarjeta de capítulo y anterior atenuada');
   ok(gameSrc.includes('sc.outcome || sc.text'), 'la franja resumen no pega las dos descripciones');

@@ -172,10 +172,10 @@
     options: [
       { id: 'escuchar', label: 'Escuchar la radio hasta que digan algo de verdad', cost: 1, goto: 'calle',
         effects: [['know', 'fragmento', 1], ['clue', 'la radio cruje con interferencias cada vez que mencionan el destello violeta'], ['item', 'radio'], ['place', 'calle'],
-          ['log', 'info', 'Cada vez que la locución repite «sin importancia», la radio cruje con un gemido eléctrico, como si algo respirara dentro y tratara de salir.']] },
+          ['log', 'info', 'Cada vez que la locución repite «sin importancia», la radio cruje con un gemido eléctrico, como si algo respirara dentro y tratara de salir. Apagas la radio, coges la mochila y sales a la calle, donde los perros siguen mirando hacia el bosque.']] },
       { id: 'ventana', label: 'Mirar por la ventana hacia el bosque que brilla a lo lejos', cost: 1, goto: 'calle',
         effects: [['know', 'fragmento', 1], ['clue', 'un brillo violeta parpadea entre los pinos con ritmo de corazón'], ['place', 'calle'],
-          ['log', 'info', 'Entre los pinos parpadea un brillo violeta con un ritmo demasiado regular para ser un reflejo, y los pájaros abandonan el bosque en silencio, todos en la misma dirección: lejos de allí.']] },
+          ['log', 'info', 'Entre los pinos parpadea un brillo violeta con un ritmo demasiado regular para ser un reflejo, y los pájaros abandonan el bosque en silencio, todos en la misma dirección: lejos de allí. Sales a la calle sin quitarle los ojos de encima a ese brillo.']] },
       { id: 'preparar', label: 'Preparar la mochila antes de salir', cost: 1, goto: 'casa',
         effects: [['item', 'reloj'], ['item', 'linterna'], ['log', 'info', 'Guardas el reloj, la linterna y una botella de agua, y ordenas los bolsillos dos veces, como si el orden pudiera convencer al día de seguir siendo un día.']] },
       { id: 'salir', label: 'Salir a la calle como si fuera un día normal', cost: 1, goto: 'calle',
@@ -268,7 +268,9 @@
     title: 'Farmacia de Lucía', place: 'farmacia',
     art: function (s) {
       return art('npc', ['lucia'], 'lucia', '¡CLANC!',
-        s.day === 0 ? '¿Tú también con lo del bólido?' : 'No registres mis estanterías, que te veo.');
+        s.day === 0 && !s.flags.avisasteLucia ? '¿Tú también con lo del bólido?'
+          : s.day === 0 ? (s.npcs.lucia.trust >= 60 ? 'Iván vino del bosque. Eso no me lo invento.' : 'Un bólido, dicen. Ya.')
+          : 'No registres mis estanterías, que te veo.');
     },
     text: function (s) {
       if (!s.npcs.lucia.alive) return 'La farmacia está abierta de par en par y vacía de una forma que duele mirar. La persiana cuelga arrancada, las estanterías enseñan huecos como dientes caídos y, detrás del mostrador, la bata de Lucía sigue doblada con cuidado, como si fuera a volver en cualquier momento. Nadie va a volver.';
@@ -297,9 +299,9 @@
             bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { tag: 'percepcion', value: 6, label: 'los detalles que solo tú viste en el cielo' }],
             successGoto: 'farmacia', failGoto: 'farmacia',
             successEffects: [['met', 'lucia'], ['flag', 'avisasteLucia'], ['trust', 'lucia', 20], ['stat', 'ayudaste', 'Lucía'], ['know', 'fragmento', 1],
-              ['log', 'narr', 'Lucía deja de reírse a mitad de risa. Se queda mirando la persiana, como si oyera algo al otro lado que tú todavía no oyes. «Iván, el cazador, vino esta mañana a por vendas», te cuenta. «Tenía la mano quemada, olía a tierra mojada y no quiso decir cómo se lo había hecho, pero venía del bosque, seguro». No te da ninguna solución, porque ella tampoco la tiene. Solo un nombre y una mano vendada.']],
+              ['log', 'narr', 'Cuando le cuentas el destello violeta y el trueno sin nube de anoche, Lucía deja de reírse a mitad de risa. Se queda mirando la persiana, como si oyera algo al otro lado que tú todavía no oyes. «Iván, el cazador, vino esta mañana a por vendas», te cuenta. «Tenía la mano quemada, olía a tierra mojada y no quiso decir cómo se lo había hecho, pero venía del bosque, seguro». No te da ninguna solución, porque ella tampoco la tiene. Solo un nombre y una mano vendada.']],
             failEffects: [['met', 'lucia'], ['flag', 'avisasteLucia'], ['trust', 'lucia', -5],
-              ['log', 'narr', 'Lucía te mira por encima de las gafas y suelta: «Estás viendo series, cariño». Luego cierra la persiana un palmo más, aunque no del todo, porque una parte de ella ya ha empezado a creerte.']] } });
+              ['log', 'narr', 'Lucía te mira por encima de las gafas y suelta: «Estás viendo series, cariño. Un bólido, dicen». Luego cierra la persiana un palmo más, aunque no del todo, porque una parte de ella ya ha empezado a creerte.']] } });
         if (!s.items.includes('antibioticos') && !s.flags.antibioticosDados) o.push({ id: 'pedir_antibioticos', label: 'Pedirle antibióticos y contarle la verdad', cost: 1, goto: 'farmacia',
           check: { label: 'Persuasión (antibióticos)', npc: 'lucia', base: 40, threshold: 60,
             bonuses: [{ flag: 'avisasteLucia', value: 20, label: 'la avisaste el día 0' }, { tag: 'persuasion', value: 12, label: 'persuasión' }, { tag: 'medicina', value: 10, label: 'sabes de qué hablas' }],
@@ -908,7 +910,8 @@
         loseEffects: [['health', -18, 'La verja del colegio cedió un momento y las manos muertas te alcanzaron entre los barrotes.'], ['fear', 16], ['place', 'calle']],
       }));
       o.push({ id: 'descansar_colegio', label: 'Descansar en una colchoneta del gimnasio', cost: 2, goto: 'colegio',
-        effects: [['tired', -30], ['fear', -8], ['know', 'refugio', 1]] });
+        effects: [['tired', -30], ['fear', -8], ['know', 'refugio', 1],
+          ['log', 'narr', 'Duermes un rato sobre la colchoneta del gimnasio, entre mantas que huelen a colegio y a gente que respira despacio para no despertar a nadie. Al abrir los ojos, el refugio sigue en pie y alguien te ha dejado un vaso de agua junto a la cabeza.']] });
       var r = registrar(s, 'colegio', ['comida', 'bengalas', null], 'Registrar cocina y enfermería del colegio');
       if (r) o.push(r);
       o = o.concat(exits([['bar', 'el bar'], ['hospital', 'el hospital', 'Ir al hospital', 2]]));

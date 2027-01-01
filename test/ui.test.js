@@ -47,6 +47,9 @@ function makeEl(tag) {
     addEventListener(type, fn) { (el._listeners[type] = el._listeners[type] || []).push(fn); },
     dispatch(type, ev) { (el._listeners[type] || []).forEach(fn => fn(ev || {})); },
     contains(other) { return other === el || el.children.some(c => c.contains && c.contains(other)); },
+    getBoundingClientRect() {
+      return el._rect || { top: 0, bottom: el.clientHeight, left: 0, right: el.clientWidth };
+    },
     focus() {}, select() { el._selected = true; }, setSelectionRange() {},
     remove() { el._removed = true; },
     appendChild(child) { el.children.push(child); return child; },
@@ -238,13 +241,27 @@ const optMore = documentStub.getElementById('options-more');
 ok(optList.children.length >= 2, 'las decisiones se renderizan en la lista con scroll');
 ok(optList.querySelectorAll('.opt-btn').length >= 2, 'botones de decisión distinguibles del «?»');
 optList.scrollHeight = 900; optList.clientHeight = 300; optList.scrollTop = 0;
+optList._rect = { top: 0, bottom: 300, left: 0, right: 360 };
+optList.children[optList.children.length - 1]._rect =
+  { top: 850, bottom: 900, left: 0, right: 360 };
 optList.dispatch('scroll');
 if (rafCb) { const cb = rafCb; rafCb = null; cb(0); }
 ok(!optMore._classes.has('hidden'), 'con opciones fuera de pantalla, el indicador se muestra');
 optList.scrollTop = 600;
+optList.children[optList.children.length - 1]._rect =
+  { top: 250, bottom: 300, left: 0, right: 360 };
 optList.dispatch('scroll');
 if (rafCb) { const cb = rafCb; rafCb = null; cb(0); }
 ok(optMore._classes.has('hidden'), 'al llegar al final de la lista, el indicador se oculta');
+// Regresión v57: scrollHeight con padding/sombra de sobra pero la última
+// opción visible entera: el aviso NO aparece.
+optList.scrollHeight = 340; optList.clientHeight = 300; optList.scrollTop = 0;
+optList.children[optList.children.length - 1]._rect =
+  { top: 240, bottom: 298, left: 0, right: 360 };
+optList.dispatch('scroll');
+if (rafCb) { const cb = rafCb; rafCb = null; cb(0); }
+ok(optMore._classes.has('hidden'),
+  'última opción visible entera: sin aviso aunque scrollHeight sobre');
 
 // Partida hasta el final en el DOM simulado: el botón de copiar el log
 // aparece sea cual sea el desenlace y copia texto plano estructurado.

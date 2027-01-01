@@ -182,3 +182,14 @@ node test/presentation.test.js # presentación definitiva: cartel/«Ahora» situ
 - Botón **«Copiar log resumido»** junto al crudo: una línea por
   decisión y combate, con auditoría de finales y anomalías, para
   pegarse entero en un mensaje.
+
+## Limpieza de presentación v57 (1 de enero de 2027)
+
+- Encabezado de escena sin duplicar el lugar cuando título y lugar
+  coinciden, en cartel, franja resumen y modal.
+- Consecuencia narrada en acciones con nombre propio: el diálogo con
+  guion ya no se descarta como línea de sistema, avisar a Lucía nombra
+  lo avisado y cambia su bocadillo, y la plantilla genérica desaparece.
+- Escuchar la radio o mirar por la ventana al inicio narra la salida
+  a la calle. El aviso «hay más opciones» solo aparece si la última
+  opción queda de verdad fuera de la zona visible.

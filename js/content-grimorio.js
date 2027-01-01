@@ -233,10 +233,10 @@
     options: [
       { id: 'escuchar', label: 'Escuchar la radio hasta que digan algo de verdad', cost: 1, goto: 'calle',
         effects: [['clue', 'campanas sin viento'], ['item', 'radio'], ['place', 'calle'],
-          ['log', 'info', 'El locutor bromea con los cuervos quietos en los tejados, pero la segunda vez que repite la gracia ya no se ríe nadie en el estudio.']] },
+          ['log', 'info', 'El locutor bromea con los cuervos quietos en los tejados, pero la segunda vez que repite la gracia ya no se ríe nadie en el estudio. Sales a la calle con las campanas todavía sonando en los oídos.']] },
       { id: 'ventana', label: 'Mirar por la ventana hacia los cuervos y la casa vieja', cost: 1, goto: 'calle',
         effects: [['clue', 'cuervos quietos mirando'], ['place', 'calle'],
-          ['log', 'info', 'Una docena de cuervos ocupa el tejado de enfrente y todos miran hacia la casa vieja con la cabeza ladeada, sin que ni uno solo se mueva. El de la esquina, eso sí, ladea la cabeza un poco más cuando te asomas, como si acabara de añadirte a la lista de cosas que vigila.']] },
+          ['log', 'info', 'Una docena de cuervos ocupa el tejado de enfrente y todos miran hacia la casa vieja con la cabeza ladeada, sin que ni uno solo se mueva. El de la esquina, eso sí, ladea la cabeza un poco más cuando te asomas, como si acabara de añadirte a la lista de cosas que vigila. Bajas a la calle y los cuervos, sin moverse, te siguen con la mirada.']] },
       { id: 'preparar', label: 'Preparar la mochila antes de salir', cost: 1, goto: 'casa',
         effects: [['item', 'reloj'], ['item', 'linterna'], ['log', 'info', 'Guardas el reloj, la linterna y una botella de agua en la mochila, con las manías ordenadas de una persona normal que todavía cree serlo.']] },
       { id: 'salir', label: 'Salir a la calle como si fuera un día normal', cost: 1, goto: 'calle',
@@ -367,7 +367,9 @@
     title: 'Farmacia de Lucía', place: 'farmacia',
     art: function (s) {
       return { priority: 'npc', actors: ['lucia'], image: 'farmacia', ono: '¡CLANC!',
-        bubble: s.day === 0 ? '¿Tú también vienes por lo de las campanas?' : 'No te acerques a la puerta de atrás, por favor.' };
+        bubble: s.day === 0 && !s.flags.avisasteLucia ? '¿Tú también vienes por lo de las campanas?'
+        : s.day === 0 ? (s.npcs.lucia.trust >= 60 ? 'Si recita, no abro. Prometido.' : 'Las campanas serán de la iglesia. Ya.')
+        : 'No te acerques a la puerta de atrás, por favor.' };
     },
     text: function (s) {
       if (s.npcs.lucia.alive && s.day >= 4 && !know(s, 'ritual', 2)) return 'Quedan cuatro estanterías medio vacías y Lucía, de pie entre el olor a alcohol y a fiebre, repartiendo lo poco que hay con una libreta de nombres. «Si lo de las campanas se puede deshacer, deshazlo», te dice mirando la puerta atrancada de atrás. «Por él, y por todos.»';
@@ -391,9 +393,9 @@
             bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { tag: 'percepcion', value: 6, label: 'detalles que solo tú oíste' }],
             successGoto: 'farmacia', failGoto: 'farmacia',
             successEffects: [['met', 'lucia'], ['flag', 'avisasteLucia'], ['trust', 'lucia', 20], ['stat', 'ayudaste', 'Lucía'],
-              ['log', 'narr', 'Lucía deja de reírse a mitad de risa y se le hiela la cara. «Mi marido me dijo que si empezaba a recitar no abriera la puerta de atrás», confiesa. «Pensé que era la fiebre hablando, y ojalá lo hubiera sido.»']],
+              ['log', 'narr', 'Cuando le cuentas lo de las campanas sin viento y los cuervos quietos, Lucía deja de reírse a mitad de risa y se le hiela la cara. «Mi marido me dijo que si empezaba a recitar no abriera la puerta de atrás», confiesa. «Pensé que era la fiebre hablando, y ojalá lo hubiera sido.»']],
             failEffects: [['met', 'lucia'], ['flag', 'avisasteLucia'], ['trust', 'lucia', -5],
-              ['log', 'narr', '«Estás viendo demasiadas series, cariño», te corta Lucía, y cierra la persiana un palmo más. No del todo. Deja una rendija, y por la rendija sigue mirando la calle.']] } });
+              ['log', 'narr', '«Estás viendo demasiadas series, cariño. Las campanas serán de la iglesia y ya está», te corta Lucía, y cierra la persiana un palmo más. No del todo. Deja una rendija, y por la rendija sigue mirando la calle.']] } });
         if (!s.items.includes('antibioticos') && !s.flags.antibioticosDados) o.push({ id: 'pedir_antibioticos', label: 'Pedirle antibióticos y contarle la verdad', cost: 1, goto: 'farmacia',
           check: { label: 'Persuasión (antibióticos)', npc: 'lucia', base: 40, threshold: 60,
             bonuses: [{ flag: 'avisasteLucia', value: 20, label: 'la avisaste' }, { tag: 'persuasion', value: 12, label: 'persuasión' }, { tag: 'medicina', value: 10, label: 'sabes de qué hablas' }],

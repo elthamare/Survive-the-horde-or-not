@@ -135,7 +135,20 @@
     var list = $('options-list'), more = $('options-more');
     if (!list || !more) return;
     requestAnimationFrame(function () {
-      var hayMas = list.scrollHeight - list.clientHeight - list.scrollTop > 12;
+      // Solo si de verdad quedan opciones fuera de la zona visible: se
+      // mide la última opción real contra el borde de la lista. Medir
+      // scrollHeight incluía el padding inferior y la sombra, y el aviso
+      // aparecía con la última opción ya visible entera (y al aparecer
+      // encogía la lista, perpetuándose).
+      var hayMas;
+      var last = list.children && list.children.length
+        ? list.children[list.children.length - 1] : null;
+      if (last && last.getBoundingClientRect && list.getBoundingClientRect) {
+        hayMas = last.getBoundingClientRect().bottom >
+          list.getBoundingClientRect().bottom + 2;
+      } else {
+        hayMas = list.scrollHeight - list.clientHeight - list.scrollTop > 2;
+      }
       more.classList.toggle('hidden', !hayMas);
     });
   }
@@ -213,8 +226,9 @@
     // pegadas como si fueran una sola.
     $('scene-text-body').textContent = sc.outcome || sc.text;
     $('scene-text-body').scrollTop = 0;
-    $('scene-text-kicker').textContent = (sc.outcome ? 'Lo que acaba de pasar · ' : 'Ahora · ') +
-      sc.title + ' · ' + (sc.placeName || state.place) + ' · día ' + state.day + ', ' + phase;
+    $('scene-text-kicker').textContent = E.sceneHeading(
+      sc.outcome ? 'Lo que acaba de pasar' : 'Ahora', sc.title,
+      sc.placeName || state.place, 'día ' + state.day + ', ' + phase);
     $('scene-text-chev').textContent = '▸ leer en grande';
     txt.classList.add('compact');
     txt.setAttribute('aria-expanded', 'false');
@@ -786,14 +800,14 @@
       html += '<section class="scene-block outcome"><h3>Lo que acaba de pasar</h3>' +
         sceneParagraphs(sc.outcome, false) + '</section>';
     }
-    html += '<section class="scene-block now"><h3>Ahora · ' + esc(sc.title) +
-      ' · ' + esc(sc.placeName || state.place) + ' · día ' + state.day + ', ' +
-      esc(sc.phase || E.phaseOf(state)) + '</h3>' +
+    html += '<section class="scene-block now"><h3>' + esc(E.sceneHeading('Ahora',
+      sc.title, sc.placeName || state.place,
+      'día ' + state.day + ', ' + (sc.phase || E.phaseOf(state)))) + '</h3>' +
       sceneParagraphs(sc.text, true) + '</section>';
     if (sc.previous && sc.previous.text) {
-      html += '<details class="scene-previous"><summary>Antes · ' + esc(sc.previous.title) +
-        (sc.previous.placeName ? ' · ' + esc(sc.previous.placeName) : '') +
-        (sc.previous.day != null ? ' · día ' + sc.previous.day : '') +
+      html += '<details class="scene-previous"><summary>' + esc(E.sceneHeading('Antes',
+        sc.previous.title, sc.previous.placeName,
+        sc.previous.day != null ? 'día ' + sc.previous.day : null)) +
         ' (descripción anterior)</summary><div class="scene-previous-text">' +
         sceneParagraphs(sc.previous.text, false) + '</div></details>';
     }
