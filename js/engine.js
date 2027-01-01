@@ -1773,7 +1773,7 @@
         plan: state.routePlan && state.routePlan[r.id]
           ? traceClone(state.routePlan[r.id]) : null,
         reason: routeReason(state, r.id),
-        falta: falta,
+        falta: reached ? [] : falta,
         attempts: (state.attempts && state.attempts[r.id]) || 0 };
     });
   }
