@@ -59,78 +59,47 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   ok(/^\d\d:\d\d$/.test(E.clockText(s)), 'con reloj hay hora exacta: ' + E.clockText(s));
 }
 
-// --- ruta completa a la cura con Elena ---
+// --- cierre de historias: conocimiento por pasos, no receta regalada ---
 {
-  const s = newState(11);
+  const s = newState(1234); // cura directa en esta semilla
+  ok(E.routeDirect(s, 'cura'), 'semilla 1234: cura directa');
   chooseId(s, 'escuchar');
   chooseId(s, 'tomas0');
+  eq(E.knowLevel(s, 'verdad'), 1, 'día 0: solo rumor, no verdad');
   chooseId(s, 'ir_farmacia');
   chooseId(s, 'avisar_lucia');
   ok(s.flags.avisasteLucia, 'avisaste a Lucía');
-  ok(s.log.some(e => /Persuasión.*umbral/.test(e.text)), 'log de persuasión con umbral');
   chooseId(s, 'pedir_antibioticos');
-  ok(s.cure.verdad, 'verdad de la cura por Lucía');
-  ok(s.clues.length >= 2, 'indicios día 0: ' + s.clues.join(' | '));
-  chooseId(s, 'ir_calle');
-  chooseId(s, 'poligono_ir'); // beat furgonetas puede interceptar
-  chooseId(s, 'elena_poligono');
-  chooseId(s, 'creer_elena');
-  chooseId(s, 'forzar_almacen');
-  chooseId(s, 'coger_muestra'); // noche + brote interceptan; el helper duerme y resuelve
-  ok(s.cure.muestra && s.items.includes('muestra'), 'muestra conseguida');
-  if (s.sceneId === 'almacen') chooseId(s, 'salir_almacen');
-  chooseId(s, 'ir_calle');
-  chooseId(s, 'ir_farmacia');
-  chooseId(s, 'hospital_ir');
-  chooseId(s, 'taquilla_elena');
-  ok(s.cure.cuaderno, 'cuaderno conseguido');
-  chooseId(s, 'elena_hospital');
-  chooseId(s, 'comprometer_elena');
-  ok(s.cure.cientifica, 'Elena comprometida');
-  chooseId(s, 'laboratorio_ir');
+  ok(!s.cure.verdad && E.knowLevel(s, 'verdad') === 1,
+    'Lucía no regala la verdad en la primera conversación');
+  ok(E.diary(s).routes.length === 0, 'diario sin rutas antes de descubrirlas');
+  // Cadena completa preparada: síntesis exige AND y da el final.
+  E.learn(s, 'verdad', 3); E.learn(s, 'elena', 2);
+  s.cure.verdad = true; s.cure.muestra = true; s.cure.cuaderno = true;
+  s.cure.cientifica = true; s.cure.laboratorio = true;
+  s.items.push('muestra', 'cuaderno');
+  s.npcs.elena.met = true; s.npcs.elena.alive = true;
+  s.flags.elenaComprometida = true; s.flags.laboratorioPreparado = true; s.prepared.laboratorio = true;
+  s.day = 3; s.sceneId = 'laboratorio'; s.place = 'laboratorio';
+  s.beatsDone = { furgonetas: true, brote: true, cerco: true, convivencia: true };
   chooseId(s, 'sintetizar');
   chooseId(s, 'defender_lab');
-  ok(s.cure.sintetizada, 'cura sintetizada');
+  ok(s.cure.sintetizada, 'cura sintetizada con la cadena completa');
   chooseId(s, 'cerrar_cura');
   ok(s.finished && s.ending.id === 'cura', 'final de cura alcanzado');
   ok(E.summary(s).length >= 3, 'resumen final con historia');
 }
 
-// --- garantía: Elena muere (día 4) y la cura sigue por Lucía ---
+// --- perder el final principal: amanecer sin cadena = cierre narrado ---
 {
-  const s = newState(23);
-  // avanzar ignorando casi todo hasta la fractura del día 4
-  let guard = 0;
-  while (s.sceneId !== 'beat_fractura' && !s.finished && guard++ < 200) {
-    const sc = E.currentScene(s);
-    const pref = ['dormir', 'ignorar_furgonetas', 'huir_brote', 'organizar_beat', 'convivencia_turno', 'ir_calle', 'salir'];
-    const opt = sc.options.find(o => pref.includes(o.id)) || sc.options[sc.options.length - 1];
-    const r = E.choose(s, opt.index);
-    if (r.combat) resolveCombatWin(s, r.combat);
-  }
-  eq(s.sceneId, 'beat_fractura', 'la fractura llega el día 4 aunque ignores el hilo');
-  chooseId(s, 'cuaderno_beat');
-  ok(!s.npcs.elena.alive, 'Elena muere en esta ruta');
-  ok(s.cure.cuaderno, 'el cuaderno sobrevive a Elena');
-  chooseId(s, 'laboratorio_ir');
-  chooseId(s, 'registrar_laboratorio'); // reactivos
-  ok(s.items.includes('reactivos'), 'reactivos para la vía alternativa');
-  chooseId(s, 'subir_hospital');
-  chooseId(s, 'volver_calle_hosp');
-  chooseId(s, 'poligono_ir');
-  if (!s.flags.almacenAbierto) chooseId(s, 'forzar_almacen');
-  chooseId(s, 'coger_muestra');
-  if (s.sceneId === 'almacen') chooseId(s, 'salir_almacen');
-  chooseId(s, 'ir_calle');
-  chooseId(s, 'ir_farmacia');
-  chooseId(s, 'hospital_ir');
-  chooseId(s, 'laboratorio_ir');
-  chooseId(s, 'lucia_alternativa');
-  ok(s.cure.alternativa, 'vía alternativa de Lucía activada sin Elena');
-  chooseId(s, 'sintetizar');
-  chooseId(s, 'defender_lab');
-  if (s.sceneId === 'final_cura') chooseId(s, 'cerrar_cura');
-  ok(s.finished && s.ending.id === 'cura', 'cura alcanzable aunque muera Elena');
+  const s = newState(31);
+  s.day = 7; s.sceneId = 'amanecer_final'; s.place = 'calle';
+  const sc = E.currentScene(s);
+  ok(sc.options.length >= 1, 'amanecer sin preparación ofrece salidas válidas');
+  ok(!sc.options.some(o => o.id === 'ultima_sintesis' && !o.blocked),
+    'sin cadena no hay síntesis gratuita al amanecer');
+  ok(/falt|secreto|rumor|nunca/i.test(sc.text + sc.options.map(o => o.blocked || '').join(' ')),
+    'el amanecer narra lo que faltó');
 }
 
 // --- jugador que ignora todo: desenlace forzado, nunca sin fin ---
@@ -141,7 +110,7 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
     const sc = E.currentScene(s);
     ok(sc.options.length >= 1 && sc.options.length <= 5, 'opciones 1-5 en ' + sc.id);
     const pref = ['dormir', 'ignorar_furgonetas', 'huir_brote', 'convivencia_apartado', 'cerrar_verja', 'echar_anciano', 'preparacion_refugio', 'organizar_vecinos_preparacion', 'seguir_preparando', 'rechazar_sara', 'rechazar_hector', 'rechazar_ruiz', 'quedarse_final', 'ir_calle', 'salir'];
-    const opt = sc.options.find(o => pref.includes(o.id)) || sc.options[sc.options.length - 1];
+    const opt = sc.options.find(o => pref.includes(o.id) && !o.blocked) || sc.options.filter(o => !o.blocked).pop();
     const r = E.choose(s, opt.index);
     if (r.combat) { // ni siquiera pelea: deja pasar todos los pulsos
       while (r.combat.pulse < r.combat.pulses) E.combatPulse(s, r.combat, null, 'pass');
@@ -307,7 +276,8 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
 // --- integridad del contenido: goto existentes ---
 {
   const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'content-lab.js'), 'utf8');
-  const sceneIds = new Set([...src.matchAll(/SCENES\.(\w+)\s*=/g)].map(m => m[1]));
+  const amp = fs.readFileSync(path.join(__dirname, '..', 'js', 'content-ampliacion.js'), 'utf8');
+  const sceneIds = new Set([...(src + amp).matchAll(/(?:SCENES|S)\.(\w+)\s*=/g)].map(m => m[1]));
   const gotos = [...src.matchAll(/(?:goto|successGoto|failGoto|winGoto|partialGoto|loseGoto):\s*'(\w+|__return__)'/g)].map(m => m[1]);
   ok(gotos.length > 40, 'muchos goto que comprobar: ' + gotos.length);
   gotos.forEach(g => ok(g === '__return__' || sceneIds.has(g), 'goto existe: ' + g));
@@ -330,13 +300,18 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
       origin + ' escenas obligatorias');
     const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'content-' +
       (origin === 'laboratorio' ? 'lab' : origin) + '.js'), 'utf8');
-    const sceneIds = new Set([...src.matchAll(/SCENES\.(\w+)\s*=/g)].map(m => m[1]));
+    const ampSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'content-ampliacion.js'), 'utf8');
+    const sceneIds = new Set([...(src + ampSrc).matchAll(/(?:SCENES|S)\.(\w+)\s*=/g)].map(m => m[1]));
     const gotos = [...src.matchAll(/(?:goto|successGoto|failGoto|winGoto|partialGoto|loseGoto):\s*'(\w+|__return__)'/g)].map(m => m[1]);
     gotos.forEach(g => ok(g === '__return__' || sceneIds.has(g), origin + ' goto existe: ' + g));
     ok(!/(?<![a-záéíóúüñ])(a|de) el(?![a-záéíóúüñ])/.test(src.replace(/'Ir a ' \+ x\[1\]/g, '')), origin + ' sin contracciones mal hechas');
     const s = E.newGame({ seed: 5, origin, profession: 'profesora', traits: ['negociadora', 'sangre_fria'] });
+    const d0 = E.diary(s);
+    ok(d0.thread.length === 0 && d0.routes.length === 0 && d0.rumors.length === 0,
+      origin + ' diario día 0 sin hilo, rutas ni rumores no oídos');
+    Object.keys(def.concepts || {}).forEach(c => E.learn(s, c, 3));
     const d = E.diary(s);
-    ok(d.thread.length >= 5 && d.routes.length >= 2, origin + ' diario con hilo y vías');
+    ok(d.thread.length >= 3 && d.routes.length >= 2, origin + ' diario revela hilo y vías al descubrirlos');
     // encuentro por presión: tras el brote, ~9 acciones sin combate fuerzan uno
     s.day = 2; s.sinceCombat = 14; s.beatsDone = { senal: true, furgonetas: true, brote: true, cerco: true };
     const r = E.moveTo(s, def.startPlace === 'casa' ? 'calle' : def.startPlace);
@@ -394,7 +369,9 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
       assert(sc.options.length >= 1 && sc.options.length <= 5,
         'opciones fuera de rango en ' + origin + '/' + sc.id + ' semilla ' + seed + ': ' + sc.options.length);
       assert(sc.text && sc.text.length > 20, 'texto de escena en ' + sc.id);
-      const idx = Math.floor(E.rngNext(s) * sc.options.length);
+      const open = sc.options.filter(o => !o.blocked);
+      assert(open.length >= 1, 'alguna opción abierta en ' + origin + '/' + sc.id);
+      const idx = open[Math.floor(E.rngNext(s) * open.length)].index;
       const r = E.choose(s, idx);
       if (r.combat) {
         const ids = Object.keys(r.combat.meters);
@@ -692,7 +669,9 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   ok(riskExact.exact && riskExact.shown === riskExact.level, 'con percepción, riesgo exacto');
   eq(E.optionRisk(s2, { id: 'pelea', label: 'Pelear', combat: {} }).level, 3, 'combate = 🧟🧟🧟');
   eq(E.optionRisk(s2, { id: 'escuchar', label: 'Escuchar la radio' }).level, 0, 'acción segura sin zombis');
-  // Iconos de paso clave.
+  // Iconos de paso clave (solo con conocimiento: sin él, no filtran).
+  eq(E.optionIcon(s, { id: 'despegar', label: 'Despegar en el helicóptero' }), null, 'sin descubrirlo, sin icono que lo filtre');
+  E.learn(s, 'helicoptero', 3); E.learn(s, 'fragmento', 3);
   eq(E.optionIcon(s, { id: 'buscar_bateria', label: 'Buscar una batería de arranque' }), '🔋', 'icono batería');
   eq(E.optionIcon(s, { id: 'despegar', label: 'Despegar en el helicóptero' }), '🚁', 'icono helicóptero');
   eq(E.optionIcon(s, { id: 'registrar_taller', label: 'Registrar el taller buscando un contenedor' }), '🧰', 'icono contenedor');
@@ -707,7 +686,9 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   ok(sc3.log.some(l => /Acompañante:/.test(l.text)), 'la ayuda se refleja en el log');
   const d = E.diary(sc3);
   ok(d.companion && d.companion.helps >= 1 && d.companion.skill, 'el diario cuenta qué aporta la acompañante');
-  ok(d.bond && d.reputation && d.rumors.length === 3, 'diario con vínculo, reputación y rumores');
+  ok(d.bond && d.reputation && d.rumors.length === 0, 'diario sin rumores no oídos');
+  E.applyEffects(sc3, [['rumor', 0]]);
+  ok(E.diary(sc3).rumors.length === 1, 'rumor oído entra en el diario');
   // Momento personal del acompañante al día siguiente de unirse.
   sc3.day = 2; sc3.flags.companionMoment = false; sc3.flags.companionSinceDay = 1;
   E.moveTo(sc3, 'calle');

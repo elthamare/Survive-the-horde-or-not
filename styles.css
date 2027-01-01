@@ -375,3 +375,6 @@ button{font-family:inherit;cursor:pointer}
 .scene-previous summary{cursor:pointer;font-family:"Arial Black",Impact,sans-serif;
   font-size:12.5px;letter-spacing:.5px;text-transform:uppercase;color:#6b7280}
 .scene-previous-text{font-style:italic;color:#6b7280;margin-top:8px}
+
+#options button.blocked{opacity:.62;cursor:not-allowed;background:#e8e2d4}
+#options .blocked-why{display:block;margin-top:4px;font-size:13px;font-weight:bold;color:var(--blood)}

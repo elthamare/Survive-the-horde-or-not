@@ -19,6 +19,81 @@
   }
   function pick(state, arr) { return arr[Math.floor(rngNext(state) * arr.length)]; }
 
+  // ---- Conocimiento como estado propio (cierre de historias, 1 ene 2027) ----
+  // Saber no es tener: niveles 0 nada, 1 rumor, 2 confirmado, 3 comprendido.
+  // Lo no descubierto se oculta en opciones, textos, diario e iconos; lo
+  // conocido pero incompleto puede mostrarse bloqueado con su motivo.
+  function knowLevel(state, concept) {
+    return (state.knowledge && state.knowledge[concept]) || 0;
+  }
+  function know(state, concept, min) { return knowLevel(state, concept) >= (min || 1); }
+  function learn(state, concept, level) {
+    if (!state.knowledge) state.knowledge = {};
+    var before = knowLevel(state, concept);
+    if (level > before) {
+      state.knowledge[concept] = level;
+      addLog(state, 'mech', 'Conocimiento: «' + concept + '» pasa a ' +
+        ['nada', 'rumor', 'confirmado', 'comprendido'][level] + '.');
+    }
+    return state.knowledge[concept];
+  }
+  // Azar de rutas por partida: 1-2 vías directas y el resto tardías
+  // (un personaje tarda, un evento no ocurre, una pieza está rota).
+  // Ninguna vía se cierra del todo; saber el camino ya no basta porque
+  // el camino cambia de partida en partida.
+  function routeIdsOf(def) {
+    if (def.routeIds && def.routeIds.length) return def.routeIds.slice();
+    if (Array.isArray(def.routes)) return def.routes.map(function (r) { return r.id; }).filter(Boolean);
+    return Object.keys(def.routes || {});
+  }
+  function generateRoutePlan(state) {
+    var def = originDef(state);
+    var ids = routeIdsOf(def);
+    for (var i = ids.length - 1; i > 0; i--) {
+      var j = Math.floor(rngNext(state) * (i + 1));
+      var t = ids[i]; ids[i] = ids[j]; ids[j] = t;
+    }
+    var directCount = Math.min(ids.length, rngNext(state) < 0.5 ? 1 : 2);
+    var plan = {};
+    ids.forEach(function (id, idx) {
+      plan[id] = idx < directCount
+        ? { mode: 'directa', day: 0 }
+        : { mode: 'tardia', day: 3 + Math.floor(rngNext(state) * 3) };
+    });
+    state.routePlan = plan;
+    return plan;
+  }
+  function routeMode(state, id) {
+    if (!state.routePlan) generateRoutePlan(state);
+    return state.routePlan[id] ? state.routePlan[id].mode : 'tardia';
+  }
+  function routeDirect(state, id) { return routeMode(state, id) === 'directa'; }
+  function routeDay(state, id) {
+    if (!state.routePlan) generateRoutePlan(state);
+    return state.routePlan[id] ? state.routePlan[id].day : 4;
+  }
+  // Oculta los términos de conceptos aún no revelados: el personaje no
+  // puede nombrar lo que no sabe que existe.
+  function conceal(state, text) {
+    if (text == null) return text;
+    var out = String(text);
+    var def = originDef(state);
+    var concepts = (def && def.concepts) || {};
+    Object.keys(concepts).forEach(function (id) {
+      var c = concepts[id];
+      if (knowLevel(state, id) >= (c.revealAt == null ? 2 : c.revealAt)) return;
+      (c.terms || []).forEach(function (pair) {
+        try { out = out.replace(new RegExp(pair[0], 'gi'), pair[1]); } catch (e) {}
+      });
+    });
+    return out;
+  }
+  function blockedReason(state, o) {
+    if (!o) return null;
+    if (typeof o.blockedWhen === 'function') return o.blockedWhen(state) || null;
+    return o.blocked || null;
+  }
+
   var PHASES = ['mañana', 'mediodía', 'tarde', 'anochecer', 'noche'];
   function phaseOf(state) {
     var spent = state.actionsPerDay - state.actionsLeft;
@@ -559,6 +634,8 @@
     [/radio|locuci/, '📻'], [/mapa/, '🗺️'],
   ];
   function optionIcon(state, o) {
+    // Sin conocimiento no hay icono que filtre el paso clave.
+    if (o.label && conceal(state, o.label) !== o.label) return null;
     if (o.icon) return o.icon;
     var hay = ((o.id || '') + ' ' + (o.label || '')).toLowerCase();
     var fx = JSON.stringify(o.effects || []) + JSON.stringify(o.check || {});
@@ -697,6 +774,7 @@
         : Object.keys(BONDS)[Math.abs(opts.seed || 1) % Object.keys(BONDS).length],
       reputation: { vecinos: 0, militares: 0 }, pending: [], rumors: [], optionUse: {}, sinceCombat: 0,
       cure: { verdad: false, muestra: false, cuaderno: false, cientifica: false, alternativa: false, laboratorio: false, sintetizada: false },
+      knowledge: {}, routePlan: null, prepared: {}, attempts: {},
       beatsDone: {}, nightPending: false,
     };
     Object.keys(def.npcs).forEach(function (id) {
@@ -707,6 +785,7 @@
       state.places[id] = { visits: 0, noise: 0, looted: 0, known: !!def.places[id].known0, danger: 0 };
     });
     assignCast(state);
+    generateRoutePlan(state);
     addLog(state, 'info', 'Día 0. Origen desconocido. Profesión: ' + PROFESSIONS[profession].name +
       '; rasgos: ' + traits.map(function (t) { return TRAITS[t].name; }).join(', ') + '.');
     state.rumors = makeRumors(state);
@@ -749,6 +828,10 @@
     else if (k === 'loot') { var lp = state.places[ef[1]]; if (lp) { lp.looted++; addLog(state, 'mech', 'Registro nº ' + lp.looted + ' en ' + placeName(state, ef[1]) + ': ' + (lp.looted >= 3 ? 'ya no queda casi nada útil.' : 'cada vez queda menos.')); } }
     else if (k === 'sleep') sleep(state, ef[1]);
     else if (k === 'actions') { state.actionsLeft += ef[1]; addLog(state, 'mech', 'Acciones +' + ef[1] + ' → quedan ' + state.actionsLeft + ' (robadas a la noche).'); }
+    else if (k === 'know') learn(state, ef[1], ef[2] == null ? 2 : ef[2]);
+    else if (k === 'rumor') { var r = (state.rumors || [])[ef[1]]; if (r && !r.known) { r.known = true; addLog(state, 'info', 'Rumores que has oído: ' + r.text); } }
+    else if (k === 'prepared') { if (!state.prepared) state.prepared = {}; state.prepared[ef[1]] = ef.length > 2 ? ef[2] : true; }
+    else if (k === 'attempt') { if (!state.attempts) state.attempts = {}; state.attempts[ef[1]] = (state.attempts[ef[1]] || 0) + 1; addLog(state, 'mech', 'Intento consumido: ' + ef[1] + ' (' + state.attempts[ef[1]] + '). No hay reintento gratis.'); }
     else if (k === 'finish') finish(state, ef[1]);
   }
   function applyEffects(state, list) { (list || []).forEach(function (ef) { applyEffect(state, ef); }); }
@@ -778,7 +861,7 @@
   }
   function itemName(state, id) {
     var d = (originDef(state).items || {})[id];
-    return d ? narrate(state, d.name) : id;
+    return d ? conceal(state, narrate(state, d.name)) : id;
   }
 
   function sceneDef(state, id) {
@@ -864,6 +947,12 @@
     // canónico de otro personaje. La línea de variante, igual.
     var opts = (typeof sc.options === 'function' ? sc.options(state) : sc.options) || [];
     opts = opts.filter(function (o) { return !o.if || o.if(state); });
+    opts = opts.filter(function (o) {
+      if (!o.requiresKnowledge) return true;
+      return Object.keys(o.requiresKnowledge).every(function (c) {
+        return know(state, c, o.requiresKnowledge[c]);
+      });
+    });
     // Auditoría de opciones: sin duplicados de etiqueta+destino ni dos
     // salidas al mismo sitio; cada opción debe aportar algo distinto.
     var seen = {};
@@ -893,8 +982,8 @@
       if (!art.image && art.priority === 'npc') art.image = c.image;
       if (art.priority === 'estancia' && c.placeImage) art.image = c.placeImage;
     }
-    if (art.bubble) art.bubble = narrate(state, art.bubble);
-    var sceneText = narrate(state, text) + (variantLine ? '\n\n' + variantLine : '');
+    if (art.bubble) art.bubble = conceal(state, narrate(state, art.bubble));
+    var sceneText = conceal(state, narrate(state, text)) + (variantLine ? '\n\n' + conceal(state, variantLine) : '');
     var sameScene = !!(state.prevScene && state.prevScene.id === state.sceneId && state.outcome);
     // La consecuencia y la escena vigente van separadas: mezclarlas hacía
     // que la descripción arrastrara la anterior. Si sigues en el mismo
@@ -903,18 +992,20 @@
     var displayText = sameScene ? firstSentence(sceneText) : sceneText;
     return {
       id: state.sceneId,
-      title: narrate(state, typeof sc.title === 'function' ? sc.title(state) : sc.title),
+      title: conceal(state, narrate(state, typeof sc.title === 'function' ? sc.title(state) : sc.title)),
       text: displayText,
       sceneText: sceneText,
-      outcome: state.outcome || null,
+      outcome: state.outcome ? conceal(state, state.outcome) : null,
       previous: state.prevScene && (state.outcome || state.prevScene.id !== state.sceneId)
-        ? { id: state.prevScene.id, title: state.prevScene.title, text: state.prevScene.text } : null,
+        ? { id: state.prevScene.id, title: conceal(state, state.prevScene.title), text: conceal(state, state.prevScene.text) } : null,
       chapter: chapterOf(state),
       art: art,
       options: opts.map(function (o, i) {
-        return { index: i, id: o.id || ('opt' + i), label: narrate(state, o.label),
-          cost: optionCost(state, o), hint: o.hint ? narrate(state, o.hint) : null,
-          icon: optionIcon(state, o), risk: optionRisk(state, o) };
+        var blocked = blockedReason(state, o);
+        return { index: i, id: o.id || ('opt' + i), label: conceal(state, narrate(state, o.label)),
+          cost: optionCost(state, o), hint: o.hint ? conceal(state, narrate(state, o.hint)) : null,
+          blocked: blocked ? conceal(state, narrate(state, blocked)) : null,
+          icon: blocked ? null : optionIcon(state, o), risk: optionRisk(state, o) };
       }),
       _raw: opts,
     };
@@ -1014,6 +1105,8 @@
     var cur = currentScene(state);
     var opt = cur._raw[optionIndex];
     if (!opt) throw new Error('Opción inválida');
+    var blocked = blockedReason(state, opt);
+    if (blocked) throw new Error('Opción bloqueada: ' + blocked);
     var cost = optionCost(state, opt);
     var beforeSceneId = state.sceneId;
     rememberScene(state, cur);
@@ -1046,7 +1139,7 @@
     }
     // Riesgo real de encuentro: el indicador 🧟 no es decoración. Con
     // percepción ves las señales; sin ella, la sorpresa es sorpresa.
-    var specialGoto = ['noche','encuentro','sintesis','final_cura','final','amanecer_final','__return__'];
+    var specialGoto = ['noche','encuentro','sintesis','final_cura','final','amanecer_final','__return__','salida_mateo','defensa_refugio','trato_militares','ritual_parcial','ritual_fallido','sintesis_fallida','cura_parcial','datos_sin_cura'];
     if (!opt.combat && state.day >= 1 && state.day < DAWN_DAY && riskBefore.level >= 2 &&
         specialGoto.indexOf(goto) < 0 && !state.nightPending &&
         rngNext(state) < riskBefore.prob * (weatherOf(state).id === 'lluvia' ? 0.75 : weatherOf(state).id === 'tormenta' ? 1.15 : 1)) {
@@ -1074,7 +1167,7 @@
   function moveTo(state, goto) {
     if (state.finished || state.dead) return { scene: currentScene(state) };
     if (goto === '__return__') return returnFromBeat(state, state.place);
-    if (state.day >= DAWN_DAY && ['amanecer_final', 'sintesis', 'final_cura', 'final'].indexOf(goto) < 0) { enterScene(state, 'amanecer_final'); return { scene: currentScene(state) }; }
+    if (state.day >= DAWN_DAY && ['amanecer_final', 'sintesis', 'final_cura', 'final', 'salida_mateo', 'defensa_refugio', 'trato_militares', 'ritual_parcial', 'ritual_fallido', 'sintesis_fallida', 'cura_parcial', 'datos_sin_cura'].indexOf(goto) < 0) { enterScene(state, 'amanecer_final'); return { scene: currentScene(state) }; }
     // La noche manda: si se acabaron las acciones, escena de dormir.
     if (state.nightPending && goto !== 'noche' && state.day < DAWN_DAY) {
       state.returnTo = goto || state.sceneId;
@@ -1085,7 +1178,7 @@
     var def = originDef(state);
     if (state.day >= 1 && state.day < DAWN_DAY && (state.sinceCombat || 0) >= 14 &&
         def.scenes.encuentro && goto !== 'encuentro' && goto !== 'noche' &&
-        ['amanecer_final', 'sintesis', 'final_cura', 'final'].indexOf(goto) < 0) {
+        ['amanecer_final', 'sintesis', 'final_cura', 'final', 'salida_mateo', 'defensa_refugio', 'trato_militares', 'ritual_parcial', 'ritual_fallido', 'sintesis_fallida', 'cura_parcial', 'datos_sin_cura'].indexOf(goto) < 0) {
       state.returnTo = goto || state.sceneId;
       state.sinceCombat = 0; // huir también cuenta: sin bucle de encuentros
       addLog(state, 'danger', 'La calle lleva demasiado rato en silencio, ese silencio espeso que precede a los gemidos, y de pronto entiendes que algo te ha olido.');
@@ -1444,10 +1537,15 @@
     lines.push(state.clues.length
       ? 'Fuiste juntando señales —campanas, rumores, hedores y silencios— hasta que el dibujo del origen se vio entero.'
       : 'Nunca llegaste a juntar todas las señales, y la ciudad se guardó parte de su secreto hasta el final.');
-    lines.push('El origen de todo aquello era, como sospechabas demasiado tarde, ' + (def.name || state.origin) + '.');
+    if (know(state, def.truthConcept || 'verdad', 2) || knowLevel(state, 'cura') >= 3 ||
+        knowLevel(state, 'ritual') >= 3 || knowLevel(state, 'fragmento') >= 3) {
+      lines.push('El origen de todo aquello era, como sospechabas demasiado tarde, ' + (def.name || state.origin) + '.');
+    } else {
+      lines.push('Nunca llegaste a saber qué había empezado todo aquello, y la ciudad se guardó su secreto hasta el último amanecer.');
+    }
     var dec = state.stats.decisiones || [];
     if (dec.length) lines.push('Las decisiones que te trajeron hasta aquí fueron estas: ' +
-      dec.slice(-5).map(function (d) { return 'el día ' + d.day + ' elegiste «' + d.label + '»'; }).join('; ') + '.');
+      dec.slice(-5).map(function (d) { return 'el día ' + d.day + ' elegiste «' + conceal(state, d.label) + '»'; }).join('; ') + '.');
     Object.keys(def.npcs).forEach(function (id) {
       var n = state.npcs[id];
       if (!n.met) return;
@@ -1463,10 +1561,12 @@
   // Diario de indicios e hilos + relaciones, para la interfaz.
   function diary(state) {
     var def = originDef(state);
-    var thread = (def.thread || [['verdad','Saber la verdad'],['muestra','La pieza clave'],
-      ['cuaderno','Los datos'],['cientifica','Aliada comprometida'],['alternativa','Vía alternativa'],
-      ['sintetizada','Desenlace preparado']]).map(function (x) {
-        return { key: x[0], label: narrate(state, x[1]), done: !!state.cure[x[0]] };
+    // Diario = memoria del personaje: solo lo descubierto. Nada futuro,
+    // ni rutas ni objetivos que aún no conoce.
+    var thread = (def.thread || []).filter(function (x) {
+        return !x[2] || know(state, x[2], x[3] || 1);
+      }).map(function (x) {
+        return { key: x[0], label: conceal(state, narrate(state, x[1])), done: !!state.cure[x[0]] };
       });
     var relations = Object.keys(def.npcs).filter(function (id) { return state.npcs[id].met; })
       .map(function (id) {
@@ -1474,21 +1574,23 @@
         var cast = castOf(state, id) || {};
         return { id: id, name: npcName(state, id), trust: n.trust, alive: n.alive,
           infected: n.infected, companion: state.companion === id,
-          look: cast.look || def.npcs[id].look || '', fear: narrate(state, def.npcs[id].fear || '') };
+          look: conceal(state, cast.look || def.npcs[id].look || ''), fear: state.npcs[id].trust >= 60 ? conceal(state, narrate(state, def.npcs[id].fear || '')) : '' };
       });
     var comp = companionInfo(state);
-    return { weather: weatherOf(state), clues: state.clues.map(function (c) { return narrate(state, c); }), thread: thread,
+    return { weather: weatherOf(state), clues: state.clues.map(function (c) { return conceal(state, narrate(state, c)); }), thread: thread,
       bond: state.bond && BONDS[state.bond] ? BONDS[state.bond] : null,
       reputation: reputation(state),
-      rumors: (state.rumors || []).map(function (r) { return { text: narrate(state, r.text), known: r.known }; }),
-      companion: comp ? { id: comp.id, name: comp.name, skill: comp.skill, hook: comp.hook,
+      rumors: (state.rumors || []).filter(function (r) { return r.known; }).map(function (r) { return { text: conceal(state, narrate(state, r.text)), known: true }; }),
+      companion: comp ? { id: comp.id, name: comp.name, skill: comp.skill, hook: (state.flags.companionMoment || (state.npcs[comp.id] && state.npcs[comp.id].trust >= 65)) ? comp.hook : 'Aún no te lo ha contado.',
         helps: state.stats.companionHelps || 0, lastHelp: state.stats.lastHelp || null } : null,
-      routes: (Array.isArray(def.routes) ? def.routes : Object.values(def.routes || {})).map(function (r) {
-        return narrate(state, typeof r === 'string' ? r : (r.title ? r.title + ': ' : '') + (r.text || ''));
-      }),
+      routes: (Array.isArray(def.routes) ? def.routes : Object.values(def.routes || {}))
+        .filter(function (r) { return typeof r !== 'string' && (!r.concept || know(state, r.concept, r.level || 2)); })
+        .map(function (r) {
+          return conceal(state, narrate(state, (r.title ? r.title + ': ' : '') + (r.text || '')));
+        }),
       relations: relations,
       decisions: (state.stats.decisiones || []).slice(-8).map(function (d) {
-        return { day: d.day, label: narrate(state, d.label) };
+        return { day: d.day, label: conceal(state, narrate(state, d.label)) };
       }) };
   }
   function serialize(state) { return JSON.stringify(state); }
@@ -1507,6 +1609,17 @@
     if (!s.doneOptions) s.doneOptions = {};
     if (!s.reputation) s.reputation = { vecinos: 0, militares: 0 };
     if (!s.rumors) s.rumors = makeRumors(s);
+    if (!s.knowledge) {
+      // Migración: lo ya conseguido implica conocimiento; lo demás, no.
+      s.knowledge = {};
+      if (s.cure && s.cure.verdad) s.knowledge.verdad = 2;
+      if (s.cure && (s.cure.muestra || s.cure.cuaderno)) { s.knowledge.verdad = Math.max(s.knowledge.verdad || 0, 2); }
+      if (s.flags && s.flags.mateoConocido) s.knowledge.vehiculo = 2;
+      if (s.flags && s.flags.claraConocida) s.knowledge.refugio = 2;
+      if (s.flags && s.flags.oficialTeDebe) s.knowledge.militares = 2;
+    }
+    if (!s.prepared) s.prepared = {};
+    if (!s.attempts) s.attempts = {};
     if (!s.bond) s.bond = Object.keys(BONDS)[Math.abs(s.seed || 1) % Object.keys(BONDS).length];
     // Migración de partidas de 5 días a la estructura de 7: nadie pierde su
     // partida; quien estaba en el amanecer final antiguo despierta en el
@@ -1517,6 +1630,7 @@
       if (s.beatsDone) { delete s.beatsDone.cuenta_atras; }
     }
     var defM = originDef(s);
+    if (defM && !s.routePlan) generateRoutePlan(s);
     if (defM) {
       Object.keys(defM.npcs).forEach(function (id) {
         if (!s.npcs[id]) { var nn = defM.npcs[id];
@@ -1571,6 +1685,8 @@
     firstName: firstName, companionInfo: companionInfo, optionIcon: optionIcon,
     optionRisk: optionRisk, RISK_PROB: RISK_PROB, reputation: reputation, chapterOf: chapterOf, CHAPTERS: CHAPTERS,
     LAST_DAY: LAST_DAY, DAWN_DAY: DAWN_DAY, weatherOf: weatherOf, WEATHERS: WEATHERS,
+    know: know, knowLevel: knowLevel, learn: learn, conceal: conceal,
+    routeMode: routeMode, routeDirect: routeDirect, routeDay: routeDay, generateRoutePlan: generateRoutePlan,
   };
   root.QueVienen4 = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

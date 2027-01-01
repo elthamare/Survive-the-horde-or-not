@@ -727,3 +727,62 @@ residente que recita dormida.
   los personajes y lugares nuevos se añaden sin renombrar a nadie.
 - Fuera de esta ampliación: más orígenes, más finales y un segundo
   acompañante; el alcance era dar aire a las subtramas, no otra capa.
+
+## 19. Cierre de historias: conocimiento, azar de rutas y finales válidos (1 de enero de 2027)
+
+Aprobado por Ithmn tras el análisis de fugas («Adelante con ese plan»).
+Sustituye la garantía de «final siempre alcanzable» de §1/§6 por una más
+honesta: **siempre hay un desenlace, pero ningún final concreto está
+garantizado ni ofrecido de antemano**. Se puede perder el final principal
+por no conseguir los objetos, y eso se narra con lo que faltó.
+
+### Conocimiento como estado propio
+
+Saber no es tener. Cada concepto (la verdad, la cura, el fragmento, el
+ritual, el vehículo, el refugio, el trato con los militares…) tiene nivel
+propio: **0 nada → 1 rumor → 2 confirmado → 3 comprendido**, separado de
+objetos, pasos de preparación en un lugar concreto y relaciones.
+
+La cadena de cada hilo es: señales → rumor → descubrimiento →
+comprensión → obtención → preparación → ejecución. Al principio el
+personaje no sabe que existe un grimorio, una muestra o un fragmento, y
+por tanto no puede elegir buscarlos ni nombrarlos:
+
+- Lo no descubierto se **oculta** en opción, etiqueta, texto de escena,
+  diario, rumores e iconos. El diario es memoria del personaje, no índice
+  de la solución: sin objetivos futuros, sin «???», sin rutas no
+  conocidas. La ayuda explica controles y combate, nunca orígenes ni
+  finales, para que un origen o final nuevo entre sin ser conocido.
+- Lo conocido pero incompleto se muestra **bloqueado con motivo**
+  («falta el cuaderno», «sin la página no leo ni una sílaba»).
+- Las fuentes de objetos clave están cerradas hasta saber qué se busca;
+  antes solo hay botín genérico. Los requisitos que el texto promete en
+  AND se comprueban en AND. Las personas muertas dejan de contar.
+- Los beats de rescate ya no regalan la verdad ni el objeto que falta:
+  solo ayudan si conoces a esa persona, y con coste.
+- El epílogo cuenta lo descubierto; si nunca supiste el origen, el juego
+  tampoco te lo revela al final.
+
+### Azar de rutas, sin ventana forzada
+
+No hay día obligatorio para cerrar. En cada partida el azar hace **una o
+dos vías más directas** que las demás: un personaje aparece pronto o
+tarda, un evento tiene lugar o no, una pieza está entera o rota, una
+ruta se abre o se encarece. Las vías tardías no se cierran del todo,
+pero exigen más tiempo, más pasos o más riesgo. Así, con el mismo
+origen se exploran caminos distintos y conocer el camino de una partida
+no basta para repetirlo en la siguiente.
+
+### Todos los finales son válidos
+
+Ningún final es el premio de consolación. La cura, el ritual, el
+fragmento, el helicóptero, cruzar el cerco, salir por tierra con Mateo,
+defender el refugio de Clara y entregar lo que sabes a los militares a
+cambio de paso tienen cada uno su cadena, sus matices según lo preparado
+(la luz de Vera, el vehículo listo, el refugio protegido, la deuda del
+oficial) y su epílogo propio. Perder la síntesis o el ritual consume el
+intento y da un cierre intermedio narrado, no un reintento gratis ni el
+final bueno por un parcial. Al terminar, el jugador debe pensar que ha
+conseguido algo y que ha terminado de la manera que ha podido, no que se
+ha dejado el final bueno por el camino. Las pérdidas se telegrafían en
+los días 5-6 para que perder sea legible y no una trampa.

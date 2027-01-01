@@ -8,12 +8,12 @@ cerco militar, convivencia, fractura, preparación y cuenta atrás— y un
 desenlace garantizado al amanecer del octavo.
 
 **Estado: diseño 4.0 completo** (aprobado por Ithmn el 31 de diciembre de
-2026; ampliado el 1 de enero de 2027 tras pasarse meteorito y grimorio: de 5 a 7 días, tres personajes y lugares nuevos).
+2026; ampliado el 1 de enero de 2027 a 7 días, con tres personajes y
+lugares nuevos, y cerrado ese mismo día con conocimiento como estado
+propio, azar de rutas y finales que se pueden perder).
 Diseño en [DISENO-4.0.md](DISENO-4.0.md); los diseños 1.0–3.0 quedan como
-historia. Incluye los **tres orígenes** —laboratorio, meteorito y grimorio
-maldito—, elegidos en secreto en cada partida, con finales de **cura,
-helicóptero, cruzar el cerco y ritual inverso**, dos vías viables por
-partida y desenlace siempre alcanzable.
+historia. El origen se elige en secreto en cada partida y no se enumera
+aquí ni en la ayuda: se descubre jugando.
 
 ## Cómo jugar
 
@@ -25,7 +25,7 @@ peligro > NPC > descubrimiento > estancia); la **descripción del evento** se
 abre en un **modal delante, con todo el foco**, al llegar a cada escena (y
 queda una franja resumen para reabrirla); debajo, **3-5 decisiones**. En las
 descripciones no salen mecánicas: los números viven en el registro. El **registro 📜** explica las mecánicas con números y el
-**diario 📓** guarda indicios, hilos, vías de final y relaciones con los NPC.
+**diario 📓** guarda solo lo que tu personaje sabe: señales, lo que busca, salidas conocidas y relaciones.
 
 - **Protagonista**: una profesión y dos rasgos con efecto real en opciones,
   persuasión, percepción y combate. El repertorio es amplio (14 profesiones
@@ -55,9 +55,14 @@ descripciones no salen mecánicas: los números viven en el registro. El **regis
   tiene marca parcial y total, y al acabarse los círculos se resuelve la
   acción principal y, si da, una segunda combinada. En la portada hay un
   botón **«Probar el combate»** para practicar sin consecuencias.
-- **Final garantizado**: cada origen tiene dos vías viables y alternativa
-  más cara si muere el personaje clave. Si te entretienes, el cerco y la
-  horda fuerzan el desenlace. Tras el brote, llevar demasiado tiempo sin
+- **Salidas que se descubren y se pueden perder**: nadie te cuenta de qué
+  va esto; el conocimiento llega por señales, rumores y conversaciones, y
+  lo no descubierto no aparece en opciones ni en el diario. Cada partida
+  el azar hace una o dos vías más directas que las demás —alguien tarda en
+  aparecer, un evento no ocurre, una pieza está rota—, así que conocer un
+  camino no basta para repetirlo. Puedes perder una salida por no
+  conseguir lo que pedía y aun así terminar de la manera que puedas: cada
+  final tiene su cadena y sus matices. Tras el brote, llevar demasiado tiempo sin
   combatir también tiene precio: algo te huele. **Permadeath** con epílogo
   de decisiones y destino de los NPC. Guardado local v4.
 

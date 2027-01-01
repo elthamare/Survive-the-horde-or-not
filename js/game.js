@@ -166,8 +166,10 @@
         btn.innerHTML = '<span class="num">' + (o.index + 1) + '</span>' +
           (o.icon ? '<span class="key-icon" aria-hidden="true">' + o.icon + '</span>' : '') +
           esc(o.label) + riskTxt +
-          (o.cost > 1 ? '<span class="cost">te llevará un buen rato</span>' : '');
-        btn.onclick = function () { chooseOption(o.index, btn); };
+          (o.cost > 1 ? '<span class="cost">te llevará un buen rato</span>' : '') +
+          (o.blocked ? '<span class="blocked-why">🔒 ' + esc(o.blocked) + '</span>' : '');
+        if (o.blocked) { btn.disabled = true; btn.classList.add('blocked'); btn.setAttribute('aria-disabled', 'true'); }
+        else btn.onclick = function () { chooseOption(o.index, btn); };
         opts.appendChild(btn);
       });
     }
@@ -198,7 +200,7 @@
     $('log-chev').textContent = open ? '▾ reducir' : '▸ ampliar';
     $('log').setAttribute('aria-expanded', open ? 'true' : 'false');
     $('log-body').innerHTML = entries.map(function (e) {
-      return '<div class="log-entry ' + e.type + '">' + esc(e.text) + '</div>';
+      return '<div class="log-entry ' + e.type + '">' + esc(E.conceal(state, e.text)) + '</div>';
     }).join('');
     if (open) $('log-body').scrollTop = $('log-body').scrollHeight;
   }
@@ -224,7 +226,7 @@
     save();
     if (result.combat) startCombat(result.combat);
     else {
-      if (state.finished) sfx(state.ending && ['cura','ritual','helicoptero','cerco'].includes(state.ending.id) ? 'amanecer' : 'muerte');
+      if (state.finished) sfx(state.ending && ['cura','ritual','helicoptero','cerco','vehiculo','refugio','militares','fragmento'].includes(state.ending.id) ? 'amanecer' : 'muerte');
       render();
     }
   }
@@ -530,7 +532,7 @@
       { id: 'combat-continue', label: 'Seguir la historia ▸',
         onClick: function () {
           $('combat').classList.add('hidden');
-          if (state.finished) sfx(state.ending && ['cura','ritual','helicoptero','cerco'].includes(state.ending.id) ? 'amanecer' : 'muerte');
+          if (state.finished) sfx(state.ending && ['cura','ritual','helicoptero','cerco','vehiculo','refugio','militares','fragmento'].includes(state.ending.id) ? 'amanecer' : 'muerte');
           render();
         } },
     ]);
@@ -659,18 +661,18 @@
     openModal('🎒 Mochila', (state.items.length
       ? state.items.map(function (id) {
           var it = def.items[id] || { name: id, desc: '' };
-          return '<div class="inv-item"><b>' + esc(it.name) + '</b>' + esc(it.desc) + '</div>';
+          return '<div class="inv-item"><b>' + esc(E.itemName(state, id)) + '</b>' + esc(E.conceal(state, it.desc)) + '</div>';
         }).join('')
       : '<p>La mochila está vacía y pesa menos que el miedo, pero todo lo que metas en ella servirá para algo cuando la horda apriete.</p>') +
-      '<h3>Hilo principal</h3><p>' + cureLines + '</p>' +
-      '<p><b>Indicios del origen:</b> ' + (state.clues.length ? esc(E.diary(state).clues.join(' · ')) : 'ninguno todavía') + '</p>');
+      (cureLines ? '<h3>Lo que buscas</h3><p>' + cureLines + '</p>' : '') +
+      '<p><b>Señales que has notado:</b> ' + (state.clues.length ? esc(E.diary(state).clues.join(' · ')) : 'ninguna todavía') + '</p>');
   };
   $('btn-diary').onclick = function () {
     if (!state) return;
     var d = E.diary(state);
     var thread = d.thread.map(function (x) { return (x.done ? '☑' : '☐') + ' ' + esc(x.label); }).join('<br>');
     var routes = d.routes.length
-      ? '<h3>Vías de final que conoces</h3>' + d.routes.map(function (r) { return '<p>▸ ' + esc(r) + '</p>'; }).join('')
+      ? '<h3>Salidas que conoces</h3>' + d.routes.map(function (r) { return '<p>▸ ' + esc(r) + '</p>'; }).join('')
       : '';
     var rel = d.relations.length ? d.relations.map(function (r) {
       return '<div class="rel-item"><b>' + esc(r.name) + (r.companion ? ' 🤝 te acompaña' : '') + '</b>' +
@@ -694,9 +696,9 @@
       ? '<h3>Rumores (sin confirmar: alguno es falso)</h3>' +
         d.rumors.map(function (r) { return '<p>🗣️ ' + esc(r.text) + '</p>'; }).join('') : '';
     openModal('📓 Diario', weather + bond + comp + rep + rumors +
-      '<h3>Indicios del origen (' + d.clues.length + ')</h3><p>' +
+      '<h3>Señales que has notado (' + d.clues.length + ')</h3><p>' +
       (d.clues.length ? esc(d.clues.join(' · ')) : 'Ninguno todavía. El día 0 está lleno de señales.') + '</p>' +
-      '<h3>Qué buscas</h3><p>' + thread + '</p>' + routes +
+      (thread ? '<h3>Qué buscas</h3><p>' + thread + '</p>' : '') + routes +
       '<h3>Gente que conoces</h3>' + rel +
       (d.decisions.length ? '<h3>Últimas decisiones</h3><p>' +
         d.decisions.map(function (x) { return 'Día ' + x.day + ': ' + esc(x.label); }).join('<br>') + '</p>' : ''));
@@ -727,14 +729,14 @@
       'Si se cierra sin tocarlo, la amenaza crece un poco. No hace falta atenderlos todos. ' +
       'Cada medidor tiene marca parcial y total; al acabarse los círculos se resuelve la acción principal y, si da, una segunda combinada. ' +
       'Puedes practicarlo desde la portada, sin consecuencias.</p>' +
-      '<p><b>Iconos y riesgo.</b> Las opciones ligadas a un objeto o paso clave llevan icono (🔋 batería, 🧰 contenedor, 🚁 helicóptero, 🕯️ ritual…), ' +
+      '<p><b>Iconos y riesgo.</b> Las opciones ligadas a un objeto o paso que ya conoces llevan icono, ' +
       'para que se entienda el motivo. Y el riesgo de encuentro se marca con zombis: 🧟 probabilidad baja, 🧟🧟 media, 🧟🧟🧟 casi seguro. ' +
       'Con buena percepción la estimación es exacta; sin ella lleva «?» y puede irse un nivel. El ruido, la noche y el día que sea lo mueven.</p>' +
       '<p><b>Compañía.</b> Quien te acompaña ayuda de verdad: vigila mientras registras, te respalda al negociar, cubre en combate, ' +
       'hace guardia de noche y tiene un asunto personal que, llegado el momento, te pedirá resolver. El diario 📓 cuenta en qué te está ayudando.</p>' +
       '<p><b>Cada partida, otro reparto.</b> Los personajes cambian de nombre y a veces de oficio: la farmacéutica puede ser veterinaria, dentista o tendera, ' +
       'con su local y sus manías. La historia se adapta; la memoria, también.</p>' +
-      '<p><b>Final garantizado.</b> Siete días y desenlace al amanecer del octavo. El origen es secreto: laboratorio, meteorito o grimorio, cada uno con sus indicios el día 0 y sus vías de final (cura, helicóptero, cruzar el cerco, ritual inverso). Si alguien clave muere, costará más, pero seguirá habiendo salida. El diario 📓 guarda indicios, hilos y relaciones.</p>' +
+      '<p><b>Siete días.</b> Desenlace al amanecer del octavo, o antes si completas una salida. Nadie te contará de qué va esto: lo descubrirás por las señales, la gente y lo que encuentres. Cada partida reparte las salidas de otra manera —alguien tarda en aparecer, un evento no ocurre, una pieza está rota—, así que conocer un camino no garantiza que esta vez esté abierto. Puedes perder una salida por no conseguir lo que pedía, y aun así terminar de la manera que puedas: el diario 📓 guarda solo lo que tu personaje sabe.</p>' +
       '<p><b>Texto del evento.</b> Al llegar a cada escena, la descripción se abre en grande, delante de todo, para leerla con calma: ' +
       'primero lo que acaba de pasar y después dónde estás ahora, sin mezclar la descripción anterior, que queda plegada en gris como «Antes». ' +
       'Al cerrarla queda una franja resumen bajo la viñeta; tócala para volver a leerla en grande. El registro 📜 guarda los números.</p>' +
@@ -752,7 +754,7 @@
       '<div class="set-row"><b>Vibración:</b>' +
       '<button data-set="vibrate" data-val="1" class="' + (settings.vibrate ? 'sel' : '') + '">Sí</button>' +
       '<button data-set="vibrate" data-val="0" class="' + (!settings.vibrate ? 'sel' : '') + '">No</button></div>' +
-      '<p>Tres orígenes posibles, uno por partida y en secreto. Lo descubrirás por los indicios del día 0… o por las malas.</p>';
+      '<p>Lo que no sabes todavía no aparece en ningún sitio: ni en las opciones, ni en el diario, ni aquí.</p>';
   }
   function bindSettings() {
     $('modal-body').querySelectorAll('[data-set]').forEach(function (b) {
