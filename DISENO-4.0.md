@@ -59,8 +59,11 @@ abajo:
 4. **Opciones**: 3–5 acciones claras, redactadas como decisiones, no como
    comandos («Llamar a la puerta y pedir ayuda», no «Hablar»). Cada opción
    puede indicar su coste en acciones del día si es mayor de uno. Las
-   opciones imposibles no se muestran como botones muertos: si algo no se
-   puede hacer, el texto explica por qué.
+   opciones imposibles no se muestran como botones muertos: lo no
+   descubierto se oculta y lo conocido pero incompleto se muestra
+   bloqueado, con el motivo tras un icono de ayuda «?» (§19 y §20). Si
+   hay más opciones de las que caben, la lista scrollea por dentro con
+   indicador de que sigue (§20).
 5. **Log plegable**: resumen de una línea; al tocarlo se despliega con el
    historial y las mecánicas explicadas (§11). Al tocarlo otra vez se
    pliega y se recupera la pantalla completa.
@@ -786,3 +789,36 @@ final bueno por un parcial. Al terminar, el jugador debe pensar que ha
 conseguido algo y que ha terminado de la manera que ha podido, no que se
 ha dejado el final bueno por el camino. Las pérdidas se telegrafían en
 los días 5-6 para que perder sea legible y no una trampa.
+
+## 20. Tooltip de bloqueo, scroll de opciones y repaso editorial (1 de enero de 2027)
+
+Feedback literal de Ithmn tras jugar la versión con gating: «Está
+muchísimo mejor. Encuentro un problema, el texto en rojo de las acciones
+que aún no se pueden hacer debería aparecer tras un icono de ayuda, como
+si fuera un tooltip. Por otro lado, cuando hay demasiadas opciones para
+elegir no se puede hacer scroll y ocurre que la opción que quiero escoger
+está fuera de la pantalla. Por último, dale un repaso a todo el texto
+como si fueras un editor para valorar un libro. Ajusta y mejora los
+textos para hacerlos más narrativos, acordes al contexto y creando el
+ambiente de tensión que está al 90% conseguido».
+
+- **Motivo tras «?»**: la opción bloqueada ya no enseña el porqué en rojo
+  siempre visible. Lleva un icono de ayuda «?» tocable; el motivo aparece
+  como tooltip al tocarlo (o al tocar la propia opción) y se cierra
+  tocando fuera, de nuevo o con Escape. El gating no cambia: el motivo
+  solo nombra lo ya conocido. Accesible con `role="tooltip"`,
+  `aria-expanded`, `aria-controls` y `aria-describedby`.
+- **Opciones con scroll propio**: la zona de decisiones cede altura y la
+  lista scrollea por dentro, con indicador «▼ hay más opciones: desliza»
+  cuando quedan opciones fuera de la zona visible. La viñeta y la franja
+  de texto ceden antes que las opciones en pantallas bajas, y creación,
+  modal/diario/epílogo y combate pueden scrollear por dentro en vez de
+  dejar botones fuera de alcance.
+- **Repaso editorial completo** de los tres orígenes, la ampliación, los
+  finales comunes, diario, epílogos, motor e interfaz, como editor
+  valorando un libro. Lo aprendido se suma a la guía de §17: la amenaza
+  se insinúa antes de nombrarse; ningún meta-lenguaje de sistema en la
+  ficción («el coste ya está pagado» fuera); las imágenes no se repiten
+  literales entre días; cada personaje habla con su voz y su oficio; los
+  finales respiran con frases que se separan en vez de encadenarse con
+  «pero»; y donde el texto ya funciona, no se toca por tocar.

@@ -109,6 +109,36 @@
     save(); render();
   }
 
+  // ---------- opciones: tooltip de bloqueo y scroll ----------
+  var OPTION_COLORS = ['#e01e26', '#2470ff', '#2f9e44', '#7b2ff7', '#ff7a00'];
+  function closeBlockedTips() {
+    var list = $('options-list');
+    if (!list || !list.querySelectorAll) return;
+    list.querySelectorAll('.blocked-tip').forEach(function (t) { t.classList.add('hidden'); });
+    list.querySelectorAll('.blocked-help').forEach(function (h) { h.setAttribute('aria-expanded', 'false'); });
+    list.querySelectorAll('.opt-row').forEach(function (r) { r.classList.remove('tip-open'); });
+  }
+  // Indicador de que la lista de decisiones sigue por debajo: visible
+  // solo si hay opciones fuera de la zona visible y aún no llegaste al
+  // final del scroll. Sin él, una opción fuera de pantalla parece no
+  // existir en un móvil bajo.
+  function updateOptionsMore() {
+    var list = $('options-list'), more = $('options-more');
+    if (!list || !more) return;
+    requestAnimationFrame(function () {
+      var hayMas = list.scrollHeight - list.clientHeight - list.scrollTop > 12;
+      more.classList.toggle('hidden', !hayMas);
+    });
+  }
+  document.addEventListener('click', function (ev) {
+    var list = $('options-list');
+    if (list && ev.target && !list.contains(ev.target)) closeBlockedTips();
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') closeBlockedTips();
+  });
+  $('options-list').addEventListener('scroll', updateOptionsMore, { passive: true });
+
   // ---------- render principal ----------
   function render() {
     if (!state) return;
@@ -143,9 +173,10 @@
     txt.setAttribute('aria-expanded', 'false');
     txt.className = txt.className.replace(/\bfs[0-2]\b/g, '').trim() + ' fs' + settings.textSize;
     $('app').classList.add('text-compact');
-    var opts = $('options'); opts.innerHTML = '';
+    var opts = $('options-list'); opts.innerHTML = ''; opts.scrollTop = 0;
     if (state.finished) {
       var b = document.createElement('button');
+      b.className = 'opt-btn';
       b.innerHTML = '<span class="num">↻</span>Nueva partida: otra ciudad, otro origen posible';
       b.onclick = function () {
         try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
@@ -160,19 +191,63 @@
     } else {
       sc.options.forEach(function (o) {
         var btn = document.createElement('button');
+        btn.className = 'opt-btn';
+        btn.style.borderLeftColor = OPTION_COLORS[o.index % OPTION_COLORS.length];
         var riskTxt = o.risk && o.risk.shown > 0
           ? '<span class="risk" title="' + esc(o.risk.label + (o.risk.exact ? '' : ' (estimación: tu percepción no da para más)')) + '">' +
             '🧟'.repeat(o.risk.shown) + (o.risk.exact ? '' : '?') + '</span>' : '';
         btn.innerHTML = '<span class="num">' + (o.index + 1) + '</span>' +
           (o.icon ? '<span class="key-icon" aria-hidden="true">' + o.icon + '</span>' : '') +
           esc(o.label) + riskTxt +
-          (o.cost > 1 ? '<span class="cost">te llevará un buen rato</span>' : '') +
-          (o.blocked ? '<span class="blocked-why">🔒 ' + esc(o.blocked) + '</span>' : '');
-        if (o.blocked) { btn.disabled = true; btn.classList.add('blocked'); btn.setAttribute('aria-disabled', 'true'); }
-        else btn.onclick = function () { chooseOption(o.index, btn); };
-        opts.appendChild(btn);
+          (o.cost > 1 ? '<span class="cost">te llevará un buen rato</span>' : '');
+        if (!o.blocked) {
+          btn.onclick = function () { chooseOption(o.index, btn); };
+          opts.appendChild(btn);
+          return;
+        }
+        // Bloqueada: el motivo no va en rojo siempre visible. La opción
+        // lleva un «?» de ayuda y el porqué aparece como tooltip al
+        // tocarlo (o al tocar la propia opción), y se cierra tocando
+        // fuera, de nuevo o con Escape. El motivo solo nombra lo que el
+        // personaje ya conoce: el gating no cambia.
+        btn.classList.add('blocked');
+        btn.setAttribute('aria-disabled', 'true');
+        var row = document.createElement('div');
+        row.className = 'opt-row';
+        var tip = document.createElement('div');
+        tip.className = 'blocked-tip hidden';
+        tip.id = 'blocked-tip-' + o.index;
+        tip.setAttribute('role', 'tooltip');
+        tip.textContent = '🔒 ' + o.blocked;
+        var help = document.createElement('button');
+        help.type = 'button';
+        help.className = 'blocked-help';
+        help.textContent = '?';
+        help.setAttribute('aria-label', 'Por qué aún no puedes: ' + o.label);
+        help.setAttribute('aria-expanded', 'false');
+        help.setAttribute('aria-controls', tip.id);
+        btn.setAttribute('aria-describedby', tip.id);
+        var toggle = function (ev) {
+          if (ev) ev.stopPropagation();
+          var open = tip.classList.contains('hidden');
+          closeBlockedTips();
+          if (open) {
+            tip.classList.remove('hidden');
+            help.setAttribute('aria-expanded', 'true');
+            row.classList.add('tip-open');
+            sfx('paso'); vibrate(12);
+          }
+          updateOptionsMore();
+        };
+        help.onclick = toggle;
+        btn.onclick = toggle;
+        row.appendChild(btn);
+        row.appendChild(help);
+        opts.appendChild(row);
+        opts.appendChild(tip);
       });
     }
+    updateOptionsMore();
     renderLog();
     // La viñeta se dibuja tras aplicar texto/opciones: su altura depende de
     // cuánto ocupe el evento (ampliado ajustado al contenido o encogido),
@@ -233,8 +308,8 @@
   document.addEventListener('keydown', function (ev) {
     if (!state || combat || !$('modal').classList.contains('hidden')) return;
     var n = parseInt(ev.key, 10);
-    if (n >= 1 && n <= 5) {
-      var btns = $('options').querySelectorAll('button');
+    if (n >= 1 && n <= 9) {
+      var btns = $('options-list').querySelectorAll('.opt-btn');
       if (btns[n - 1]) btns[n - 1].click();
     }
   });
@@ -425,9 +500,9 @@
         'Lo apartas solo a medias, de modo que trastabilla, te araña la manga con unas uñas rotas y aun así consigues salir de su alcance tocado, pero vivo.'],
       cuerpo: ['Le plantas cara entre el hedor de su boca abierta y lo dejas en el suelo, quieto por fin, mientras tus manos siguen temblando mucho después de soltarlo.',
         'Forcejeas con él cuerpo a cuerpo y consigues zafarte de sus manos frías, pero te llevas los golpes y un susto que tardará días en irse.'],
-      esquiva: ['Te apartas en el último instante y sus manos se cierran sobre el aire donde estabas, tan cerca que notas el roce de sus dedos podridos.',
+      esquiva: ['Te apartas en el último instante y sus manos se cierran sobre el aire donde estabas. Tan cerca, que notas el roce frío de sus dedos y tardas un segundo en creerte que no te ha tocado.',
         'Esquivas lo peor, pero su hombro te roza, pierdes el equilibrio contra una pared y sales tocado, sin aliento y con el gemido pegado a la oreja.'],
-      huida: ['Echas a correr calle abajo y lo dejas atrás, gruñendo a la nada entre coches abandonados, mientras la horda todavía no sabe hacia dónde mirar.',
+      huida: ['Echas a correr calle abajo y lo dejas atrás, gruñendo a la nada entre coches abandonados. La horda todavía no sabe hacia dónde mirar, y ese no saber es todo tu botín.',
         'Corres y escapas, pero te sigue unos metros con ese paso torpe e incansable, y el corazón te golpea tan fuerte que temes que lo oiga toda la manzana.'],
       disparo: ['El disparo lo tumba antes de que te alcance y el eco rebota entre las fachadas, porque en una ciudad en silencio un tiro es una invitación para la horda.',
         'Disparas y consigues frenarlo, pero no tumbarlo, así que sales tocado mientras todo el barrio, vivo y muerto, mira hacia el lugar del ruido.'],
@@ -437,7 +512,7 @@
     var verdict, story, real;
     if (!main) {
       verdict = '😖 Mal: te habría alcanzado.';
-      story = 'Ninguna acción llegó a cuajar y el zombi se te echó encima con todo su peso muerto, así que saliste como pudiste, arañado y temblando, que en esta ciudad ya es decir mucho.';
+      story = 'Ninguna acción llegó a cuajar y el zombi se te echó encima con todo su peso muerto, sin prisa y sin dudar. Saliste como pudiste, arañado y temblando, que en esta ciudad ya es decir mucho.';
       real = 'En una partida real habrías salido con una herida seria y mucho más miedo, y la historia habría seguido por el camino malo.';
     } else if (main.level === 'total') {
       verdict = '🏆 ¡Muy bien! Acción total: ' + E.COMBAT_ACTIONS[main.id].name + '.';
@@ -663,7 +738,7 @@
           var it = def.items[id] || { name: id, desc: '' };
           return '<div class="inv-item"><b>' + esc(E.itemName(state, id)) + '</b>' + esc(E.conceal(state, it.desc)) + '</div>';
         }).join('')
-      : '<p>La mochila está vacía y pesa menos que el miedo, pero todo lo que metas en ella servirá para algo cuando la horda apriete.</p>') +
+      : '<p>La mochila está vacía y pesa menos que el miedo. Todo lo que metas en ella servirá para algo cuando la horda apriete, así que elige como si ya estuviera apretando.</p>') +
       (cureLines ? '<h3>Lo que buscas</h3><p>' + cureLines + '</p>' : '') +
       '<p><b>Señales que has notado:</b> ' + (state.clues.length ? esc(E.diary(state).clues.join(' · ')) : 'ninguna todavía') + '</p>');
   };
@@ -680,13 +755,13 @@
         (r.fear && r.fear !== '—' ? '<br>Le da miedo: ' + esc(r.fear) : '') +
         '<span class="trustbar"><span style="width:' + r.trust + '%"></span></span>' +
         'Confianza ' + r.trust + '/100</div>';
-    }).join('') : '<p>Todavía no conoces a nadie en esta ciudad cercada, así que sal a la calle y habla con la gente antes de que el pánico la vuelva irreconocible.</p>';
+    }).join('') : '<p>Todavía no conoces a nadie en esta ciudad cercada. Sal a la calle y habla con la gente antes de que el pánico la vuelva irreconocible, que luego cada nombre cuesta el doble.</p>';
     var comp = d.companion
       ? '<h3>Tu acompañante</h3><p>🤝 <b>' + esc(d.companion.name) + '</b> — aporta ' + esc(d.companion.skill) +
         '. Te ha echado una mano <b>' + d.companion.helps + ' vez/veces</b>' +
         (d.companion.lastHelp ? ': ' + esc(d.companion.lastHelp) : '.') +
         '<br>Su asunto pendiente: ' + esc(d.companion.hook) + '.</p>'
-      : '<h3>Tu acompañante</h3><p>Nadie, de momento. La gente que te acompaña ayuda de verdad: vigila, opina, cubre en combate y tiene su propia historia.</p>';
+      : '<h3>Tu acompañante</h3><p>Nadie, de momento, y se nota en cada esquina. La gente que te acompaña ayuda de verdad: vigila, opina, cubre en combate y tiene su propia historia, que a veces pesa más que la tuya.</p>';
     var rep = d.reputation
       ? '<h3>Reputación</h3><p>En el barrio <b>' + esc(d.reputation.vecinosLabel) + '</b>; en el cerco, <b>' +
         esc(d.reputation.militaresLabel) + '</b>. Lo que haces vuelve: a veces como favor, a veces como puerta cerrada.</p>' : '';
@@ -715,7 +790,7 @@
         esc(p.known ? E.placeName(state, id) : '¿?') + (p.noise >= 4 ? '<br>ruido ' + p.noise : '') + '</div>';
     }).join('');
     openModal('🗺️ Mapa de memoria', '<div class="map-grid">' + places + '</div>' +
-      '<p>Garabateado por ti, a tinta. El mapa informa; no se juega sobre él. ' +
+      '<p>Garabateado por ti, a tinta y de memoria, como todo lo que importa en esta ciudad. El mapa informa; no se juega sobre él. ' +
       'Los lugares con ruido alto atraen a la horda.</p>');
   };
   function helpHtml() {
@@ -729,7 +804,9 @@
       'Si se cierra sin tocarlo, la amenaza crece un poco. No hace falta atenderlos todos. ' +
       'Cada medidor tiene marca parcial y total; al acabarse los círculos se resuelve la acción principal y, si da, una segunda combinada. ' +
       'Puedes practicarlo desde la portada, sin consecuencias.</p>' +
-      '<p><b>Iconos y riesgo.</b> Las opciones ligadas a un objeto o paso que ya conoces llevan icono, ' +
+      '<p><b>Iconos, riesgo y opciones bloqueadas.</b> Si una decisión aún no se puede tomar, lleva un «?» amarillo: tócalo y te dirá qué falta, sin gritarlo en rojo todo el rato. ' +
+      'Y si hay más opciones de las que caben, la lista se desplaza con el dedo: el aviso rojo de abajo te dice que sigue. ' +
+      'Las opciones ligadas a un objeto o paso que ya conoces llevan icono, ' +
       'para que se entienda el motivo. Y el riesgo de encuentro se marca con zombis: 🧟 probabilidad baja, 🧟🧟 media, 🧟🧟🧟 casi seguro. ' +
       'Con buena percepción la estimación es exacta; sin ella lleva «?» y puede irse un nivel. El ruido, la noche y el día que sea lo mueven.</p>' +
       '<p><b>Compañía.</b> Quien te acompaña ayuda de verdad: vigila mientras registras, te respalda al negociar, cubre en combate, ' +
@@ -790,7 +867,7 @@
           return '<div class="inv-item"><b>' + esc(x.title) + '</b>' +
             esc(originName[x.origin] || x.origin) + ' · día ' + x.day + ' · ' + esc(x.date || '') + '</div>';
         }).join('')
-      : '<p>Todavía no has descubierto ningún final, pero sobrevive a los siete días —o no lo hagas— y tu primer desenlace quedará guardado aquí para las próximas partidas.</p>');
+      : '<p>Todavía no has descubierto ningún final. Sobrevive a los siete días —o no lo hagas— y tu primer desenlace quedará guardado aquí, esperándote en las próximas partidas como una deuda.</p>');
   };
 
   // ---------- arranque ----------

@@ -138,7 +138,7 @@
 
   var NPCS = {
     vera: { name: 'Vera, la electricista de la subestación', trust0: 42,
-      look: 'Lleva el chaleco naranja, la linterna frontal encendida incluso de día y unos alicates aislados que maneja como si fueran dedos extra.',
+      look: 'Lleva el chaleco naranja, la linterna frontal encendida incluso de día y unos alicates aislados que maneja como si fueran dedos extra, sin mirar nunca dónde los deja.',
       fear: 'Teme que la ciudad se quede a oscuras del todo y que, en esa oscuridad, nadie distinga a los vivos de los muertos.',
       secret: 'Ha estado desviando energía de la planta al refugio sin decirlo a nadie, porque sabe que el ejército cortaría el cable en cuanto lo supiera.' },
     mateo: { name: 'Mateo, el conductor de autobús', trust0: 48,
@@ -146,7 +146,7 @@
       fear: 'Teme dejar a alguien atrás en una parada cuando llegue el momento de arrancar.',
       secret: 'Guarda combustible y una ruta de evacuación dibujada de memoria, pero no se atreve a usarla sin saber a quién puede llevarse.' },
     clara: { name: 'Clara, la cuidadora de la residencia', trust0: 52,
-      look: 'Su bufanda roja se ve desde el fondo del pasillo, y sus manos saben calmar a una persona aterrada antes de que encuentre las palabras.',
+      look: 'Su bufanda roja se ve desde el fondo del pasillo, como una señal de que aún queda alguien al mando de lo humano, y sus manos saben calmar a una persona aterrada antes de que encuentre las palabras.',
       fear: 'Teme que los mayores a los que cuida mueran solos, escuchando gemidos al otro lado de una puerta cerrada.',
       secret: 'Esconde a dos residentes mordidos que aún hablan y lloran, porque no ha sido capaz de entregarlos ni de abandonarlos.' },
   };
@@ -200,12 +200,12 @@
       art: function (s) { return { priority: s.day >= 4 ? 'peligro' : 'estancia', actors: s.day >= 4 ? ['zombi1'] : [], image: 'calle', ono: s.day >= 4 ? '¡GRRR…' : null, bubble: null }; },
       text: function (s) {
         var base = s.day <= 1
-          ? 'Las calles del barrio todavía conservan la forma de una vida normal, con persianas a medio bajar y vecinos que se miran como si cada rostro pudiera cambiar de golpe. Entre la subestación, la cochera y la residencia, la gente empieza a organizarse sin que nadie lo haya ordenado.'
+          ? 'Las calles del barrio todavía conservan la forma de una vida normal, con persianas a medio bajar y vecinos que se miran de reojo, como si cada rostro pudiera cambiar de golpe si lo miran demasiado. Entre la subestación, la cochera y la residencia, la gente empieza a organizarse sin que nadie lo haya ordenado.'
           : s.day <= 3
-          ? 'El barrio ha aprendido a funcionar como un refugio grande y cansado, con turnos de guardia en las esquinas, trueques en los portales y barricadas hechas de contenedores y muebles. La horda gime más allá de las vallas, pero aquí dentro la convivencia también pide decisiones.'
+          ? 'El barrio ha aprendido a funcionar como un refugio grande y cansado, con turnos de guardia en las esquinas, trueques en los portales y barricadas hechas de contenedores y muebles. Más allá de las vallas, la horda gime sin prisa, que es su manera de esperar; aquí dentro, la convivencia también pide decisiones y ninguna sale gratis.'
           : s.day <= 5
-          ? 'En las calles del barrio ya nadie finge que esto vaya a arreglarse solo, porque cada grupo prepara su salida y cada favor se apunta en una libreta invisible. La luz parpadea, los motores se prueban en voz baja y los mayores miran desde las ventanas como faros cansados.'
-          : 'El barrio contiene la respiración en la cuenta atrás, con las barricadas reforzadas y las mochilas preparadas junto a las puertas. Fuera, el cerco y la horda se reparten la noche, y dentro cada vecino sabe que mañana alguien no estará.';
+          ? 'En las calles del barrio ya nadie finge que esto vaya a arreglarse solo, porque cada grupo prepara su salida en voz baja y cada favor se apunta en una libreta invisible que todos recuerdan mejor que su propio nombre. La luz parpadea, los motores se prueban en voz baja y los mayores miran desde las ventanas como faros cansados.'
+          : 'El barrio contiene la respiración en la cuenta atrás, con las barricadas reforzadas y las mochilas preparadas junto a las puertas. Fuera, el cerco y la horda se reparten la noche sin ponerse de acuerdo; dentro, cada vecino sabe que mañana alguien no estará, y nadie dice el nombre en voz alta.';
         if (s.day >= 5) base += ' Quien vaya a salir en un vehículo, a defender un refugio o a hablar con los de la valla tendrá que dejarlo decidido hoy, porque mañana cada plan cobrará su precio sin avisar.';
         return base + weatherLine(s);
       },
@@ -252,7 +252,7 @@
             'Alguien cambia guantes gruesos por comida y una mujer asegura que en el bosque se oye un zumbido cuando cae la noche.',
             'Entre mantas y pilas, un hombre vende sal gruesa como si fuera oro y una anciana pregunta, muy seria, si alguien ha oído las campanas sin viento.');
         return 'El patio se ha convertido en un mercado de trueque sin gritos, donde las latas cambian de manos junto a vendas, pilas y promesas que valen menos cada día. ' +
-          detalle + ' Todo el mundo mira lo que llevas en la mochila antes de mirarte a la cara.' + weatherLine(s);
+          detalle + ' Todo el mundo mira primero lo que llevas en la mochila. La cara viene después, si queda algo que negociar.' + weatherLine(s);
       },
       options: function (s) {
         var o = [];
@@ -314,17 +314,17 @@
             '«Cada vez que el pulso del bosque aprieta, aquí las luces tiemblan al mismo ritmo, y eso no es una avería normal».',
             '«Cuando las campanas suenan sin viento, los cables cantan bajito, como si la llamada también quisiera entrar por la corriente».')
           : '«Hay noches en que la red tiembla entera, como si algo tirara de la ciudad desde un sitio que no sale en mis esquemas».';
-        return 'La subestación huele a ozono, a metal caliente y a lluvia sobre cables viejos. Vera trabaja con la linterna frontal encendida y los alicates en la mano, escuchando el zumbido de los transformadores como quien toma el pulso a un enfermo. «La ciudad no está muerta del todo mientras esto suene», dice sin mirarte. ' +
+        return 'La subestación huele a ozono, a metal caliente y a lluvia sobre cables viejos. Vera trabaja con la linterna frontal encendida y los alicates en la mano, escuchando el zumbido de los transformadores como quien toma el pulso a un enfermo que aún no sabe que lo está. «La ciudad no está muerta del todo mientras esto suene», dice sin mirarte. ' +
           pista + weatherLine(s);
       },
       options: function (s) {
         var o = [];
         if (s.npcs.vera.alive && !s.flags.veraConocida) o.push({ id: 'hablar_vera', label: 'Preguntarle qué mantiene encendido y a quién', cost: 1, goto: 'subestacion',
           effects: [['met', 'vera'], ['flag', 'veraConocida'], ['trust', 'vera', 10], ['know', 'refugio', 1],
-            ['log', 'narr', 'Vera te enseña el cuadro de mandos y te lo explica sin adornos: hay energía para el refugio, para el hospital o para esconderos, pero no para todo a la vez. En su voz no hay heroísmo, solo cansancio y una precisión que da confianza.']] });
+            ['log', 'narr', 'Vera te enseña el cuadro de mandos y te lo explica sin adornos: hay energía para el refugio, para el hospital o para esconderos, pero no para todo a la vez. En su voz no hay heroísmo, solo cansancio y una precisión que da más confianza que cualquier discurso.']] });
         if (s.npcs.vera.alive && s.day >= 2 && !s.flags.veraReparada) o.push({ id: 'ayudar_vera', label: 'Ayudarla a reparar el cuadro principal', cost: 2, goto: 'subestacion',
           effects: [['met', 'vera'], ['flag', 'veraReparada'], ['item', 'fusible'], ['trust', 'vera', 18], ['stat', 'ayudaste', 'Vera en la subestación'], ['noise', 'subestacion', 1], ['know', 'refugio', 2],
-            ['log', 'narr', 'Trabajáis entre chispas y olor a cable quemado hasta que una fila de luces despierta en el barrio y alguien, a lo lejos, aplaude una sola vez antes de acordarse de la horda. Vera te entrega un fusible industrial y dice: «Guárdalo, que la última noche siempre pide repuestos».']] });
+            ['log', 'narr', 'Trabajáis entre chispas y olor a cable quemado hasta que una fila de luces despierta en el barrio y alguien, a lo lejos, aplaude una sola vez y se calla de golpe, acordándose de lo que escucha en la oscuridad. Vera te entrega un fusible industrial y dice: «Guárdalo, que la última noche siempre pide repuestos».']] });
         if (s.npcs.vera.alive && s.day >= 5 && s.flags.veraReparada && !s.flags.veraDecision) o.push({ id: 'vera_decision', label: 'Decidir con Vera quién tendrá luz la última noche', cost: 1, goto: 'subestacion',
           effects: [['flag', 'veraDecision'], ['flag', 'energiaPlan'], ['prepared', 'energiaRefugio', true], ['trust', 'vera', 12], ['fear', -8], ['know', 'refugio', 3],
             ['log', 'narr', 'Repartís la energía como quien reparte pan en un asedio: un poco para el refugio, un poco para vuestro plan y oscuridad para las calles por donde la horda suele bajar. No es justo, pero es una decisión tomada por personas y no por el pánico.']] });
@@ -353,14 +353,14 @@
             ? ' Mateo golpea el motor con la llave inglesa y niega con la cabeza: «Ya sé qué pieza es la que falla. Sin ella, este trasto no puede cruzar ni la calle».'
             : ' Mateo lleva días escuchando el motor con la oreja pegada al capó, sin dar con el fallo: «Algo falla ahí dentro, y hasta que sepa qué es, no prometo rutas a nadie».')
           : '';
-        return 'La cochera huele a gasoil, a goma caliente y a café recalentado en un termo abollado. Mateo trabaja bajo el autobús con la llave inglesa en la mano y la barba canosa llena de polvo, mientras fuera la horda arrastra los pies por la calle de atrás. «Conozco cada atajo, cada patio y cada semáforo que ya no manda nada», dice. ' +
+        return 'La cochera huele a gasoil, a goma caliente y a café recalentado en un termo abollado. Mateo trabaja bajo el autobús con la llave inglesa en la mano y la barba canosa llena de polvo, mientras fuera, en la calle de atrás, algo arrastra los pies y se detiene cada vez que el motor calla. «Conozco cada atajo, cada patio y cada semáforo que ya no manda nada», dice. ' +
           pista + tardia + weatherLine(s);
       },
       options: function (s) {
         var o = [];
         if (s.npcs.mateo.alive && !s.flags.mateoConocido) o.push({ id: 'hablar_mateo', label: 'Preguntarle por su ruta de evacuación', cost: 1, goto: 'cochera',
           effects: [['met', 'mateo'], ['flag', 'mateoConocido'], ['trust', 'mateo', 10], ['know', 'vehiculo', 1],
-            ['log', 'narr', 'Mateo despliega un plano manchado de grasa y marca con el dedo patios, callejones y una salida que el cerco vigila mal a ciertas horas. «No es una puerta», dice, «es una costumbre de la ciudad que el ejército todavía no ha aprendido».']] });
+            ['log', 'narr', 'Mateo despliega un plano manchado de grasa y marca con el dedo patios, callejones y una salida que el cerco vigila mal a ciertas horas. «No es una puerta», dice. «Es una costumbre de la ciudad. El ejército todavía no ha aprendido a vigilar las costumbres».']] });
         if (s.npcs.mateo.alive && s.day >= 2 && !s.flags.mateoRuta) o.push({ id: 'ayudar_mateo', label: 'Ayudarle a dejar el vehículo listo para salir', cost: 2, goto: 'cochera',
           effects: [['met', 'mateo'], ['flag', 'mateoRuta'], ['prepared', 'vehiculoRuta', true], ['item', 'mapa_ruta'], ['trust', 'mateo', 18], ['stat', 'ayudaste', 'Mateo en la cochera'], ['noise', 'cochera', 2], ['know', 'vehiculo', 2],
             ['log', 'narr', 'El motor tose, se ahoga y por fin ruge con una alegría obscena en mitad del silencio cercado. Mateo apaga enseguida y te entrega la ruta dibujada a mano: «Ahora ya no es solo mi plan, también es el tuyo».']] });
@@ -379,7 +379,7 @@
               ? 'No tiene sentido hacer la lista de pasajeros mientras el motor siga sin la pieza que le falta.' : null;
           },
           effects: [['flag', 'mateoDecision'], ['flag', 'vehiculoListo'], ['prepared', 'vehiculoListo', true], ['prepared', 'decisionRuta', true], ['cure', 'vehiculoListo'], ['trust', 'mateo', 12], ['stat', 'ayudaste', 'la última ruta de Mateo'], ['fear', -6], ['know', 'vehiculo', 3],
-            ['log', 'narr', 'Hacéis la lista en voz baja, nombre a nombre, mientras fuera un muerto golpea la persiana sin convicción. No caben todos y decirlo en voz alta duele, pero Mateo escribe los nombres con letra firme y promete no dejar a nadie en la parada si puede evitarlo.']] });
+            ['log', 'narr', 'Hacéis la lista en voz baja, nombre a nombre, mientras fuera un muerto golpea la persiana sin convicción. No caben todos. Decirlo en voz alta duele más que pensarlo, pero Mateo escribe los nombres con letra firme y promete no dejar a nadie en la parada si puede evitarlo.']] });
         if ((s.day >= 5 || prepared(s, 'vehiculoListo')) && know(s, 'vehiculo', 1) && s.npcs.mateo.alive) {
           o.push({ id: 'ir_salida_mateo', label: 'Preparar la salida en el vehículo de Mateo', cost: 1, goto: 'salida_mateo',
             blockedWhen: function (st) {
@@ -426,7 +426,7 @@
             ['log', 'narr', 'Repartes sopa, cambias vendas y escuchas historias que empiezan en otra guerra y terminan en esta, mientras fuera la horda prueba las persianas con dedos torpes. Clara te entrega una manta gruesa y dice: «Para que duermas como una persona, no como un fugitivo».']] });
         if (s.npcs.clara.alive && s.day >= 4 && !s.flags.claraCrisis) o.push({ id: 'clara_crisis', label: 'Quedarte a proteger la residencia esta noche', cost: 2, goto: 'residencia',
           effects: [['flag', 'claraCrisis'], ['flag', 'refugioProtegido'], ['prepared', 'refugioProtegido', true], ['prepared', 'guardiaRefugio', true], ['cure', 'refugioProtegido'], ['trust', 'clara', 16], ['stat', 'ayudaste', 'la residencia en su peor noche'], ['noise', 'residencia', 2], ['fear', 6], ['know', 'refugio', 3],
-            ['log', 'narr', 'La noche se llena de arañazos en las persianas y de respiraciones contenidas al otro lado de la barricada. Clara pasa lista en voz baja, nombre a nombre, y cada respuesta, por débil que sea, suena a victoria contra la carne muerta.']] });
+            ['log', 'narr', 'La noche se llena de arañazos en las persianas y de respiraciones contenidas al otro lado de la barricada. Clara pasa lista en voz baja, nombre a nombre, y cada respuesta, por débil que sea, tarda un segundo de más en llegar. Ese segundo es el que Clara aguanta sin respirar.']] });
         if (s.npcs.clara.alive && know(s, 'refugio', 1) && !prepared(s, 'guardiaRefugio') && s.day >= 3) {
           o.push({ id: 'organizar_guardia', label: 'Organizar la guardia de la última noche con Clara', cost: 2, goto: 'residencia',
             effects: [['prepared', 'guardiaRefugio', true], ['flag', 'guardiaRefugio'], ['trust', 'clara', 10], ['know', 'refugio', 2],
@@ -485,7 +485,7 @@
           return 'El autobús espera en la cochera con las puertas abiertas y olor a gasoil, pero la última ruta aún no puede salir, porque ' +
             falta.join(' y ') + '. Mateo se limpia las manos en el mono y te mira sin reproche: «Cuando esté todo, arrancamos. Antes, solo sería estrellarnos con testigos».' + luz + refugio;
         }
-        return 'El autobús respira en la cochera con el depósito lleno, la ruta de Mateo memorizada calle a calle y la lista de nombres escrita con letra firme en el salpicadero. Fuera, la horda arrastra los pies entre barricadas y el cerco barre la alambrada con sus focos, pero esta salida no es una carrera a la desesperada: es el plan que habéis preparado durante días, con cada favor y cada tornillo en su sitio.' + luz + refugio +
+        return 'El autobús respira en la cochera con el depósito lleno, la ruta de Mateo memorizada calle a calle y la lista de nombres escrita con letra firme en el salpicadero. Fuera, la horda arrastra los pies entre barricadas y el cerco barre la alambrada con sus focos, pero esta salida no es una carrera a la desesperada. Es el plan de siete días, favor a favor y tornillo a tornillo, y por eso las manos de Mateo no tiemblan en el volante.' + luz + refugio +
           ' Mateo se sienta al volante, se ajusta el espejo y dice: «Última parada dentro del cerco. Quien suba, sube para salir».';
       },
       options: function (s) {
@@ -532,7 +532,7 @@
           return 'La residencia huele a jabón, a sopa aguada y a mantas contadas dos veces, pero el refugio aún no aguantaría la última noche, porque ' +
             falta.join(' y ') + '. Clara se ajusta la bufanda roja y te lo dice sin rodeos: «Quedarse así no sería valentía, sería dejar la puerta abierta».' + luz;
         }
-        return 'La residencia está protegida con barricadas, guardia por turnos y comida y mantas contadas nombre a nombre, y Clara pasa lista en voz baja mientras fuera la horda prueba las persianas con dedos torpes. Quedarse aquí no es lo que queda cuando todo lo demás falla: es el plan que habéis construido durante días, puerta a puerta y nombre a nombre, para que nadie muera solo escuchando gemidos al otro lado de una puerta cerrada.' + luz +
+        return 'La residencia está protegida con barricadas, guardia por turnos y comida y mantas contadas nombre a nombre, y Clara pasa lista en voz baja mientras fuera la horda prueba las persianas con dedos torpes. Quedarse aquí no es lo que queda cuando todo lo demás falla. Es el plan construido puerta a puerta y nombre a nombre, para que nadie muera solo escuchando gemidos al otro lado de una puerta cerrada.' + luz +
           ' «Si el cerco quiere esta casa», dice Clara, «tendrá que explicárselo a cada persona que duerme dentro».';
       },
       options: function (s) {
@@ -569,14 +569,14 @@
         var sabe = sabeOrigen(s, 2);
         var objeto = objetoClave(s);
         var falta = faltaMilitares(s);
-        var base = 'El oficial te espera junto a la valla, con los focos barriendo la alambrada y un soldado demasiado joven fingiendo no escuchar. No te ofrece compasión, porque de eso la valla va escasa: te ofrece un trato, paso a cambio de algo que de verdad valga la pena. ';
+        var base = 'El oficial te espera junto a la valla, con los focos barriendo la alambrada y un soldado demasiado joven fingiendo no escuchar. No te ofrece compasión, porque de eso la valla va escasa. Te ofrece un trato: paso a cambio de algo que de verdad valga la pena. ';
         if (falta.length) {
           return base + 'Pero hoy no puedes cerrarlo, porque ' + falta.join(' y ') +
             '. El oficial lo sabe antes de que abras la boca y niega despacio: «Sin saber nada no hay trato, y sin pase no hay paso. Vuelve cuando traigas una de las dos cosas».';
         }
         if (sabe && objeto) {
           return base + 'Tú traes las dos cosas que un oficial cercado puede desear: sabes lo que está pasando de verdad y llevas ' +
-            nombreObjeto(s, objeto).toLowerCase() + ' en la mochila. Su mirada se detiene ahí un segundo de más, y ese segundo es toda la negociación que necesitas.';
+            nombreObjeto(s, objeto).toLowerCase() + ' en la mochila. Su mirada se detiene ahí un segundo de más. Ese segundo es toda la negociación que necesitas.';
         }
         if (sabe) {
           return base + 'Tú sabes lo que está pasando de verdad, con nombres, causas y consecuencias, y eso, en una ciudad cercada, vale más que cualquier soborno. El oficial baja la voz: «Cuéntamelo entero. Si es verdad, cruzas».';

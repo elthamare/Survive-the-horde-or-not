@@ -120,21 +120,21 @@
   // antes de la fractura y de la cuenta atrás.
   var LAST_DAY = 6, DAWN_DAY = 7;
   var CHAPTERS = [
-    { title: 'Los indicios', line: 'Todavía hay quien riega las plantas y quien pone la radio, pero la ciudad ya huele a carne muerta bajo el olor del café.' },
-    { title: 'El brote', line: 'Los muertos han dejado de ser un rumor y la horda aprende las calles a fuerza de gemidos.' },
+    { title: 'Los indicios', line: 'Todavía hay quien riega las plantas y quien pone la radio, pero bajo el olor del café la ciudad ya huele a otra cosa.' },
+    { title: 'El brote', line: 'Los muertos han dejado de ser un rumor. Ahora la horda aprende las calles, gemido a gemido, y las aprende deprisa.' },
     { title: 'El cerco', line: 'El ejército cierra la ciudad con vallas y focos, mientras dentro cada barricada cuenta una historia distinta.' },
-    { title: 'La convivencia', line: 'Los refugios aprenden a repartir comida, guardias y silencios, y en esa vida prestada aparecen las personas que importan.' },
+    { title: 'La convivencia', line: 'Los refugios aprenden a repartir comida, guardias y silencios. En esa vida prestada aparecen, sin avisar, las personas que importan.' },
     { title: 'La fractura', line: 'Los vecinos se agrupan, se esconden o protegen a los suyos, y el pánico empieza a tomar decisiones por ellos.' },
     { title: 'La preparación', line: 'Cada grupo afila su plan entre trueques, favores y despedidas que nadie quiere nombrar como tales.' },
-    { title: 'La cuenta atrás', line: 'Queda una noche para preparar la salida, porque al amanecer el cerco, la horda o la llamada decidirán por ti.' },
+    { title: 'La cuenta atrás', line: 'Queda una noche. Al amanecer, el cerco, la horda o la llamada decidirán por ti si tú no has decidido antes.' },
     { title: 'El amanecer', line: 'La luz vuelve a la ciudad, pero no promete que la ciudad vuelva con ella.' },
   ];
   // Clima por días: cambia escenas, ruido y riesgo sin convertirse en otro
   // medidor. Determinista por semilla para que una partida sea coherente.
   var WEATHERS = [
-    { id:'despejado', name:'cielo despejado', line:'El cielo está limpio y cada gemido viaja demasiado lejos entre las fachadas.' },
-    { id:'lluvia', name:'lluvia fina', line:'La lluvia fina apaga pasos y olores, pero convierte cada acera en un espejo resbaladizo.' },
-    { id:'viento', name:'viento de cerco', line:'El viento arrastra papeles, humo y sonidos que parecen venir de todas partes.' },
+    { id:'despejado', name:'cielo despejado', line:'El cielo está limpio, sin una nube donde esconder el ruido, y cada gemido viaja demasiado lejos entre las fachadas.' },
+    { id:'lluvia', name:'lluvia fina', line:'La lluvia fina apaga pasos y olores, pero convierte cada acera en un espejo resbaladizo donde todo se mueve dos veces.' },
+    { id:'viento', name:'viento de cerco', line:'El viento arrastra papeles, humo y sonidos que parecen venir de todas partes, y por eso no vienen de ninguna que puedas vigilar.' },
     { id:'calor', name:'calor pesado', line:'El calor aprieta sobre las barricadas y el hedor de la carne muerta se pega a la garganta.' },
     { id:'tormenta', name:'tormenta cercana', line:'La tormenta golpea los tejados y tapa algunos ruidos, mientras otros suenan como si llamaran a tu puerta.' },
   ];
@@ -153,36 +153,36 @@
   // empiece con combinaciones distintas. Las descripciones son narrativas:
   // las cifras viven en el registro, no en la ficción.
   var PROFESSIONS = {
-    enfermera: { name: 'Enfermera', desc: 'Sabes estabilizar, curar y leer un parte médico. La gente herida te cree antes.', tags: ['medicina', 'calma'] },
+    enfermera: { name: 'Enfermera', desc: 'Sabes estabilizar, curar y leer un parte médico sin que te tiemble la voz. La gente herida te cree antes que a nadie.', tags: ['medicina', 'calma'] },
     repartidor: { name: 'Repartidor', desc: 'Conoces cada callejuela y cada portal. La ciudad, para ti, tiene atajos.', tags: ['barrio', 'huida'] },
     mecanico: { name: 'Mecánico', desc: 'Tienes manos de taller y sabes forzar una puerta, levantar una barricada o devolverle la vida a una máquina que ya se rendía.', tags: ['manitas', 'fuerza'] },
     profesora: { name: 'Profesora', desc: 'Sabes hablarle a una sala presa del pánico y conseguir que, por un momento, todos respiren a tu ritmo.', tags: ['persuasion', 'calma'] },
-    bibliotecaria: { name: 'Bibliotecaria', desc: 'Recuerdas dónde está cada cosa y notas lo que falta en una estantería.', tags: ['percepcion', 'persuasion'] },
+    bibliotecaria: { name: 'Bibliotecaria', desc: 'Recuerdas dónde está cada cosa y, sobre todo, notas lo que falta en una estantería antes de saber por qué importa.', tags: ['percepcion', 'persuasion'] },
     bombero: { name: 'Bombero', desc: 'Tu trabajo era entrar por puertas que escupían humo mientras la gente salía corriendo, y eso te enseñó a no perder la cabeza.', tags: ['fuerza', 'calma'] },
     cocinera: { name: 'Cocinera', desc: 'Con cuatro latas eres capaz de improvisar una cena, y con una cena caliente has hecho amigos en sitios peores que este.', tags: ['persuasion', 'calma'] },
-    taxista: { name: 'Taxista', desc: 'Has llevado a media ciudad a casa. Sabes qué calles evitan hasta los borrachos.', tags: ['barrio', 'huida'] },
+    taxista: { name: 'Taxista', desc: 'Has llevado a media ciudad a casa de madrugada. Sabes qué calles evitan hasta los borrachos, y por qué.', tags: ['barrio', 'huida'] },
     electricista: { name: 'Electricista', desc: 'Los cuadros eléctricos, los cables pelados y las cerraduras con motor no te imponen, porque llevas años metiendo las manos donde otros ni miran.', tags: ['manitas', 'percepcion'] },
     guarda_forestal: { name: 'Guarda forestal', desc: 'Lees las huellas en el barro, el viento entre los pinos y los silencios que no deberían estar ahí, porque el bosque rara vez consigue esconderte algo.', tags: ['percepcion', 'huida'] },
-    periodista: { name: 'Periodista', desc: 'Preguntas hasta que la verdad se cansa de esconderse.', tags: ['persuasion', 'percepcion'] },
+    periodista: { name: 'Periodista', desc: 'Preguntas hasta que la verdad se cansa de esconderse, y sabes escuchar el silencio que viene justo antes de la respuesta.', tags: ['persuasion', 'percepcion'] },
     albanil: { name: 'Albañil', desc: 'Sabes qué muro aguantará un empujón de la horda, qué puerta cederá al primer golpe y cómo apuntalar todo lo demás con lo que haya.', tags: ['manitas', 'fuerza'] },
     veterinaria: { name: 'Veterinaria', desc: 'Has cosido heridas de todo tipo y calmado a animales que mordían de puro miedo, y también a sus dueños, que a veces mordían más.', tags: ['medicina', 'calma'] },
     cartero: { name: 'Cartero', desc: 'Cada portal, cada vecino y cada perro del barrio te conoce, y tú recuerdas quién vive detrás de cada puerta.', tags: ['barrio', 'persuasion'] },
   };
   var TRAITS = {
-    negociadora: { name: 'Buena negociadora', desc: 'La gente acaba diciendo que sí sin saber muy bien por qué.', tags: ['persuasion'] },
+    negociadora: { name: 'Buena negociadora', desc: 'La gente acaba diciendo que sí sin saber muy bien por qué, convencida de que la idea fue suya desde el principio.', tags: ['persuasion'] },
     manos_firmes: { name: 'Manos firmes', desc: 'Ni el pulso ni el ánimo te tiemblan cuando importa.', tags: ['ritmo', 'fuerza'] },
-    oido_fino: { name: 'Oído fino', desc: 'Oyes lo que otros solo notan cuando ya es tarde.', tags: ['percepcion'] },
+    oido_fino: { name: 'Oído fino', desc: 'Oyes lo que otros solo notan cuando ya es tarde: una respiración de más, un arrastre de pies, un silencio mal puesto.', tags: ['percepcion'] },
     conoce_barrio: { name: 'Conoce el barrio', desc: 'Sabes dónde mirar, qué atajo tomar y a quién evitar.', tags: ['barrio', 'percepcion'] },
-    sangre_fria: { name: 'Sangre fría', desc: 'El pánico te llega tarde y se te pasa pronto.', tags: ['calma'] },
-    piernas: { name: 'Piernas de corredor', desc: 'Correr no es tu plan B: es tu plan A, y funciona.', tags: ['huida'] },
+    sangre_fria: { name: 'Sangre fría', desc: 'El pánico te llega tarde, como una carta que nadie firmó, y se te pasa antes de que los demás noten que estuvo ahí.', tags: ['calma'] },
+    piernas: { name: 'Piernas de corredor', desc: 'Correr no es tu plan B. Es tu plan A, lo has ensayado toda la vida y, de momento, funciona.', tags: ['huida'] },
     vista_aguda: { name: 'Vista aguda', desc: 'Ves el detalle que no encaja antes de saber por qué no encaja.', tags: ['percepcion'] },
     espalda_fuerte: { name: 'Espalda fuerte', desc: 'Cargas, empujas y aguantas más que la media.', tags: ['fuerza'] },
     manoso: { name: 'Mañoso', desc: 'Con un trozo de alambre, cinta adhesiva y una paciencia que parece inagotable, eres capaz de arreglar casi cualquier cosa.', tags: ['manitas'] },
     voz_serena: { name: 'Voz serena', desc: 'Tu tono baja las pulsaciones de quien te escucha.', tags: ['calma', 'persuasion'] },
-    instinto: { name: 'Instinto', desc: 'A veces ya estás corriendo antes de saber de qué.', tags: ['percepcion', 'huida'] },
+    instinto: { name: 'Instinto', desc: 'A veces ya estás corriendo antes de saber de qué, y casi siempre aciertas en la dirección.', tags: ['percepcion', 'huida'] },
     primeros_auxilios: { name: 'Primeros auxilios', desc: 'Sabes vendar una herida, apretar un torniquete y mantener la calma mientras la sangre convierte cualquier suelo en una mala noticia.', tags: ['medicina'] },
     memoria: { name: 'Memoria fotográfica', desc: 'Lo que ves una vez, lo recuerdas tal cual era.', tags: ['percepcion', 'barrio'] },
-    bailarin: { name: 'Bailarín', desc: 'El ritmo se te da solo: esquivar es casi bailar.', tags: ['ritmo', 'huida'] },
+    bailarin: { name: 'Bailarín', desc: 'El ritmo se te da solo, de modo que esquivar unas manos muertas es, para ti, casi bailar con la música equivocada.', tags: ['ritmo', 'huida'] },
     cazador: { name: 'Cazador', desc: 'Tienes paciencia para esperar, puntería para no desperdiciar un tiro y respeto por todo lo que se mueve entre los árboles sin hacer ruido.', tags: ['percepcion', 'fuerza'] },
   };
   // Cuántas opciones se muestran en la creación (como hasta ahora); salen
@@ -1497,9 +1497,9 @@
     }
     var moved = moveTo(state, goto);
     setOutcome(state, beforeSet,
-      outcome.result === 'victoria' ? 'Sales del encuentro entero, aunque el corazón tarda un rato en enterarse de que el peligro ya ha pasado.' :
+      outcome.result === 'victoria' ? 'Sales del encuentro entero. El corazón, en cambio, tarda un buen rato en enterarse de que el peligro ya ha pasado y sigue golpeando como si el muerto siguiera delante.' :
       outcome.result === 'parcial' ? 'Sales de esta tocado y sin aliento, porque no ha sido una victoria, sino una prórroga que la horda te ha concedido sin querer.' :
-      'El muerto te alcanza y sales como puedes, arañado y temblando, que en esta ciudad ya es decir mucho.', pending);
+      'El muerto te alcanza. Sales como puedes, arañado y temblando, que en esta ciudad ya es decir mucho, y su gemido te sigue media calle más de lo que debería.', pending);
     return { outcome: outcome, scene: currentScene(state) };
   }
 
@@ -1520,9 +1520,9 @@
     var def = originDef(state);
     var lines = [];
     lines.push(state.dead
-      ? 'Tu historia se apagó el día ' + state.day + ', cuando la ciudad cercada ya olía a humo, a lejía y a carne muerta.'
+      ? 'Tu historia se apagó el día ' + state.day + ', cuando la ciudad cercada ya olía a humo, a lejía y a carne muerta, y nadie tuvo tiempo de cerrar tu página con cuidado.'
       : 'Sobreviviste ' + state.day + ' días como ' + PROFESSIONS[state.profession].name.toLowerCase() +
-        ', cruzando calles donde la horda aprendía tu olor y durmiendo detrás de barricadas que crujían en la oscuridad.');
+        ', cruzando calles donde la horda aprendía tu olor un poco mejor cada día y durmiendo detrás de barricadas que crujían en la oscuridad como si también tuvieran miedo.');
     if (state.stats.ayudaste.length) lines.push('Por el camino ayudaste a quien pudiste (' + state.stats.ayudaste.join(', ') +
       '), y en una ciudad que se desmoronaba eso también fue una forma de resistir.');
     if (state.stats.robaste.length) lines.push('También robaste o forzaste lo que necesitaste (' + state.stats.robaste.join(', ') +
@@ -1535,7 +1535,7 @@
     var rep = reputation(state);
     lines.push('Al final, en el barrio ' + rep.vecinosLabel + ', mientras que en el cerco los militares ' + rep.militaresLabel + '.');
     lines.push(state.clues.length
-      ? 'Fuiste juntando señales —campanas, rumores, hedores y silencios— hasta que el dibujo del origen se vio entero.'
+      ? 'Fuiste juntando señales —campanas sin viento, rumores a media voz, hedores y silencios mal puestos— hasta que el dibujo de lo que pasaba se vio entero, y ya no hubo manera de desverlo.'
       : 'Nunca llegaste a juntar todas las señales, y la ciudad se guardó parte de su secreto hasta el final.');
     if (know(state, def.truthConcept || 'verdad', 2) || knowLevel(state, 'cura') >= 3 ||
         knowLevel(state, 'ritual') >= 3 || knowLevel(state, 'fragmento') >= 3) {
@@ -1550,10 +1550,10 @@
       var n = state.npcs[id];
       if (!n.met) return;
       lines.push(!n.alive
-        ? npcName(state, id) + ' murió por el camino, y su ausencia siguió caminando contigo mucho después de que dejaras de nombrarla.'
+        ? npcName(state, id) + ' murió por el camino. Su ausencia siguió caminando contigo mucho después de que dejaras de nombrarla en voz alta.'
         : n.infected
           ? npcName(state, id) + ' quedó infectado, atrapado entre la persona que fue y el gemido que empezaba a salirle de la garganta.'
-          : npcName(state, id) + ' seguía en pie al final, con la mirada cansada de quien ha visto a la horda pasar demasiado cerca.');
+          : npcName(state, id) + ' seguía en pie al final, con la mirada cansada de quien ha visto a la horda pasar demasiado cerca y aun así se quedó a mirar.');
     });
     return lines.map(function (l) { return narrate(state, l); });
   }

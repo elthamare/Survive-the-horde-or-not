@@ -139,3 +139,17 @@ node test/style.test.js    # guía de estilo §17: frases completas, sin patrone
   lugares propios, mercado de trueque y clima por días.
 - Las partidas guardadas de cinco días migran sin perderse y la galería
   de finales queda intacta.
+
+## Tooltip, scroll de opciones y repaso editorial (1 de enero de 2027)
+
+- El motivo de una opción bloqueada ya no va en rojo siempre visible:
+  aparece como tooltip tras el icono de ayuda «?» de la opción, y se
+  cierra tocando fuera, de nuevo o con Escape.
+- Si hay más decisiones de las que caben, la lista scrollea dentro de su
+  zona con indicador «▼ hay más opciones: desliza»; creación, diario,
+  modal y combate también pueden scrollear por dentro en pantallas bajas.
+- Repaso editorial completo de los tres orígenes, la ampliación, los
+  finales comunes, diario, epílogos, motor e interfaz: amenaza que se
+  insinúa antes de nombrarse, sin meta-lenguaje de sistema en la ficción,
+  imágenes sin repetir entre días, voces propias por personaje y finales
+  que respiran. Donde el texto ya funcionaba, no se ha tocado.

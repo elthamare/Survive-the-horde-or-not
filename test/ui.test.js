@@ -34,11 +34,20 @@ function makeEl(tag) {
     classList: {
       add(...cs) { cs.forEach(c => el._classes.add(c)); },
       remove(...cs) { cs.forEach(c => el._classes.delete(c)); },
-      toggle(c) { el._classes.has(c) ? el._classes.delete(c) : el._classes.add(c); },
+      toggle(c, force) {
+        const on = force != null ? !!force : !el._classes.has(c);
+        on ? el._classes.add(c) : el._classes.delete(c);
+        return on;
+      },
       contains(c) { return el._classes.has(c); },
     },
-    setAttribute() {}, getAttribute() { return null; },
-    addEventListener() {}, focus() {}, remove() { el._removed = true; },
+    _attrs: {}, _listeners: {},
+    setAttribute(k, v) { el._attrs[k] = String(v); },
+    getAttribute(k) { return el._attrs[k] != null ? el._attrs[k] : null; },
+    addEventListener(type, fn) { (el._listeners[type] = el._listeners[type] || []).push(fn); },
+    dispatch(type, ev) { (el._listeners[type] || []).forEach(fn => fn(ev || {})); },
+    contains(other) { return other === el || el.children.some(c => c.contains && c.contains(other)); },
+    focus() {}, remove() { el._removed = true; },
     appendChild(child) { el.children.push(child); return child; },
     querySelector(sel) {
       const m = sel.match(/\[data-action="([^"]+)"\]/);
@@ -52,7 +61,12 @@ function makeEl(tag) {
       if (!el._bySelector[sel]) el._bySelector[sel] = makeEl('span');
       return el._bySelector[sel];
     },
-    querySelectorAll() { return []; },
+    querySelectorAll(sel) {
+      if (!/^\.[\w-]+$/.test(sel)) return [];
+      const cls = sel.slice(1), out = [];
+      (function walk(node) { node.children.forEach(c => { if (c._classes.has(cls)) out.push(c); walk(c); }); })(el);
+      return out;
+    },
   };
   Object.defineProperty(el, 'className', {
     get() { return [...el._classes].join(' '); },
@@ -176,4 +190,59 @@ ok(gameSrc.includes('key-icon') && gameSrc.includes("'🧟'.repeat(o.risk.shown)
   'opciones con icono de paso clave y riesgo 🧟');
 ok(gameSrc.includes('Tu acompañante') && gameSrc.includes('Reputación') && gameSrc.includes('Rumores'),
   'diario con acompañante, reputación y rumores');
+// --- Feedback 1 ene 2027: motivo bloqueado tras icono de ayuda ---
+ok(!gameSrc.includes('blocked-why') && !css.includes('blocked-why'),
+  'el motivo bloqueado ya no va en rojo siempre visible');
+ok(gameSrc.includes("'blocked-help'") && gameSrc.includes("help.textContent = '?'"),
+  'la opción bloqueada lleva icono de ayuda «?» tocable');
+ok(gameSrc.includes("tip.setAttribute('role', 'tooltip')") &&
+   gameSrc.includes("help.setAttribute('aria-expanded', 'false')") &&
+   gameSrc.includes("help.setAttribute('aria-controls', tip.id)") &&
+   gameSrc.includes("btn.setAttribute('aria-describedby', tip.id)"),
+  'tooltip accesible: rol, aria-expanded, aria-controls y aria-describedby');
+ok(gameSrc.includes('closeBlockedTips') && gameSrc.includes("ev.key === 'Escape'") &&
+   gameSrc.includes('!list.contains(ev.target)'),
+  'el tooltip se cierra tocando fuera, de nuevo o con Escape');
+ok(/\.blocked-tip\{[^}]*border:3px solid var\(--blood\)/.test(css) &&
+   /\.blocked-help\{[^}]*min-height:46px/.test(css),
+  'tooltip legible y «?» con tamaño táctil en móvil');
+
+// --- Feedback 1 ene 2027: opciones con scroll propio ---
+ok(/#options\{display:flex;flex-direction:column;flex:0 1 auto;min-height:0/.test(css),
+  'la zona de opciones cede altura en vez de desbordar la pantalla');
+ok(/#options-list\{[^}]*min-height:0;overflow-y:auto/.test(css),
+  'la lista de decisiones scrollea dentro de su zona');
+ok(html.includes('id="options-list"') && html.includes('id="options-more"') &&
+   html.includes('hay más opciones'),
+  'indicador visual de que hay más opciones abajo');
+ok(gameSrc.includes('updateOptionsMore') && gameSrc.includes("addEventListener('scroll', updateOptionsMore"),
+  'el indicador se actualiza al desplazar la lista');
+// Ningún flujo deja controles fuera de alcance en pantallas bajas.
+ok(/\.cover-card\{overflow-y:auto/.test(css), 'creación: la tarjeta puede scrollear por dentro');
+ok(/#modal-body\{min-height:0\}/.test(css) && /#modal-actions\{flex-wrap:wrap\}/.test(css),
+  'modal/diario/epílogo: cuerpo que cede y acciones que envuelven');
+ok(/#meters\{flex:0 1 auto;min-height:0;overflow-y:auto/.test(css),
+  'combate: los medidores ceden y scrollean si falta altura');
+ok(/@media \(max-height:700px\)\{[^}]*#panel-wrap\{min-height:84px\}/.test(css),
+  'pantalla baja: la viñeta cede antes que las opciones');
+
+// Partida real en el DOM simulado: opciones en la lista con scroll y
+// el indicador aparece solo si hay opciones fuera de la zona visible.
+documentStub.getElementById('professions').children[0].onclick();
+documentStub.getElementById('traits').children[0].onclick();
+documentStub.getElementById('traits').children[1].onclick();
+documentStub.getElementById('btn-play').onclick();
+const optList = documentStub.getElementById('options-list');
+const optMore = documentStub.getElementById('options-more');
+ok(optList.children.length >= 2, 'las decisiones se renderizan en la lista con scroll');
+ok(optList.querySelectorAll('.opt-btn').length >= 2, 'botones de decisión distinguibles del «?»');
+optList.scrollHeight = 900; optList.clientHeight = 300; optList.scrollTop = 0;
+optList.dispatch('scroll');
+if (rafCb) { const cb = rafCb; rafCb = null; cb(0); }
+ok(!optMore._classes.has('hidden'), 'con opciones fuera de pantalla, el indicador se muestra');
+optList.scrollTop = 600;
+optList.dispatch('scroll');
+if (rafCb) { const cb = rafCb; rafCb = null; cb(0); }
+ok(optMore._classes.has('hidden'), 'al llegar al final de la lista, el indicador se oculta');
+
 console.log('ui.test.js OK — ' + n + ' comprobaciones');

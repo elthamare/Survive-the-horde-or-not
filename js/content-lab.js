@@ -125,7 +125,7 @@
   var NPCS = {
     lucia: { name: 'Lucía, la farmacéutica', trust0: 45, look: 'Lleva gafas, la bata siempre abrochada hasta arriba y el pelo recogido con manos que tiemblan solo cuando nadie mira.', fear: 'Teme que alguien descubra lo que esconde tras la puerta de atrás de la farmacia.', secret: 'Su marido volvió infectado de la planta y ella lo mantiene encerrado, atado y con la esperanza puesta en que alguien, en alguna parte, sepa cómo deshacer esto.' },
     andres: { name: 'Andrés, marido de Lucía', trust0: 40, look: 'Aún lleva puesta la gorra de la planta y una barba de tres días sobre una piel que ya no parece suya.', fear: 'Ya no teme a nada que pueda nombrarse con palabras de persona.', secret: 'Trabajaba en la planta y vio el escape desde dentro, demasiado cerca para contarlo entero.' },
-    elena: { name: 'Elena, técnica de la planta', trust0: 35, look: 'Su gorra roja se reconoce desde el otro extremo de la calle, sobre unas ojeras que llevan días sin dormir.', fear: 'Teme que la empresa la convierta en la culpable oficial del escape para tapar a los de arriba.', secret: 'Sacó unos datos antes de que cerraran la planta, sabiendo que eso podía costarle el trabajo o algo peor.' },
+    elena: { name: 'Elena, técnica de la planta', trust0: 35, look: 'Su gorra roja se reconoce desde el otro extremo de la calle; lleva las uñas mordidas y una chaqueta de la planta con el logotipo arrancado.', fear: 'Teme que la empresa la convierta en la culpable oficial del escape para tapar a los de arriba.', secret: 'Sacó unos datos antes de que cerraran la planta, sabiendo que eso podía costarle el trabajo o algo peor.' },
     tomas: { name: 'Tomás, tu vecino', trust0: 50, look: 'Viste un chaleco lleno de bolsillos etiquetados y lleva una linterna en la frente incluso a pleno día.', fear: 'Teme que le pase algo a su mujer y quedarse solo en una casa preparada para dos.', secret: 'Guarda comida para un mes, apuntada semana a semana en una libreta que no enseña a nadie.' },
     marta: { name: 'Marta, la del bar', trust0: 55, look: 'Lleva el moño apretado, el delantal siempre puesto y una voz de sargento capaz de callar una barra entera.', fear: 'Teme quedarse sola en el bar cuando todos los demás hayan encontrado un sitio al que huir.', secret: 'Esconde en el almacén a su hermano, que desertó antes de que el cerco se cerrara del todo.' },
     sara: { name: 'Sara, periodista', trust0: 40, look: 'Siempre lleva la grabadora en una mano y la libreta en la otra, con ojeras de guardia nocturna.', fear: 'Teme que le quiten la historia antes de poder contarla y que la ciudad muera sin testigos.', secret: 'Tiene una fuente dentro de la planta que dejó de contestar la noche del escape.' },
@@ -151,7 +151,7 @@
     sarten: { name: 'Sartén de hierro', desc: 'Es de hierro macizo y en la mano pesa como una promesa de las que se cumplen a golpes; cuando acierta en un cráneo, suena a campana pequeña y definitiva.' },
     pistola: { name: 'Pistola', desc: 'Es pequeña, fría y terriblemente ruidosa, porque cada tiro lo oye el barrio entero y la horda entera aprende en qué calle estás.' },
     balas: { name: 'Balas', desc: 'Son frías, pesadas y demasiado pocas para lo que viene; sin ellas, la pistola no es más que un pisapapeles con gatillo.' },
-    tablones: { name: 'Tablones y clavos', desc: 'Con estos tablones y un puñado de clavos puedes barricar una puerta y dormir sin escuchar cada arañazo de la escalera, aunque solo te alcanzan para defender un sitio y una noche de cada vez.' },
+    tablones: { name: 'Tablones y clavos', desc: 'Con estos tablones y un puñado de clavos puedes barricar una puerta y dormir sin escuchar cada arañazo de la escalera, aunque cada tabla que clavas en una puerta es una tabla que ya no tendrás para la siguiente.' },
     muestra: { name: 'Muestra del patógeno', desc: 'Es un vial frío al tacto, con una etiqueta azul escrita a mano y un líquido que no se mueve como debería moverse un líquido normal; quien lo guardó lo hizo con mucho cuidado y con mucho miedo.' },
     cuaderno: { name: 'Cuaderno de Elena', desc: 'Sus páginas guardan datos, horas y nombres escritos con una letra que tiembla cada vez más hacia el final; sin alguien que sepa leerlo en orden, es solo un cuaderno que da miedo.' },
     reactivos: { name: 'Reactivos', desc: 'Son frascos etiquetados que tintinean en la mochila y huelen a farmacia cerrada; sin un plan y unas manos que sepan, solo son cristal y peligro.' },
@@ -166,7 +166,7 @@
   SCENES.inicio = {
     title: 'Día 0 — Tu cocina', place: 'casa',
     art: { priority: 'estancia', actors: [], ono: '¡BZZZT!', bubble: '…repetimos: eviten la zona del polígono…' },
-    text: 'La radio de la cocina escupe entre interferencias una locución que se corta a mitad de frase: «…un incidente contenido en la planta. No hay riesgo para la población. Repetimos: eviten…». Fuera, tras el cristal empañado, una furgoneta sin rotular pasa despacio por segunda vez esta mañana, con el motor sonando demasiado bajo. El café se te enfría entre las manos. En el grupo del barrio alguien escribe: «¿Habéis oído lo de anoche?». Nadie contesta durante un minuto entero. Luego, tres personas escriben a la vez, y ninguna dice lo mismo.',
+    text: 'La radio de la cocina escupe entre interferencias una locución que se corta a mitad de frase: «…un incidente contenido en la planta. No hay riesgo para la población. Repetimos: eviten…». Fuera, tras el cristal empañado, una furgoneta sin rotular pasa despacio por segunda vez esta mañana y nadie dentro mira hacia las casas. El café se te enfría entre las manos. En el grupo del barrio alguien escribe: «¿Habéis oído lo de anoche?». Nadie contesta durante un minuto entero. Luego, tres personas escriben a la vez, y ninguna dice lo mismo.',
     options: [
       { id: 'escuchar', label: 'Escuchar la radio hasta que digan algo de verdad', cost: 1, goto: 'calle',
         effects: [['clue', 'La locución oficial sobre la planta se cortaba a mitad de frase, como si alguien hubiera apagado el micrófono.'], ['item', 'radio'], ['place', 'calle'],
@@ -190,9 +190,9 @@
         'Tu casa todavía huele a café recién hecho y a normalidad doméstica, aunque la radio murmura locuciones que no dicen nada con una convicción ensayada. Por la ventana se ve la calle de siempre, solo que hay una furgoneta sin rotular aparcada exactamente donde nunca aparca nadie.',
         'La casa ya no parece un refugio, sino un sitio donde esperar a que algo decida por ti. Fuera, las sirenas se acercan y se cortan de golpe, y en la madera de la puerta han aparecido unos arañazos que ayer no estaban, o que sí estaban y preferiste no ver.',
         'El cerco militar ha convertido tu casa en una isla de paredes finas, rodeada por un barrio que ya no pone la tele ni baja la basura. En la despensa queda lo que queda, y cada lata que abres suena como una decisión.',
-        'La escalera se ha organizado a su manera, con turnos para vigilar el portal, una garrafa de agua compartida en el rellano y notas pegadas en las puertas para saber quién sigue dentro. Tu casa ya no es solo tuya, porque ahora forma parte de un refugio pequeño y frágil que se sostiene a base de favores, sopa recalentada y puertas que se abren solo cuando la voz de fuera es conocida.',
+        'La escalera se ha organizado a su manera, con turnos para vigilar el portal, una garrafa de agua compartida en el rellano y notas pegadas en las puertas para saber quién sigue dentro. Tu casa ya no es solo tuya: se sostiene a base de favores, sopa recalentada y puertas que solo se abren cuando la voz de fuera es conocida.',
         'De noche, la casa cruje como si respirara con pulmones de madera vieja, y cada ruido en la escalera se convierte en una pregunta que no quieres responder. Alguien ha dejado de bajar a su turno de guardia y nadie quiere decir en voz alta lo que eso significa. Puedes barricar la puerta, descansar un rato o salir a la calle; en realidad, ya no queda mucho más donde elegir.',
-        'Hoy toca preparar la casa como quien prepara una mochila grande: agua junto a la puerta, las llaves localizadas, la linterna cargada y una nota sobre la mesa por si alguien entra buscándote. Fuera, el barrio hace lo mismo en voz baja, entre trueques de comida y rumores sobre lo que el ejército hará cuando amanezca el día 7.',
+        'Hoy toca preparar la casa como quien prepara una mochila grande: agua junto a la puerta, las llaves localizadas, la linterna cargada y una nota sobre la mesa por si alguien entra buscándote. Fuera, el barrio hace lo mismo en voz baja, entre trueques de comida y rumores que nadie se atreve a decir enteros sobre lo que hará el ejército al amanecer.',
         know(s, 'verdad', 2) ? 'Esta es la última jornada completa que pasarás en esta casa, porque mañana al amanecer todo se decidirá fuera de estas paredes. La vivienda todavía guarda la forma de una vida que ya no vuelve, con sus fotos y sus marcas en el marco de la puerta, y lo que hagas hoy decidirá si sales de aquí corriendo, negociando o bajando al sótano del hospital con todo lo reunido.' : 'Esta es la última jornada completa que pasarás en esta casa, porque mañana al amanecer todo se decidirá fuera de estas paredes. La vivienda todavía guarda la forma de una vida que ya no vuelve, con sus fotos y sus marcas en el marco de la puerta, y lo que hagas hoy decidirá si sales de aquí corriendo, negociando o quedándote con los tuyos.',
       ]);
     },
@@ -214,7 +214,7 @@
           'La radio pirata repite una sola frase con la voz de Sara ya casi sin aire: «Mañana, al amanecer del día 7, se decide todo, así que traed lo que tengáis». Después suena una canción antigua, y por un momento parece increíble que alguien, en alguna parte, haya decidido poner música.',
         ])]] });
       if (s.items.includes('comida')) o.push({ id: 'comer', label: 'Comer algo caliente, como una persona', cost: 1, goto: 'casa',
-        effects: [['removeItem', 'comida'], ['tired', -18], ['fear', -8], ['log', 'info', 'Comes despacio, saboreando el calor como si fuera un lujo de antes, y durante un rato el mundo casi parece normal otra vez.']] });
+        effects: [['removeItem', 'comida'], ['tired', -18], ['fear', -8], ['log', 'info', 'Comes despacio, con las manos pegadas al calor de la lata para calentártelas, y durante un rato la cocina vuelve a ser solo una cocina.']] });
       if (s.items.includes('tablones') && !s.flags.casaBarricada) o.push({ id: 'barricar', label: 'Barricar la puerta con tablones', cost: 2, goto: 'casa',
         effects: [['removeItem', 'tablones'], ['flag', 'casaBarricada'], ['noise', 'casa', 2], ['fear', -10],
           ['log', 'mech', 'Clavas los tablones uno a uno hasta que la puerta deja de ser una puerta y se convierte en una pared; dormirás más seguro, aunque el martilleo ha resonado por todo el bloque y puede haber llamado a quien no debía escucharlo.']] });
@@ -235,11 +235,11 @@
     text: function (s) {
       return dia(s, [
         'La calle finge normalidad con demasiado esfuerzo, como un actor que ha olvidado su papel. Tomás, tu vecino, riega unas plantas que ya están empapadas mientras mira hacia el polígono, y una furgoneta sin rotular dobla la esquina sin poner el intermitente. Al fondo, en la farmacia, Lucía baja la persiana a una hora en la que nunca la baja.',
-        'La calle ya no finge nada. Hay una maleta abierta sobre la acera, con la ropa desparramada, un coche con todas las puertas abiertas y, al fondo, una figura que camina arrastrando un pie, como si le hubieran arrancado el manual de instrucciones del cuerpo. La gente corre en una dirección y el problema, con su gemido bajo, viene exactamente de la otra.',
+        'La calle ya no finge nada. Hay una maleta abierta sobre la acera, con la ropa desparramada, un coche con todas las puertas abiertas y, al fondo, una figura que camina arrastrando un pie y se detiene a husmear el aire cada pocos pasos. La gente corre en una dirección y el gemido, bajo y constante, viene exactamente de la otra.',
         'Los contenedores volcados forman barricadas improvisadas entre cristales rotos, un todoterreno militar vigila desde la esquina y el zumbido de un helicóptero que nunca aterriza se mete en los dientes. El ejército ha dibujado un cerco alrededor de la ciudad y vosotros, quieras o no, estáis dentro del dibujo.',
         'La calle se ha llenado de colas silenciosas y de gente que se mueve en grupos pequeños, pegada a las paredes y con las manos cerca de cualquier cosa que sirva de arma. En los portales se reparten turnos de guardia y garrafas de agua, y hasta los desconocidos se saludan con la cabeza, porque convivir también es una forma de barricada.',
         'La calle pertenece ahora a quien la cruza rápido y sin hacer ruido. Tras la caída del hospital, los grupos se han roto en familias que discuten en los portales sobre si quedarse en los refugios o probar suerte en el cerco, y lo que queda en las tiendas se defiende a golpes o se abandona a la horda.',
-        'La calle huele a humo, a lejía y a comida recalentada en hornillos de camping. Los vecinos intercambian tablones, pilas y latas en las esquinas, mientras una patrulla militar observa desde la rotonda sin intervenir, como si ya solo estuviera contando cuántos quedáis dentro.',
+        'La calle huele a humo, a lejía y a comida recalentada en hornillos de camping. Los vecinos intercambian tablones, pilas y latas en las esquinas, mientras una patrulla militar observa desde la rotonda sin intervenir, contando en silencio cuántos quedáis dentro.',
         'El humo sube en dos direcciones y tiñe la luz de un gris sucio, mientras la horda deriva calle abajo siguiendo el ruido de anoche, arrastrando los pies sobre el asfalto. Hoy, en el día 6, la calle ya no es un lugar al que ir, sino una cuenta atrás con aceras.',
       ]);
     },
@@ -276,7 +276,7 @@
       return dia(s, [
         'La farmacia huele a alcohol sanitario y a local cerrado demasiado tiempo. Lucía ha bajado la persiana hasta la cintura y habla por el hueco con la bata abrochada hasta arriba, como una armadura blanca. «Mi marido volvió anoche de la planta con fiebre y está durmiendo atrás», dice. «No entres, por favor, y sobre todo no hagas ruido». Detrás de ella, entre las estanterías en penumbra, algo se mueve con la lentitud torpe de quien ya no sabe escuchar.',
         'Lucía te mira a través del cristal con los ojos hinchados de quien no ha dormido en toda la noche. La persiana sigue a medio bajar y una silla atranca la puerta de atrás, con las patas encajadas bajo el pomo. «Sigue durmiendo», dice demasiado rápido, antes incluso de que preguntes. Sobre el mostrador hay una caja de antibióticos y, en la calle, una sirena se corta a mitad de su aullido.',
-        'La farmacia se ha convertido en un puesto de socorro sin permiso, con vendas y bolsas de suero sobre el mostrador y gente sentada en el suelo entre las estanterías. Lucía manda con voz baja y manos firmes, repartiendo lo poco que queda. Al fondo, la puerta de atrás sigue atrancada y de vez en cuando se escucha un golpe sordo; nadie pregunta ya qué hay detrás, porque todos lo saben.',
+        'La farmacia se ha convertido en un puesto de socorro sin permiso, con vendas y bolsas de suero sobre el mostrador y gente sentada en el suelo entre las estanterías. Lucía manda con voz baja y manos firmes, repartiendo lo poco que queda. Al fondo, la puerta de atrás sigue atrancada y de vez en cuando se escucha un golpe sordo. La gente sentada en el suelo finge no oírlo, cada uno a su manera.',
         'La farmacia funciona ya como una pequeña cocina de refugio, con turnos para calentar agua, una libreta de raciones junto a la caja y vecinos que duermen entre las estanterías. Lucía reparte lo poco que hay y apunta cada nombre con letra clara, como si escribirlo pudiera hacerlo justo, y de vez en cuando mira la puerta de atrás y se obliga a seguir trabajando.',
         'Quedan las estanterías medio vacías y Lucía detrás del mostrador, porque todo lo demás se lo ha llevado la ciudad a mordiscos. Desde que el hospital se rompió, la gente llega con heridas peores y con menos paciencia, y ella sigue repartiendo y apuntando nombres, aunque la libreta ya tiene páginas que nadie quiere releer.',
         know(s, 'verdad', 2)
@@ -339,7 +339,7 @@
               successGoto: 'farmacia', failGoto: 'farmacia',
               successEffects: costeLucia.concat([['know', 'verdad', 2], ['know', 'elena', 1], ['cure', 'verdad'],
                 ['flag', 'almacenPista'], ['trust', 'lucia', 12],
-                ['log', 'narr', 'Lucía se sienta por fin y te cuenta lo que Andrés alcanzó a decirle entre la fiebre y el miedo: algo escapó de la planta, quedó un vial frío guardado en el almacén lateral y su compañera de la gorra roja se llevó unos papeles que los de arriba querían quemar. No sabe si eso salva a nadie, pero ya no es un rumor, porque ella lo ha visto arder en su propia casa.']]),
+                ['log', 'narr', 'Lucía se sienta por fin y te cuenta lo que Andrés alcanzó a decirle entre la fiebre y el miedo: algo escapó de la planta, quedó un vial frío guardado en el almacén lateral y su compañera de la gorra roja se llevó unos papeles que los de arriba querían quemar. No sabe si eso salva a nadie. Lo dice mirando la puerta de atrás, y ya no suena a rumor: suena a lo que ha estado ardiendo en su propia casa.']]),
               failEffects: costeLucia.concat([['trust', 'lucia', -4],
                 ['log', 'narr', 'Lucía niega con la cabeza y se abraza a la libreta de nombres como a un escudo. «Todavía no», dice. «Si te lo cuento entero, tendré que aceptarlo entero, y hoy no puedo».']]) } });
         }
@@ -359,7 +359,7 @@
           effects: [['flag', 'cuadernoDanado', false], ['flag', 'cuadernoReconstruidoLucia'], ['trust', 'lucia', 10],
             ['stat', 'promesas', 'cuidar a Lucía si lo intenta']]
             .concat(s.items.includes('comida') ? [['removeItem', 'comida']] : [['tired', 8]])
-            .concat([['log', 'narr', 'Pasáis la tarde secando páginas, copiando cifras borradas y ordenando notas con la paciencia de quien deshace un nudo en la oscuridad. Al final, el cuaderno vuelve a leerse entero, aunque algunas palabras queden ya para siempre a medias.']]) });
+            .concat([['log', 'narr', 'Pasáis la tarde secando páginas y copiando líneas borradas con la paciencia de quien deshace un nudo en la oscuridad. Al final, el cuaderno vuelve a leerse entero, aunque algunas palabras queden ya para siempre a medias.']]) });
         if (s.flags.luciaHerida) o.push({ id: 'curar_lucia', label: 'Curar a Lucía y dejarla descansar', cost: 2, goto: 'farmacia',
           effects: [['flag', 'luciaHerida', false], ['trust', 'lucia', 14]]
             .concat(s.items.includes('antibioticos') ? [['removeItem', 'antibioticos']] : [['tired', 10], ['fear', 6]])
@@ -396,13 +396,13 @@
         { id: 'ayudar_andres', label: 'Ayudarla a decidir: encerrarlo bien y despedirse', cost: 2, goto: 'farmacia',
           effects: [['flag', 'andresResuelto'], ['trust', 'lucia', 25], ['stat', 'ayudaste', 'Lucía con Andrés'], ['fear', 10],
             ['know', 'verdad', 2], ['know', 'elena', 1], ['cure', 'verdad'], ['flag', 'almacenPista'],
-            ['log', 'narr', 'Refuerzas la puerta con las manos temblando mientras Lucía le habla a través de la madera y se despide de él como de la persona que fue, no como de la cosa que araña al otro lado. Después, ya sin lágrimas, te cuenta lo que Andrés alcanzó a decirle de la planta: algo escapó aquella noche, quedó un vial frío guardado en el almacén lateral y una compañera suya, una de gorra roja, se llevó unos papeles antes de que cerraran las puertas.']] },
+            ['log', 'narr', 'Refuerzas la puerta con las manos temblando mientras Lucía le habla a través de la madera y se despide de él como de la persona que fue, no como de la cosa que araña al otro lado. Después se sienta en el suelo, con la espalda contra la puerta, y ya sin lágrimas te cuenta lo que Andrés alcanzó a decirle de la planta: algo escapó aquella noche, quedó un vial frío guardado en el almacén lateral y una compañera suya, una de gorra roja, se llevó unos papeles antes de que cerraran las puertas.']] },
       ];
       if (E.hasTag(s, 'medicina') && know(s, 'verdad', 1)) o.push({ id: 'sedar_andres', label: 'Sedarlo y guardar un vial de su sangre (enfermera)', cost: 2, goto: 'farmacia',
         requiresKnowledge: { verdad: 1 },
         effects: [['flag', 'andresResuelto'], ['item', 'muestra'], ['cure', 'muestra'], ['know', 'verdad', 2], ['cure', 'verdad'],
           ['trust', 'lucia', 18], ['fear', 8],
-          ['log', 'narr', 'Guardas el vial frío y etiquetado con la mano firme de tu oficio, mientras Lucía le sujeta los dedos a Andrés a través de la rendija y le habla como si aún pudiera oírla. Es una vía más humana que forzar el almacén de la planta, y también mucho más triste.']] });
+          ['log', 'narr', 'Guardas el vial frío y etiquetado con la mano firme de tu oficio, mientras Lucía le sujeta los dedos a Andrés a través de la rendija y le habla como si aún pudiera oírla. Al terminar, Lucía sigue sujetándole los dedos un rato más, aunque ya no haga ninguna falta.']] });
       o.push(combatOpt('entrar_andres', 'Entrar y acabar con ello tú mismo', 1, {
         enemy: 'Andrés, atado y furioso', pulses: 8, noisePlace: 'farmacia', noise: 3,
         actions: [{ id: 'empujon', partial: 4, total: 7 }, { id: 'cuerpo', partial: 5, total: 9 },
@@ -423,7 +423,7 @@
   SCENES.farmacia_trasera = {
     title: 'Trastienda de la farmacia', place: 'farmacia',
     art: { priority: 'peligro', actors: ['andres'], ono: '¡CRAC!', bubble: null },
-    text: 'La puerta trasera cede con un crujido que en el silencio de la calle suena casi como un disparo. Dentro huele a fiebre, a desinfectante y a carne que ya no debería estar caliente. Coges las medicinas de la estantería con las manos rápidas y, justo entonces, la silla del rincón se arrastra sobre el suelo. Andrés, atado y con la gorra de la planta todavía puesta, abre los ojos y te mira sin reconocerte, porque ya no son ojos de persona despierta.',
+    text: 'La puerta trasera cede con un crujido que en el silencio de la calle suena casi como un disparo. Dentro huele a fiebre, a desinfectante y a carne que ya no debería estar caliente. Coges las medicinas de la estantería con las manos rápidas y, justo entonces, la silla del rincón se arrastra sobre el suelo. Andrés, atado y con la gorra de la planta todavía puesta, abre los ojos y te mira sin verte. Después husmea el aire, y eso es peor.',
     options: [
       combatOpt('pelea_andres', 'Defenderte entre las estanterías', 1, {
         enemy: 'Andrés se suelta', pulses: 8, noisePlace: 'farmacia', noise: 3,
@@ -453,7 +453,7 @@
       return dia(s, [
         'El bar de Marta huele a café recalentado y a lejía de fregar al amanecer. En la televisión, un tertuliano explica que no pasa nada con una convicción tan sospechosa que nadie se la cree. Sara, la periodista del barrio, toma notas mirando la pantalla como quien interroga a un sospechoso, y Marta te sirve sin preguntar: «¿Café o rumores, cariño? Hoy tengo de los dos, pero los rumores salen más caros».',
         'El bar se ha convertido en un refugio con las normas escritas en la pizarra del menú, bajo el plato del día que ya nadie pide: «1. Nadie entra mordido. 2. El agua se apunta. 3. Si lloras, en la cocina». Marta manda entre las mesas como una sargento con delantal, mientras Sara carga el móvil con un generador que tose en el patio y sigue tomando notas, como si contar la historia pudiera salvar a alguien.',
-        'Quedan doce personas durmiendo entre las mesas y una nevera que zumba a ratos, como si también ella tuviera miedo de callarse. Marta reparte sopa caliente y turnos de guardia con la misma cuchara, mientras su hermano, el que oficialmente «está de viaje», duerme escondido en el almacén y no sale nunca a la calle; es un desertor, aunque nadie pronuncia esa palabra en voz alta.',
+        'Entre las mesas duerme gente con la ropa puesta y una nevera zumba a ratos, como si también ella tuviera miedo de callarse. Marta reparte sopa caliente y turnos de guardia con la misma cuchara, mientras su hermano, el que oficialmente «está de viaje», duerme escondido en el almacén y no sale nunca a la calle; es un desertor, aunque nadie pronuncia esa palabra en voz alta.',
         'El bar huele a humanidad encerrada, a sopa, a sudor y a ropa que lleva días sin lavarse. Dos grupos discuten a media voz si el ejército vendrá a rescatarlos o a limpiar la ciudad con ellos dentro, hasta que Marta golpea la barra con una cuchara: «Aquí se discute cenando y sin levantar la voz; el que quiera gritar, que salga a la calle, que allí ya gritan otros».',
         know(s, 'elena', 2) ? 'El bar se ha partido en dos mesas que ya no se miran: unos quieren negociar con el ejército entregando lo que saben de la planta, y otros dicen que eso es vender a la técnica de la gorra roja y a la ciudad entera. Marta sirve la sopa en silencio, con la cuchara golpeando la olla como un metrónomo, y su hermano escucha desde el almacén sin atreverse a salir.' : 'El bar se ha partido en dos mesas que ya no se miran: unos quieren negociar con el ejército entregando lo que saben de la planta, y otros dicen que eso es vender a la ciudad entera a cambio de una promesa con uniforme. Marta sirve la sopa en silencio, con la cuchara golpeando la olla como un metrónomo, y su hermano escucha desde el almacén sin atreverse a salir.',         'Marta ha convertido la barra en una mesa de trueque y de planes, con latas, pilas, vendas y tablones ordenados como si fueran la carta del día. «Hoy se prepara todo lo que mañana no se podrá improvisar», anuncia, mientras Sara apunta quién necesita qué y quién puede darlo sin quedarse sin nada.',
         'Marta anuncia que es la última noche de bar abierto y cuelga el cartel de cerrado al revés, para que solo se lea desde dentro. «Mañana, al amanecer del día 7, cada uno buscará su final como pueda», dice sirviendo la sopa, «pero hoy cenamos como personas».',
@@ -464,7 +464,7 @@
       if (!s.flags.hablasteSara) o.push({ id: 'sara', label: 'Hablar con Sara, la periodista', cost: 1, goto: 'bar',
         effects: [['met', 'sara'], ['flag', 'hablasteSara'], ['know', 'verdad', 1], ['rumor', 2],
           ['clue', 'Sara tenía una fuente dentro de la planta que dejó de contestar la noche del escape.'],
-          ['log', 'narr', s.day === 0 ? 'Sara te enseña el último mensaje de su fuente y baja la voz: «Dejó de contestar anoche, pero antes me mandó una foto de las furgonetas y una sola frase: no abráis la puerta de atrás». No sabe qué significa, y esa ignorancia compartida también es una señal.' : 'Sara te enseña su libreta, llena de horas y matrículas de furgonetas escritas con letra apretada. «Si salimos de esta, esto vale una portada», dice, «y si no salimos, al menos valdrá como epitafio con fuentes».']] });
+          ['log', 'narr', s.day === 0 ? 'Sara te enseña el último mensaje de su fuente y baja la voz: «Dejó de contestar anoche, pero antes me mandó una foto de las furgonetas y una sola frase: no abráis la puerta de atrás». Sara vuelve a mirar la foto, como si la frase pudiera cambiar si la lee una vez más.' : 'Sara te enseña su libreta, llena de horas y matrículas de furgonetas escritas con letra apretada. «Si salimos de esta, esto vale una portada», dice, «y si no salimos, al menos valdrá como epitafio con fuentes».']] });
       if (s.flags.hablasteSara && s.npcs.sara.alive && know(s, 'verdad', 1) && !know(s, 'verdad', 2) && s.day >= 2) {
         var costeSara = s.items.includes('comida')
           ? [['removeItem', 'comida']] : [['stat', 'promesas', 'proteger la grabación de Sara'], ['fear', 6]];
@@ -480,7 +480,7 @@
               ['flag', 'saraConfirmo'], ['trust', 'sara', 12],
               ['log', 'narr', 'Sara contrasta horas, matrículas y el último mensaje de su fuente, y las piezas encajan con un clic que da miedo: algo escapó de la planta, quedó guardado en frío en el almacén lateral y una técnica de gorra roja se llevó unos papeles que otros querían quemar. «El nombre no te lo doy todavía», dice, cerrando la libreta. «Mi fuente sigue siendo mi fuente, incluso ahora».']]),
             failEffects: costeSara.concat([['trust', 'sara', -4],
-              ['log', 'narr', 'Sara cierra la libreta con un golpe seco y te mira por encima de las ojeras. «Protejo a mi fuente», dice, «y tú todavía no me has dado una razón para dejar de hacerlo». El coste, eso sí, ya está pagado.']]) } });
+              ['log', 'narr', 'Sara cierra la libreta con un golpe seco y te mira por encima de las ojeras. «Protejo a mi fuente», dice, «y tú todavía no me has dado una razón para dejar de hacerlo». La libreta sigue cerrada entre los dos, y la sopa se enfría sin que ninguno la toque.']]) } });
       }
       if (s.flags.hablasteSara && s.npcs.sara.alive && know(s, 'verdad', 2) && !know(s, 'elena', 2) && s.day >= 3) {
         var costeSaraNombre = s.items.includes('comida')
@@ -511,7 +511,7 @@
           failEffects: [['log', 'narr', '—¿Y quién da de cenar a toda esta gente si yo me voy contigo? —pregunta Marta, mirando las mesas llenas—. No, cariño, todavía no.']] } });
       if (s.day >= 1 && !s.flags.ayudasteBar) o.push({ id: 'ayudar_bar', label: 'Ayudar en el refugio: turnos, agua, calma', cost: 2, goto: 'bar',
         effects: [['flag', 'ayudasteBar'], ['know', 'refugio', 1], ['trust', 'marta', 18], ['stat', 'ayudaste', 'el refugio del bar'], ['tired', 8], ['fear', -8],
-          ['log', 'narr', 'Pasas dos horas fregando platos, apuntando raciones de agua y diciéndole «tranquila» a gente que no lo está en absoluto, mientras fuera se oye de vez en cuando un gemido lejano. Marta lo apunta todo en su libreta, también tu ayuda, porque en su bar nadie queda sin registrar.']] });
+          ['log', 'narr', 'Pasas un buen rato fregando platos, apuntando raciones de agua y diciéndole «tranquila» a gente que no lo está en absoluto, mientras fuera se oye de vez en cuando un gemido lejano. Marta lo apunta todo en su libreta, también tu ayuda, porque en su bar nadie queda sin registrar.']] });
       o = o.concat(exits([['farmacia', 'la farmacia'], ['colegio', 'el colegio']]));
       return cap5(o);
     },
@@ -531,7 +531,7 @@
         'La casa de Tomás tiene las persianas a medio bajar y un cartel nuevo pegado en la puerta: «NO SE VENDE NADA. NO SE REGALA NADA. PREGUNTEN EN LA FARMACIA». Tomás abre una rendija con la cadena puesta y la linterna de la frente encendida a pleno día, deslumbrándote. «¿Qué quieres?», pregunta. «Y no me digas que nada, porque ya nadie viene a esta puerta por nada».',
         'Tomás ha reforzado la puerta empujando una estantería contra ella, y solo se escucha el mueble arrastrarse cuando reconoce la voz de quien llama. Dentro huele a sopa y a miedo bien organizado, con todo etiquetado. «Tengo comida para un mes», dice, «y ni un gramo para regalar a desconocidos; tú… tú no eres un desconocido del todo, casi».',
         'La casa de Tomás se ha convertido en una fortaleza pequeña y triste, con las ventanas tapadas y la despensa contada al gramo. Su mujer tose en la habitación del fondo, un sonido húmedo que atraviesa las paredes, y él baja la voz: «Está mala desde ayer, pero mala normal, ¿eh?, mala de las de antes». Lo repite como un conjuro, como si decirlo bastara para que fuera verdad.',
-        'Tomás ha empezado a participar en los turnos de la escalera sin salir de casa, dejando sopa en el rellano y apuntando en su libreta quién ha hecho guardia y quién debe un favor. Su mujer tose en la habitación del fondo, un sonido húmedo que atraviesa las paredes, y él baja la voz: «Está mala, pero mala normal, ¿eh?, mala de las de antes».',
+        'Tomás ha empezado a participar en los turnos de la escalera sin salir de casa, dejando sopa en el rellano y apuntando en su libreta quién ha hecho guardia y quién debe un favor. Detrás de él, la puerta del dormitorio está cerrada y el plato que dejó para su mujer sigue intacto junto a la pared. «Está mala, pero mala normal, ¿eh?», dice, sin mirar el plato. «Mala de las de antes».',
         'Tomás habla a través de la puerta sin abrir ni un dedo, con la televisión a todo volumen tapando la casa entera. Su mujer ya no tose, y ese silencio nuevo es mucho peor que la tos de ayer.',
         'Tomás ha preparado el trastero como quien prepara una segunda casa en miniatura, con agua, latas y la linterna buena colgada junto a la puerta. «Hoy se deja todo listo», dice a través de la rendija, «porque cuando llegue el amanecer del día 7 no pienso ponerme a buscar llaves».',
         'La puerta de Tomás está cerrada con tres cerraduras y una nota pegada con cinta a la altura de los ojos: «Si eres tú, llama dos veces; si no eres tú, ya sabes lo que tienes que hacer». Debajo, con letra más pequeña, ha añadido: «Mañana se decide».',
@@ -625,7 +625,7 @@
     text: function (s) {
       var base = dia(s, [
         'El polígono huele a gasoil, a asfalto caliente y a un desinfectante tan fuerte que pica en la garganta. Las furgonetas sin rotular entran y salen por una puerta lateral sin detenerse nunca del todo, mientras Bruno, el guardia, fuma mirando hacia otro lado con disciplina profesional. Nadie grita, nadie explica nada, y ese silencio ordenado es la señal más clara de que algo se ha roto dentro.',
-        'La planta mantiene todas las luces encendidas, aunque ya no quede nadie dentro que pueda apagarlas. La valla está cortada por un sitio y remendada con alambre por otro, y Bruno ya no fuma: vigila con la porra en la mano y la cara de quien no ha dormido en dos noches. «Anoche salieron tres furgonetas y ninguna volvió», dice. «Haz tú las cuentas».',
+        'La planta mantiene todas las luces encendidas, aunque ya no quede nadie dentro que pueda apagarlas. La valla está cortada por un sitio y remendada con alambre por otro, y Bruno ya no fuma: vigila con la porra en la mano y la cara de quien no ha dormido en dos noches. «Anoche salieron tres furgonetas y ninguna volvió», dice. «Yo ya he hecho las cuentas y no me salen».',
         'El ejército ha levantado un control en la rotonda y la planta ha quedado dentro del cordón, como todo lo demás que importa. Tras la valla se mueven siluetas con bata blanca, lentas y sin rumbo, arrastrando los pies entre naves que ya nadie cierra por la noche.',
         'El polígono se ha convertido en una frontera dentro de la frontera, con vecinos que vigilan la valla por turnos y militares que fingen no verlos. Bruno reparte café de un termo entre quien haga guardia y dice, sin mirar la planta: «Aquí dentro ya solo convivimos nosotros, ellos y lo que sea que dejaran encerrado».',
         'La planta se ha convertido en un mausoleo con aire acondicionado, zumbando en mitad del polígono vacío. El almacén lateral sigue cerrado y frío por dentro, con una luz azul que se escapa por la rendija de la puerta como una respiración contenida.',
@@ -761,7 +761,7 @@
       var base = dia(s, [
         'Urgencias huele a desinfectante, a sudor y a una espera que ya dura demasiado. Un celador repite que se trata de «un brote de gripe agresiva» sin mirar a nadie a los ojos, mientras en la sala de espera un hombre con la gorra de la planta duerme con la boca abierta y la piel de un gris imposible. Nadie se sienta a su lado, y el hueco vacío dice más que el celador.',
         'El hospital es un barco que se hunde con muy buena megafonía, porque la orden de mantener la calma suena en bucle sobre las camillas que bloquean el pasillo. Quien puede andar ayuda a quien no puede, y quien no puede se queda mirando el techo como si el techo fuera a contestar.',
-        'Solo quedan dos plantas con luz estable y una tercera que respira gracias a un generador que tose en el sótano. Abajo hay una puerta cerrada con lector y frío funcionando al otro lado, mientras en el tejado el helicóptero sanitario espera a un piloto que ya no va a venir.',
+        'Solo quedan dos plantas con luz estable y una tercera que respira gracias a un generador que tose en el sótano. Abajo hay una puerta cerrada con lector y frío funcionando al otro lado, mientras en el tejado el helicóptero sanitario espera con el rotor quieto y las luces apagadas.',
         'El hospital se ha convertido en un refugio con camas, donde los heridos de verdad conviven con quienes fingen estarlo para no tener que salir a la calle. Las camillas se cuentan como se cuentan las raciones, y cada noche alguien deja de respirar en voz baja para no despertar a los demás.',
         'El hospital ya no consigue fingir que es un hospital: una planta entera está cerrada con camillas cruzadas en las puertas y los pasillos huelen a desinfectante, a sangre seca y a miedo. Quien puede andar ayuda a quien no puede, y el generador del sótano tose cada vez con menos convicción.',
         'Hoy el hospital se prepara para lo que venga, con el generador revisado, las camillas contadas y una lista de evacuación pegada junto a los ascensores que no funcionan. Quien tenga algo que terminar aquí abajo tendrá que hacerlo antes de que el amanecer le quite el sitio.',
@@ -835,7 +835,7 @@
       }
       if (s.flags.cuadernoDanado && s.items.includes('cuaderno') && elenaDisponible(s)) o.push({ id: 'elena_reconstruye_cuaderno', label: 'Reconstruir con Elena las páginas dañadas', cost: 2, goto: 'hospital',
         effects: [['flag', 'cuadernoDanado', false], ['trust', 'elena', 10], ['tired', 6],
-          ['log', 'narr', 'Elena seca las páginas una a una y reescribe de memoria las cifras borradas, insultando en voz baja a quien movió su taquilla. Al final el cuaderno vuelve a leerse entero, aunque su letra nueva tiemble más que la antigua.']] });
+          ['log', 'narr', 'Elena seca las páginas una a una y reescribe de memoria las líneas borradas, insultando en voz baja a quien movió su taquilla. Al final el cuaderno vuelve a leerse entero, aunque su letra nueva tiemble más que la antigua.']] });
       var r = registrar(s, 'hospital', ['vendas', 'antibioticos', null], 'Registrar urgencias y almacenes');
       if (r) o.push(r);
       if (E.hasTag(s, 'medicina') && !s.flags.estabilizaste) o.push({ id: 'estabilizar', label: 'Estabilizar a un herido (enfermera)', cost: 2, goto: 'hospital',
@@ -921,7 +921,7 @@
       return dia(s, [
         'El colegio huele a tiza, a pasillo encerado y a bocadillos de media mañana. Hoy todavía es solo un colegio, aunque el conserje mira la radio de su garita como si el aparato le debiera dinero y no pensara pagárselo.',
         'El gimnasio del colegio se ha convertido en un refugio de colchonetas alineadas, mantas prestadas y cuarenta personas que duermen con un ojo abierto. En la pizarra cuelga la lista de turnos de guardia, Sara entrevista a quien se deja grabar y los niños dibujan zombis con sonrisas enormes, que también es una forma de domar el miedo.',
-        'El refugio del colegio tiene normas escritas a mano, una cocina que nunca se apaga del todo y un patio vigilado por turnos. También tiene miedo, pero es un miedo organizado, que siempre es mejor que el pánico suelto. Dormir aquí es seguro; quedarse para siempre, en cambio, es imposible, porque la comida manda y se está acabando.',
+        'El refugio del colegio tiene normas escritas a mano, una cocina que nunca se apaga del todo y un patio vigilado por turnos. También tiene miedo, pero es un miedo con turnos y listas, que se lleva mejor que el pánico suelto. Se duerme seguro entre estas paredes; lo que no se puede es quedarse para siempre, porque las estanterías de la cocina se vacían a la vista de todos.',
         'Dos familias se marcharon de noche hacia el cerco con las mochilas a la espalda y nadie sabe si llegaron a alguna parte. En la pizarra del gimnasio alguien ha escrito con tiza grande «DÍA TRES: SEGUIMOS», y debajo, con una letra mucho más pequeña, otra mano ha añadido: «de momento».',
         'El refugio del colegio se ha agrietado por dentro, porque unas familias quieren marcharse hacia el cerco y otras acusan a quien se va de abandonar a los niños y a los viejos. En la pizarra, bajo el «DÍA TRES: SEGUIMOS» de ayer, que nadie ha borrado, alguien ha escrito con tiza temblorosa: «¿Seguimos quiénes?».',
         'Hoy el gimnasio huele a sopa, a mantas húmedas y a mochilas preparadas junto a cada colchoneta. Sara ayuda a repartir comida, vendas y pilas según la lista de la pizarra, mientras los niños dibujan mapas de salida con ceras de colores y los adultos fingen que esos mapas son solo un juego.',
@@ -960,7 +960,7 @@
       return 'El sótano zumba con el generador y huele a frío, a metal y a desinfectante viejo. La luz azul de las neveras tiñe las paredes, la campana de extracción respira sobre la mesa y todo el cuarto guarda ese silencio tenso de los sitios donde el futuro se decide con guantes de látex. ' +
         (cadenaCura(s)
           ? 'Todo lo necesario está ya sobre la mesa, con las manos que saben hacerlo y la puerta lista para ser defendida, y solo falta ponerse a trabajar y conseguir que la ciudad aguante en pie mientras el procedimiento termina.'
-          : 'Todavía falta ' + falta.join(', ') + ', y sin eso este sitio no es más que una habitación fría con muy buena iluminación para morir.');
+          : 'Todavía falta ' + falta.join(', ') + ', y sin eso este sitio no es más que una habitación fría que zumba, esperando unas manos que sepan qué hacer en ella.');
     },
     options: function (s) {
       var o = [];
@@ -996,7 +996,7 @@
           effects: [['flag', 'laboratorioPreparado'], ['flag', 'laboratorioAcceso'], ['prepared', 'laboratorio', true],
             ['cure', 'laboratorio'], ['noise', 'laboratorio', 1], ['tired', 8]]
             .concat(s.items.includes('tablones') ? [['removeItem', 'tablones'], ['flag', 'labBarricado']] : [])
-            .concat([['log', 'narr', 'Dejas las neveras estables, la campana respirando sobre la mesa y la puerta lista para aguantar lo que la ciudad mande contra ella. Preparar el sitio no hace el trabajo, pero sin este trabajo previo no habría sitio donde hacerlo.']]) });
+            .concat([['log', 'narr', 'Dejas las neveras estables, la campana respirando sobre la mesa y la puerta lista para aguantar lo que la ciudad mande contra ella. Al cerrar la puerta, el sótano suena distinto: ya no parece un refugio, sino un taller donde terminar algo.']]) });
       }
       // Vía Lucía completa: cuaderno legible + frascos + Lucía viva, conocida
       // y convencida con coste. Sin eso, no hay alternativa que valga.
@@ -1044,7 +1044,7 @@
       var quien = cientificaViva(s) ? 'Elena trabaja sin levantar la vista de la mesa, con la gorra roja calada y la voz contando pasos como quien cuenta escalones en la oscuridad.'
         : 'Lucía trabaja con la bata abrochada hasta arriba y la voz contando pasos en voz baja, como si cada número pudiera sujetar la mesa.';
       return 'La campana de extracción ruge sobre la mesa, los viales cambian de color bajo la luz azul y, como si la ciudad entera pudiera olerlo, algo empieza a golpear la puerta del sótano. Son golpes lentos y constantes, con ritmo de hambre y uñas contra la madera. ' + quien +
-        ' Quien está en la mesa no puede parar ahora sin perderlo todo, así que defender la puerta te toca a ti, y cada intento que se pierda aquí se pagará con piezas, tiempo o personas.';
+        ' Quien está en la mesa no puede parar ahora sin perderlo todo, así que defender la puerta te toca a ti. Si la puerta cede, no habrá mesa que salvar.';
     },
     options: function (s) {
       var o = [];
@@ -1086,12 +1086,12 @@
     options: function (s) {
       var o = [];
       o.push({ id: 'entregar_dosis_parcial', label: 'Usar la dosis en una sola persona y contar la verdad', cost: 0, goto: 'final',
-        effects: [['finish', { id: 'cura_parcial', title: 'Una sola persona', cause: 'La dosis incompleta no salvó la ciudad, pero devolvió a una persona a los suyos y dejó una prueba que nadie pudo tapar del todo.' }]] });
+        effects: [['finish', { id: 'cura_parcial', title: 'Una sola persona', cause: 'La dosis incompleta no salvó la ciudad. Devolvió a una persona a los suyos, que no es poco, y dejó una prueba que nadie pudo tapar del todo.' }]] });
       var puedeCompletar = s.day < 6 && cadenaCura(s);
       if (puedeCompletar) o.push({ id: 'completar_dosis', label: 'Guardar la dosis y preparar otro intento, pagando el precio', cost: 2, goto: 'laboratorio',
         effects: [['flag', 'dosisParcialGuardada'], ['fear', 8], ['tired', 8]]
           .concat(s.items.includes('comida') ? [['removeItem', 'comida']] : [['stat', 'promesas', 'volver al sótano a terminarlo']])
-          .concat([['log', 'narr', 'Guardáis la dosis turbia en la nevera y os repartís la comida, el miedo y la lista de lo que habrá que reunir otra vez. El intento consumido no vuelve, y el siguiente será más duro, pero todavía hay días para pagarlo.']]) });
+          .concat([['log', 'narr', 'Guardáis la dosis turbia en la nevera y os repartís la comida, el miedo y la lista de lo que habrá que reunir otra vez. Lo perdido no vuelve, y la próxima vez la puerta tendrá que aguantar mejor, pero todavía quedan días para intentarlo.']]) });
       else o.push({ id: 'completar_dosis_bloqueado', label: 'Completar la dosis con otro intento', cost: 0, goto: 'dosis_parcial',
         blocked: s.day >= 6
           ? 'Ya no queda tiempo de reunir piezas, curar a quien trabaja y defender la puerta otra vez antes del amanecer.'
@@ -1105,7 +1105,7 @@
     title: 'Cristales en el suelo', place: 'laboratorio',
     art: { priority: 'peligro', actors: ['zombi'], ono: '¡CRAC!', bubble: null },
     text: function (s) {
-      return 'El sótano huele a desinfectante derramado, a sangre y a ese frío azul que se escapa de las neveras abiertas. El intento se ha perdido entre cristales y gemidos, y lo que falta ahora no es voluntad, sino piezas en buen estado, una persona curada y tiempo para defender mejor la puerta. La ciudad sigue cercada, la horda sigue aprendiendo vuestro olor y el amanecer, cuando llegue, no aceptará excusas.';
+      return 'El sótano huele a desinfectante derramado y a sangre, y los cristales crujen bajo tus suelas con cada paso. El intento se ha perdido entre cristales y gemidos, y lo que falta ahora no es voluntad, sino piezas en buen estado, una persona curada y tiempo para defender mejor la puerta. La ciudad sigue cercada, la horda sigue aprendiendo vuestro olor y el amanecer, cuando llegue, no aceptará excusas.';
     },
     options: function (s) {
       var o = [];
@@ -1131,7 +1131,7 @@
     },
     options: [
       { id: 'cerrar_cura', label: 'Entregar la cura y contar la historia entera', cost: 0, goto: 'final',
-        effects: [['finish', { id: 'cura', title: 'La cura', cause: 'Completaste el procedimiento en el sótano del hospital y la ciudad cercada tuvo por fin una salida.' }]] },
+        effects: [['finish', { id: 'cura', title: 'La cura', cause: 'Completaste el procedimiento en el sótano del hospital, con la puerta aguantando y las manos que sabían hacerlo, y la ciudad cercada tuvo por fin una salida que nadie pudo tapar.' }]] },
     ],
   };
 
@@ -1140,7 +1140,7 @@
     art: { priority: 'peligro', actors: ['soldado'], ono: '¡ALTO! ¡NO CRUCEN!', bubble: 'Nadie sale. Órdenes.' },
     text: function (s) {
       if (s.day < 2) return 'Todavía no hay un cordón que se pueda ver entero, solo una rotonda, un control de tráfico demasiado serio para la hora que es y militares de paisano que fingen mirar el móvil. La ciudad aún cree que puede salir de sí misma cuando quiera, y esa inocencia ya huele a pasado.';
-      var base = 'Hay vallas, focos que ciegan, un blindado con el motor en marcha y soldados muy jóvenes con el miedo metido dentro del uniforme. El cordón no es un muro, sino una decisión tomada lejos de aquí y vestida con alambrada. Al otro lado se extiende la carretera vacía y el mundo que sigue girando sin vosotros, mientras un altavoz repite que todo esto es por vuestra seguridad y nadie, dentro, se lo cree ya.';
+      var base = 'Hay vallas, focos que ciegan, un blindado con el motor en marcha y soldados muy jóvenes con el miedo metido dentro del uniforme. El cordón no es un muro, sino una decisión tomada lejos de aquí y vestida con alambrada. Al otro lado se extiende la carretera vacía, y un altavoz repite que todo esto es por vuestra seguridad. Dentro, nadie se lo cree ya.';
       if (!routeDirect(s, 'cerco') && s.day < routeDay(s, 'cerco')) {
         base += ' Los turnos cambian cada pocas horas y los relevos llegan con órdenes distintas, así que lo que observes hoy puede no valer mañana; la vía no está cerrada, pero todavía no se deja leer.';
       }
@@ -1202,7 +1202,7 @@
       var seguro = s.flags.casaBarricada && s.place === 'casa' || s.place === 'colegio' || s.place === 'bar' || s.flags.refugioFarmacia && s.place === 'farmacia';
       return 'La noche cae de golpe sobre la ciudad cercada y las calles cambian de dueño, porque en la oscuridad los gemidos se escuchan antes de ver de dónde vienen. ' +
         (seguro ? 'Donde estás puedes dormir con la puerta cerrada y alguien de guardia al otro lado, y tu cuerpo lo sabe, porque empieza a apagarse solo en cuanto te sientas.' :
-          'Donde estás no es un buen sitio para dormir y lo sabes perfectamente, porque fuera los ruidos ya no son de gente viva. Dormir aquí es una apuesta contra la horda, y seguir despierto hasta el amanecer es otra apuesta todavía peor.') +
+          'Donde estás no es un buen sitio para dormir: fuera, los ruidos ya no son de gente viva. Dormir aquí es una apuesta contra la horda, y aguantar despierto hasta el amanecer es otra todavía peor.') +
         ' Cuando amanezca será el día ' + (s.day + 1) + (s.day + 1 >= 7 ? ', el amanecer en el que todo se decide de una vez.' : ' de una ciudad que cada mañana amanece un poco menos ciudad.') +
         (s.day >= 5 && s.flags.elenaHerida ? ' En el hospital, Elena duerme herida y nadie sabe si mañana podrá levantarse, así que curarla ya no puede esperar a que sobre tiempo.' : '') +
         (s.day >= 5 && s.flags.luciaHerida ? ' En la farmacia, Lucía descansa herida entre las estanterías, y su plan se apaga con ella si nadie la cura antes del amanecer.' : '') +
@@ -1238,7 +1238,7 @@
   SCENES.beat_brote = {
     title: 'Pero… el brote', place: 'calle',
     art: { priority: 'peligro', actors: ['zombi'], ono: '¡GRRR! ¡CORRE!', bubble: null },
-    text: 'Amanece el primer día del brote y la ciudad ya no finge normalidad. En la esquina, un hombre con la gorra de la planta se abalanza sobre un repartidor que grita que lo conoce, que es su primo y que le suelte, por favor. Pero ya no es su primo: es carne muerta con la cara de su primo, y muerde buscando contagio, no comida. La gente echa a correr en todas direcciones y tú estás demasiado cerca para fingir que no lo has visto.',
+    text: 'Amanece el primer día del brote y la ciudad ya no finge normalidad. En la esquina, un hombre con la gorra de la planta se abalanza sobre un repartidor que grita que lo conoce, que es su primo y que le suelte, por favor. Pero ya no es su primo: es carne muerta con la cara de su primo, y muerde sin prisa y sin hambre, como quien cumple un encargo. La gente echa a correr en todas direcciones y tú estás demasiado cerca para fingir que no lo has visto.',
     options: [
       combatOpt('pelea_brote', 'Interponerte: empujar, golpear, lo que sea', 1, {
         enemy: 'El primer zombi, a plena luz', pulses: 7, noisePlace: 'calle', noise: 3,
@@ -1253,7 +1253,7 @@
         effects: [['fear', 12], ['tired', 10], ['log', 'narr', 'Corres con los demás sin mirar atrás, mientras el grito del repartidor se corta de una forma brusca y húmeda que sabes que no vas a olvidar nunca.']] },
       { id: 'mirar_brote', label: 'Quedarte mirando: necesitas entenderlo', cost: 1, goto: '__return__',
         effects: [['clue', 'Los mordidos se levantan en cuestión de horas, porque la mordida contagia.'], ['know', 'verdad', 1], ['fear', 14],
-          ['log', 'narr', 'Te quedas mirando un segundo de más y aprendes algo horrible y útil: esos muertos no muerden por hambre, porque muerden para contagiar, y cada mordida es una sentencia que camina.']] },
+          ['log', 'narr', 'Te quedas mirando un segundo de más y aprendes algo horrible y útil: no muerden por hambre. Muerden para contagiar, y cada mordida es una sentencia que camina.']] },
     ],
   };
   SCENES.beat_cerco = {
@@ -1279,7 +1279,7 @@
   SCENES.beat_convivencia = {
     title: 'Por lo tanto… aprender a convivir', place: 'colegio',
     art: { priority: 'npc', actors: ['marta', 'sara'], ono: '¡TOC TOC!', bubble: 'Aquí se duerme por turnos. Y se reparte por turnos.' },
-    text: 'En el día 3, el gimnasio del colegio huele a sopa aguada, a mantas húmedas y a humanidad que lleva demasiado tiempo durmiendo con un ojo abierto. Marta ha escrito los turnos de guardia y de cocina en la pizarra, bajo la lista de raciones, y Sara apunta los nombres de quienes han llegado durante la noche con la libreta apoyada en las rodillas. Entonces llaman a la puerta con los nudillos, despacio, como llama quien teme que al otro lado ya no quede nadie vivo: es una familia del bloque de al lado, con una niña dormida en brazos y una mochila vacía. «Si entran, la comida dura menos», dice un hombre desde su colchoneta, sin levantar la voz. Marta te mira a ti antes de contestar, con la cuchara en la mano: «Aquí nadie sobra, pero tampoco sobra nada, así que dime tú cómo lo repartimos».',
+    text: 'En el día 3, el gimnasio del colegio huele a sopa aguada, a mantas húmedas y a lejía de fregar los baños entre turno y turno. Marta ha escrito los turnos de guardia y de cocina en la pizarra, bajo la lista de raciones, y Sara apunta los nombres de quienes han llegado durante la noche con la libreta apoyada en las rodillas. Entonces llaman a la puerta con los nudillos, despacio, como llama quien teme que al otro lado ya no quede nadie vivo: es una familia del bloque de al lado, con una niña dormida en brazos y una mochila vacía. «Si entran, la comida dura menos», dice un hombre desde su colchoneta, sin levantar la voz. Marta te mira a ti antes de contestar, con la cuchara en la mano: «Aquí nadie sobra, pero tampoco sobra nada, así que dime tú cómo lo repartimos».',
     options: function (s) {
       var tieneComida = s.items.includes('comida');
       return [
@@ -1319,7 +1319,7 @@
   SCENES.beat_fractura = {
     title: 'Pero… la fractura', place: 'hospital',
     art: { priority: 'peligro', actors: ['elena', 'zombi'], ono: '¡ELENA!', bubble: '¡La taquilla! ¡Mis papeles!' },
-    text: 'El hospital pierde una planta entera en menos de una hora, porque un paciente que figuraba como estable se levanta en la sala de espera con los ojos blancos y el pánico hace el resto, entre camillas volcadas y gritos que se pisan. Elena queda atrapada al fondo, con su gorra roja visible sobre la multitud que empuja. Te ve entre la gente y grita por encima del ruido: «¡La taquilla, acuérdate de la taquilla! ¡Si no salgo de aquí, coge mi cuaderno!»',
+    text: 'El hospital pierde una planta entera antes de que la megafonía termine su frase de calma: un paciente que figuraba como estable se levanta en la sala de espera con los ojos blancos y el pánico hace el resto, entre camillas volcadas y gritos que se pisan. Elena queda atrapada al fondo, con su gorra roja visible sobre la multitud que empuja. Te ve entre la gente y grita por encima del ruido: «¡La taquilla, acuérdate de la taquilla! ¡Si no salgo de aquí, coge mi cuaderno!»',
     options: function (s) {
       var evidencia = s.items.includes('muestra') || s.items.includes('cuaderno');
       return [
@@ -1334,7 +1334,7 @@
               ? 'La sacas de entre las camillas a empujones, con su gorra roja torcida y la respiración rota. Al ver lo que llevas en la mochila, Elena asiente con gravedad: «Vale. A partir de ahora tú mandas y yo trabajo».'
               : 'La sacas de entre las camillas a empujones, con su gorra roja torcida y la respiración rota. «Gracias», dice, agarrándose a tu brazo. «Ahora tráeme las piezas y hablaremos de si esto tiene arreglo».']]),
           partialEffects: [['health', -12], ['fear', 12], ['trust', 'elena', 15], ['flag', 'elenaRescatada'], ['flag', 'elenaHerida', true],
-            ['log', 'danger', 'Sales con Elena a cuestas, pero ella sale herida y tú salís tocado, entre camillas volcadas y gemidos. Una científica herida no podrá trabajar hasta que alguien la cure y la deje descansar.']],
+            ['log', 'danger', 'Sales con Elena a cuestas, pero ella sale herida y tú sales tocado, entre camillas volcadas y gemidos. Una científica herida no podrá trabajar hasta que alguien la cure y la deje descansar.']],
           loseEffects: [['health', -20, 'La sala de espera convertida en horda te venció a empujones y arañazos, y saliste del hospital sangrando y sin Elena.'], ['fear', 18], ['place', 'calle'],
             ['npcAlive', 'elena', false], ['cure', 'cientifica', false],
             ['log', 'danger', 'Elena no consigue salir del hospital y su gorra roja desaparece entre la multitud que gime. Su cuaderno sigue guardado en la taquilla, así que la historia no muere con ella, aunque a partir de ahora todo será más difícil y más triste.']],
@@ -1356,7 +1356,7 @@
     title: 'Pero… el hospital se rompe', place: 'hospital',
     art: { priority: 'peligro', actors: ['zombi'], ono: '¡GRRR!', bubble: null },
     text: function (s) {
-      return 'El hospital pierde una planta entera en menos de una hora, porque un paciente que figuraba como estable se levanta en la sala de espera con los ojos blancos y el pánico hace el resto, entre camillas volcadas y gritos que se pisan. ' +
+      return 'Primero se oye una camilla volcándose y después ya no se distingue nada: un paciente que figuraba como estable se ha levantado en la sala de espera con los ojos blancos, y el pánico empuja a la gente entre gritos que se pisan. ' +
         (know(s, 'verdad', 2)
           ? 'Buscas una gorra roja entre la multitud y no la encuentras, porque quien se llevó los papeles todavía no ha aparecido o ya no puede aparecer. La crisis no espera a que la historia se ordene, y eso también es una respuesta.'
           : 'Nadie sabe explicar qué ha pasado ni quién debería saberlo, y la sala se vacía entre empujones, vendas pisoteadas y un gemido que ya no se corta con la megafonía.');
@@ -1407,7 +1407,7 @@
             ['flag', 'saraConfirmo'], ['flag', 'saraTeEmpujo'], ['trust', 'sara', 14],
             ['log', 'narr', 'Sara contrasta horas, matrículas y el último mensaje de su fuente, y las piezas encajan con un clic que da miedo: algo escapó de la planta, quedó guardado en frío en el almacén lateral y una técnica de gorra roja se llevó unos papeles que otros querían quemar. «El nombre no te lo doy todavía», dice, cerrando la libreta.']]),
           failEffects: coste.concat([['trust', 'sara', -4], ['flag', 'saraTeEmpujo'],
-            ['log', 'narr', 'Sara cierra la libreta con un golpe seco. «Protejo a mi fuente», dice, «y tú todavía no me has dado una razón para dejar de hacerlo». El coste, eso sí, ya está pagado, y la planta sigue ahí, esperando a quien sepa mirar.']]) } });
+            ['log', 'narr', 'Sara cierra la libreta con un golpe seco. «Protejo a mi fuente», dice, «y tú todavía no me has dado una razón para dejar de hacerlo». Fuera, la planta sigue ahí, con las luces encendidas y nadie explicando nada.']]) } });
       o.push({ id: 'rechazar_sara', label: 'Rechazarlo: quieres salir, no salvar la ciudad', cost: 1, goto: '__return__',
         effects: [['trust', 'sara', -15], ['fear', 6], ['flag', 'saraTeEmpujo'],
           ['log', 'narr', 'Sara te mira como se mira un titular triste antes de imprimirlo. «Entonces corre todo lo que quieras», dice, «pero el cordón no tiene puerta y tú lo sabes tan bien como yo».']] });
@@ -1457,7 +1457,7 @@
                 ['prepared', 'reactivosLucia', true], ['trust', 'sara', 8],
                 ['log', 'narr', 'Del trueque salen unos frascos envueltos para que no tintineen, y Marta los empuja hacia ti sin hacer preguntas. «Para Lucía», dice, «y que conste que hoy nadie te ha regalado nada».']]),
               failEffects: costeFrascos.concat([['fear', 6],
-                ['log', 'narr', 'El dueño de los frascos niega despacio y se los guarda otra vez bajo la mesa. «Sin un plan claro no salen de aquí», dice, y el coste de intentarlo ya está pagado.']]) } });
+                ['log', 'narr', 'El dueño de los frascos niega despacio y se los guarda otra vez bajo la mesa. «Sin un plan claro no salen de aquí», dice, y vuelve a sentarse sobre su caja como quien guarda un tesoro que no sabe gastar.']]) } });
         } else {
           o.push({ id: 'preparacion_plan_cura', label: 'Revisar el plan, pieza a pieza, con Sara', cost: 2, goto: '__return__',
             requiresKnowledge: { verdad: 2 },
@@ -1511,7 +1511,7 @@
           .concat(s.items.includes('tablones') ? [['removeItem', 'tablones']] : [['stat', 'promesas', 'hacer guardia en el refugio']])
           .concat([['log', 'narr', s.flags.convivenciaApartado
             ? 'Esta vez te quedas hasta el final, moviendo mesas, contando agua y reforzando la puerta del bar junto a los vecinos. Marta te sirve la sopa mirándote a los ojos, y ese gesto, en su idioma, también es una frase entera.'
-            : 'Movís mesas, contáis el agua y reforzáis la puerta del bar entre todos, con la radio pirata de Sara sonando bajito al fondo. Cuando termináis, el refugio sigue siendo frágil, pero ya es un plan y no solo un sitio donde esperar.']]) });
+            : 'Movéis mesas, contáis el agua y reforzáis la puerta del bar entre todos, con la radio pirata de Sara sonando bajito al fondo. Cuando termináis, el refugio sigue siendo frágil, pero ya es un plan y no solo un sitio donde esperar.']]) });
       return o.concat(salidas).slice(0, 5);
     },
   };
@@ -1554,7 +1554,7 @@
         return 'Amanece con la cura guardada contra tu pecho y las radios de la ciudad despertando una a una con la noticia. Ante eso, el cordón militar tendrá que abrirse o dar explicaciones que nadie le va a aceptar, y la horda, por primera vez, suena a pasado.';
       }
       if (cadenaCura(s)) {
-        return 'Amanece con el cordón cerrándose entre focos y alambradas, y con la horda ya ocupando las calles del barrio. La cadena está completa y quedan unas pocas horas robadas al ejército, así que la elección es sencilla y terrible: bajar al sótano y defender la puerta, o usar otra salida y dejar la ciudad como está. No habrá un segundo intento gratis si el primero se pierde.';
+        return 'Amanece con el cordón cerrándose entre focos y alambradas, y con la horda ya ocupando las calles del barrio. La cadena está completa y quedan unas pocas horas robadas al ejército. La elección es sencilla y terrible: bajar al sótano y defender la puerta, o usar otra salida y dejar la ciudad como está.';
       }
       var cierre = know(s, 'verdad', 2)
         ? 'Lo que faltó para terminar lo de la planta fue ' + faltaCura(s).join(', ') + ', y el amanecer no acepta promesas a cambio de piezas que no están.'
@@ -1575,7 +1575,7 @@
       var o = [];
       if (s.cure.sintetizada) {
         o.push({ id: 'entregar_amanecer', label: 'Entregar la cura al amanecer', cost: 0, goto: 'final',
-          effects: [['finish', { id: 'cura', title: 'La cura', cause: 'Completaste el procedimiento y la ciudad cercada tuvo por fin una salida.' }]] });
+          effects: [['finish', { id: 'cura', title: 'La cura', cause: 'La cura salió del sótano contra tu pecho, entre radios que despertaban una a una, y el cordón tuvo que abrirse o dar explicaciones que nadie le aceptó.' }]] });
         return o;
       }
       if (cadenaCura(s)) o.push({ id: 'ultima_sintesis', label: 'Último intento en el sótano, sin reintento gratis', cost: 0, goto: 'sintesis',
@@ -1630,14 +1630,14 @@
           failEffects: [['finish', { id: 'muerte_cerco', title: 'El cordón',
             cause: turnosCambiaron
               ? 'Los turnos habían cambiado otra vez y el tramo en sombra ya no estaba en sombra; entre los focos, las alambradas y los gemidos de la horda se acabó tu historia.'
-              : 'El cordón no se abrió para ti, y entre los focos, las alambradas y los gemidos de la horda se acabó tu historia.' }]] } });
+              : 'El cordón no se abrió para ti. Entre los focos que ciegan, la alambrada que corta y los gemidos que se acercaban por detrás, se acabó tu historia.' }]] } });
       o.push({ id: 'quedarse_final', label: (s.prepared && s.prepared.refugio)
           ? 'Quedarte en el refugio preparado, con los tuyos'
           : 'Quedarte con los tuyos hasta el final', cost: 0, goto: 'final',
         effects: [['finish', { id: 'quedarse', title: 'Quedarse',
           cause: (s.prepared && s.prepared.refugio)
             ? 'Elegiste quedarte en el refugio preparado, repartiendo agua y guardias con los tuyos mientras el cordón decidía fuera.'
-            : 'Elegiste quedarte con los tuyos hasta el final, porque salir solo de la ciudad cercada te pareció otra forma de perder.' }]] });
+            : 'Elegiste quedarte con los tuyos hasta el final. Salir solo de la ciudad cercada te pareció otra forma de perder, y esta, al menos, la elegiste tú.' }]] });
       return o.slice(0, 5);
     },
   };
@@ -1670,7 +1670,7 @@
           bonuses: [{ tag: 'huida', value: 16, label: 'piernas/barrio' }, { tag: 'calma', value: 8, label: 'sangre fría' }],
           successGoto: '__return__', failGoto: '__return__',
           successEffects: [['fear', 8], ['tired', 10], ['log', 'narr', 'Corres hasta que el gruñido se queda atrapado en otra calle y solo se escucha tu respiración; hoy, al menos, tus piernas han hecho bien su trabajo.']],
-          failEffects: [['health', -12, 'Su mano muerta se cerró sobre tu mochila y tiró de ti hacia atrás con una fuerza que no parecía de un cuerpo roto.'], ['fear', 14], ['log', 'danger', 'Consigues soltarte dejando media mochila entre sus manos muertas, y mientras corres te duele todo el cuerpo, incluido el orgullo, que también ha salido arañado.']] } },
+          failEffects: [['health', -12, 'Su mano muerta se cerró sobre tu mochila y tiró de ti hacia atrás con una fuerza que no parecía de un cuerpo roto.'], ['fear', 14], ['log', 'danger', 'Consigues soltarte dejando media mochila entre sus manos muertas, y mientras corres te duele todo el cuerpo. El orgullo también, pero ese no sangra.']] } },
     ],
   };
 
@@ -1760,7 +1760,7 @@
   };
   var ROUTES = [
     { id: 'cura', title: 'Lo que escapó de la planta', concept: 'verdad', level: 2,
-      text: 'Confirmado el descubrimiento, la cadena pide el vial y el cuaderno con Elena viva y comprometida, o el cuaderno y los frascos con Lucía viva y convencida, y el sótano del hospital preparado para defenderlo.' },
+      text: 'Lo que escapó tiene nombre y tiene papeles. Para deshacerlo hacen falta el vial y el cuaderno con Elena viva y comprometida, o el cuaderno y los frascos con Lucía viva y convencida, y el sótano del hospital preparado, con luz, frío y la puerta defendida.' },
     { id: 'cerco', title: 'Cruzar el cordón', concept: 'cerco', level: 1,
       text: 'El cordón se cierra del todo al amanecer; aprender sus turnos convierte la huida en un plan, aunque los turnos pueden cambiar y dejarte sin sombra.' },
     { id: 'vehiculo', title: 'La salida en vehículo', concept: 'vehiculo', level: 1,

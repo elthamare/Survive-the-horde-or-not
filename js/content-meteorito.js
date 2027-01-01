@@ -112,12 +112,12 @@
 
   var NPCS = {
     noa: { name: 'Noa, astrónoma aficionada', trust0: 42, look: 'lleva un gorro de lana amarillo y el telescopio colgado al hombro como si fuera un fusil', fear: 'que nadie la crea hasta que la horda ya esté llamando a la puerta', secret: 'calculó la trayectoria de lo que cayó y avisó a Protección Civil, pero allí la trataron como a una exagerada' },
-    hector: { name: 'Héctor, guarda forestal', trust0: 40, look: 'viste el uniforme verde de guarda, lleva el hacha al cinturón y se le ha encanecido la barba de tanto mirar el bosque', fear: 'que el bosque arda con gente atrapada entre los pinos', secret: 'guarda garrafas de combustible en su caseta y conoce los senderos que nadie vigila' },
-    ivan: { name: 'Iván, cazador', trust0: 38, look: 'lleva la chaqueta de camuflaje abierta y la mano derecha vendada con un trapo que ya no parece limpio', fear: 'que lo echen del refugio en cuanto alguien descubra lo que le pasa en la mano', secret: 'entró en el bosque acordonado durante la primera noche y se lo ha callado a todo el mundo' },
+    hector: { name: 'Héctor, guarda forestal', trust0: 40, look: 'viste el uniforme verde de guarda, lleva el hacha al cinturón y la barba se le ha encanecido entre los pinos, a fuerza de inviernos y de mirar', fear: 'que el bosque arda con gente atrapada entre los pinos', secret: 'guarda garrafas de combustible en su caseta y conoce los senderos que nadie vigila' },
+    ivan: { name: 'Iván, cazador', trust0: 38, look: 'lleva la chaqueta de camuflaje abierta y la mano derecha vendada con un trapo que supura por los bordes', fear: 'que lo echen del refugio en cuanto alguien descubra lo que le pasa en la mano', secret: 'entró en el bosque acordonado durante la primera noche y se lo ha callado a todo el mundo' },
     lucia: { name: 'Lucía, la farmacéutica', trust0: 45, look: 'lleva las gafas siempre puestas, la bata abrochada hasta arriba y el pelo recogido para que nada le estorbe', fear: 'que la farmacia se quede sin medicinas que repartir cuando llegue alguien sangrando', secret: 'guarda antibióticos apartados para quien de verdad los necesite' },
     marta: { name: 'Marta, la del bar', trust0: 55, look: 'lleva el moño bien tirante, el delantal manchado de sopa y una voz de sargento que ordena sin gritar', fear: 'quedarse sola en el bar cuando el último cliente cierre la puerta por fuera', secret: 'el generador del bar aún conserva combustible, aunque ella lo raciona como si fuera oro' },
     tomas: { name: 'Tomás, tu vecino', trust0: 50, look: 'lleva un chaleco lleno de bolsillos y una linterna sujeta a la frente, listo para un apagón que ya ha llegado', fear: 'que le pase algo a su mujer mientras él está ayudando a todo el barrio', secret: 'guarda comida para un mes y una batería de coche que no enseña a nadie' },
-    dario: { name: 'Darío, el herido de urgencias', trust0: 36, look: 'lleva la ropa arrugada, la pierna vendada y las gafas de sol subidas a la frente', fear: 'irse de la ciudad y dejar a su hermana abandonada en el hospital', secret: 'su hermana está ingresada en una planta del hospital y no puede moverse por sí sola' },
+    dario: { name: 'Darío, el herido de urgencias', trust0: 36, look: 'lleva la ropa arrugada de dormir en una silla, la pierna vendada y las gafas de sol subidas a la frente, como si aún pensara salir a la calle', fear: 'irse de la ciudad y dejar a su hermana abandonada en el hospital', secret: 'su hermana está ingresada en una planta del hospital y no puede moverse por sí sola' },
   };
   var PLACES = {
     casa: { name: 'Tu casa', known0: true, x: 1, y: 2 },
@@ -136,15 +136,15 @@
     linterna: { name: 'Linterna', desc: 'Su haz corta la oscuridad y te deja ver el suelo, aunque también anuncia tu presencia a cualquier muerto que ande cerca.' },
     comida: { name: 'Comida enlatada', desc: 'Una lata fría entre las manos calma el estómago, ordena un poco la cabeza y puede abrir una conversación o distraer a un zombi hambriento.' },
     sarten: { name: 'Sartén de hierro', desc: 'Es hierro macizo y pesa en la mano como una promesa seria; cuando golpea, suena a campana rota y todo el mundo se gira.' },
-    pistola: { name: 'Pistola', desc: 'Sin balas no es más que un pisapapeles frío, pero con balas cada disparo retumba por el barrio y despierta a los muertos.' },
+    pistola: { name: 'Pistola', desc: 'Fría y más pesada de lo que parece; con balas, cada disparo retumba por el barrio y levanta la cabeza de todos los muertos que dormían.' },
     balas: { name: 'Balas', desc: 'Sin estas balas, la pistola se queda en un pisapapeles con gatillo y mucha falsa confianza.' },
     tablones: { name: 'Tablones y clavos', desc: 'Con estos tablones y clavos puedes levantar una barricada ante una puerta y dormir sin escuchar cada arañazo como si fuera el último.' },
     vendas: { name: 'Vendas', desc: 'Sirven para tapar una herida que sangra y para que una persona herida se crea capaz de seguir moviéndose.' },
-    radio: { name: 'Radio a pilas', desc: 'Entre locución y locución se cuelan interferencias que respiran, y cerca del bosque la radio parece gritar.' },
+    radio: { name: 'Radio a pilas', desc: 'Entre locución y locución se cuelan interferencias que respiran, y cuanto más cerca está el bosque, más alto cruje, como si algo le contestara.' },
     antibioticos: { name: 'Antibióticos', desc: 'Pueden frenar una infección corriente de una herida sucia, aunque hay fiebres en esta ciudad que no tienen nada de corrientes.' },
     guantes: { name: 'Guantes gruesos de protección', desc: 'Son fríos, pesados y torpes para cualquier tarea fina, pero protegen las manos de quemaduras, cortes y de tocar lo que nadie debería tocar a pelo.' },
     contenedor: { name: 'Contenedor metálico con tapa', desc: 'Es un recipiente metálico pesado, con una tapa que cierra con un golpe seco y correas para que nada se salga durante el camino.' },
-    fragmento: { name: 'Lo que cayó, encerrado', desc: 'Dentro del recipiente algo brilla en violeta y late con un pulso que no es tuyo, como si llamara a los muertos por su nombre.' },
+    fragmento: { name: 'Lo que cayó, encerrado', desc: 'Dentro del recipiente algo brilla en violeta y late contra el metal, despacio, con un pulso que no es tuyo y que a veces parece acompasarse con el tuyo.' },
     datos: { name: 'Libreta de Noa', desc: 'Está llena de cifras, flechas y horas apuntadas con letra apretada y manchas de café, como si alguien hubiera intentado atrapar el cielo en papel.' },
     combustible: { name: 'Garrafa de combustible', desc: 'La garrafa huele a gasolina y a generador viejo: puede alimentar un motor, una motosierra o quemar lo que ya no deba seguir en pie.' },
     bateria: { name: 'Batería de arranque', desc: 'Es una batería pesada, con los bornes sucios y carga suficiente, si no está dañada, para despertar un motor que lleve días dormido.' },
@@ -160,7 +160,7 @@
   SCENES.inicio = {
     title: 'Día 0 — Tu cocina', place: 'casa',
     art: art('descubrimiento', [], 'meteorito', '¡FSSSH… CRAC!', '…repetimos: fue un bólido sin importancia…'),
-    text: 'Anoche el cielo se abrió durante un segundo y dejó caer un destello violeta, un trueno sin nube y el aullido simultáneo de todos los perros del barrio. Esta mañana, la radio de la cocina escupe interferencias entre locución y locución, como si algo respirara dentro del altavoz: «…un bólido sin importancia sobre el bosque. No se acerquen a la zona acordonada. Repetimos: sin importancia…». El café se te enfría entre las manos mientras, en el grupo del barrio, alguien escribe: «¿Habéis visto el brillo entre los árboles?». Nadie contesta al principio, y luego tres personas escriben a la vez, con la prisa de quien ha dormido mal y ha oído algo en la calle.',
+    text: 'Anoche el cielo se abrió durante un segundo: un destello violeta, un trueno sin nube y, a la vez, todos los perros del barrio aullando. Esta mañana la radio de la cocina escupe interferencias entre locución y locución, como si algo respirara dentro del altavoz: «…un bólido sin importancia sobre el bosque. No se acerquen a la zona acordonada. Repetimos: sin importancia…». El café se te enfría entre las manos. En el grupo del barrio alguien escribe: «¿Habéis visto el brillo entre los árboles?». Nadie contesta. Luego tres personas escriben a la vez, con la prisa de quien ha dormido mal y ha oído algo en la calle que prefiere no nombrar.',
     options: [
       { id: 'escuchar', label: 'Escuchar la radio hasta que digan algo de verdad', cost: 1, goto: 'calle',
         effects: [['know', 'fragmento', 1], ['clue', 'la radio cruje con interferencias cada vez que mencionan el destello violeta'], ['item', 'radio'], ['place', 'calle'],
@@ -169,7 +169,7 @@
         effects: [['know', 'fragmento', 1], ['clue', 'un brillo violeta parpadea entre los pinos con ritmo de corazón'], ['place', 'calle'],
           ['log', 'info', 'Entre los pinos parpadea un brillo violeta con un ritmo demasiado regular para ser un reflejo, y los pájaros abandonan el bosque en silencio, todos en la misma dirección: lejos de allí.']] },
       { id: 'preparar', label: 'Preparar la mochila antes de salir', cost: 1, goto: 'casa',
-        effects: [['item', 'reloj'], ['item', 'linterna'], ['log', 'info', 'Guardas el reloj, la linterna y una botella de agua con las manías ordenadas de una persona normal, aunque ya no sabes cuánto durará esa normalidad.']] },
+        effects: [['item', 'reloj'], ['item', 'linterna'], ['log', 'info', 'Guardas el reloj, la linterna y una botella de agua, y ordenas los bolsillos dos veces, como si el orden pudiera convencer al día de seguir siendo un día.']] },
       { id: 'salir', label: 'Salir a la calle como si fuera un día normal', cost: 1, goto: 'calle',
         effects: [['place', 'calle'], ['fear', 3]] },
     ],
@@ -181,8 +181,8 @@
     art: function (s) { return art('estancia', s.companion ? [s.companion] : [], 'casa', s.day >= 2 ? '¡TOC… TOC…' : '¡BZZZT!', s.day === 0 ? '…sin importancia, repetimos…' : null); },
     text: function (s) {
       var base = dia(s, [
-        'Tu casa todavía huele a café y a una normalidad que se resiste a marcharse, aunque la radio murmura locuciones entre interferencias que suenan a respiración contenida. Por la ventana, el bosque parece el de siempre, salvo por un aparato de la Guardia Civil que da vueltas sobre los pinos y por los pájaros, que hoy han desaparecido sin hacer ruido.',
-        'La casa ya no parece un refugio, sino un sitio donde esperar a que algo decida por ti. Fuera suenan sirenas que se cortan a mitad de frase y en la puerta han aparecido unos arañazos que ayer no estaban, o que sí estaban y preferiste no ver.',
+        'Tu casa todavía huele a café y a una normalidad que se resiste a marcharse, aunque la radio murmura locuciones entre interferencias que suenan a respiración contenida. Por la ventana, el bosque parece el de siempre, salvo por algo que da vueltas sobre los pinos sin aterrizar nunca y por los pájaros, que hoy han desaparecido sin hacer ruido.',
+        'La casa ya no parece un refugio, sino un sitio donde esperar a que algo decida por ti. Fuera, las sirenas se cortan a mitad de frase. En tu puerta han aparecido unos arañazos que ayer no estaban. O que sí estaban, y preferiste no verlos.',
         'Las vallas y los controles han convertido tu casa en una isla rodeada de calles que ya no son tuyas. Solo queda lo que resiste en la despensa y el silencio espeso de unos vecinos que ya no ponen la tele ni discuten tras la pared.',
         'La casa ha aprendido a convivir con el cerco, porque en el rellano los vecinos comparten agua, cargadores y noticias a media voz, y alguien ha dejado una olla de sopa junto a tu puerta con una nota que solo dice que hoy toca comer caliente. Dentro, tus cosas siguen en su sitio, pero ya no parecen tuyas del todo, sino el equipaje de una persona que todavía no sabe cuándo tendrá que marcharse.',
         'La casa cruje durante la noche como si respirara con pulmones de madera, y cada ruido en la escalera se convierte en una pregunta que no quieres responder. Puedes reforzar la barricada, descansar un rato o salir a la calle, porque ya no queda mucho más que elegir.',
@@ -190,7 +190,7 @@
         'Es el último día que pasarás en esta casa, pase lo que pase cuando amanezca sobre las vallas. Las paredes guardan la forma de una vida que ya no vuelve, con sus olores y sus ruidos pequeños, y lo que hagas hoy decidirá cómo sales de aquí y con quién.',
       ]);
       if (s.day === 5) base += ' En el rellano, una vecina te avisa de que mañana cortarán el agua del bloque y de que quien no haya preparado su salida tendrá que improvisarla entre gemidos, porque ya no quedará una noche tranquila para pensar.';
-      if (s.day === 6) base += ' También sabes, porque te lo han repetido en cada refugio, que esta noche varias puertas que hoy se abren mañana estarán cerradas o vacías, y que despedirse hoy no es un gesto bonito, sino una forma de no perder a la gente sin decir nada.';
+      if (s.day === 6) base += ' En cada refugio te han repetido lo mismo, y ya no suena a exageración: varias puertas que hoy se abren mañana estarán cerradas, o vacías. Despedirse hoy no es un gesto bonito; es la única manera de no perder a la gente sin decir nada.';
       return base;
     },
     options: function (s) {
@@ -198,7 +198,7 @@
       var r = registrar(s, 'casa', ['sarten', 'comida', 'vendas'], 'Registrar la cocina y los cajones');
       if (r) o.push(r);
       if (s.items.includes('comida')) o.push({ id: 'comer', label: 'Comer algo caliente, como una persona', cost: 1, goto: 'casa',
-        effects: [['removeItem', 'comida'], ['tired', -18], ['fear', -8], ['log', 'info', 'Comes despacio, con el vapor subiéndote a la cara, y durante un rato el mundo casi parece normal, salvo por el gemido lejano que se cuela bajo la puerta.']] });
+        effects: [['removeItem', 'comida'], ['tired', -18], ['fear', -8], ['log', 'info', 'La comida está caliente y el vapor te sube a la cara mientras comes despacio. Durante un rato el mundo casi parece normal, hasta que un gemido lejano se cuela bajo la puerta y te recuerda dónde estás.']] });
       if (s.items.includes('tablones') && !s.flags.casaBarricada) o.push({ id: 'barricar', label: 'Barricar la puerta con tablones', cost: 2, goto: 'casa',
         effects: [['removeItem', 'tablones'], ['flag', 'casaBarricada'], ['noise', 'casa', 2], ['fear', -10],
           ['log', 'mech', 'Clavas los tablones hasta que la puerta deja de temblar y la barricada promete una noche sin manos arañando desde fuera, aunque el martilleo lo ha oído todo el bloque y quizá algo más.']] });
@@ -218,9 +218,9 @@
     },
     text: function (s) {
       return dia(s, [
-        'La calle finge normalidad con demasiado esfuerzo, entre persianas que se abren despacio y vecinos que hablan demasiado bajo. Tomás, tu vecino, riega unas plantas que ya están regadas mientras mira hacia el bosque, y una fila de ciervos cruza la rotonda en silencio como un desfile que llega tarde a algo terrible. Nadie les hace fotos, y eso, más que los ciervos, es lo que te pone la piel de gallina.',
-        'La calle ya no finge normalidad: hay una maleta abierta en la acera, un coche con las puertas de par en par y, al fondo, alguien que camina como si le hubieran quitado las instrucciones del cuerpo. Esa figura avanza hacia el bosque con la cabeza baja, y no es la única, porque todos los muertos parecen caminar hacia el mismo brillo.',
-        'La calle amanece cortada por barricadas de contenedores volcados, con un todoterreno militar vigilando a lo lejos y el zumbido constante de un aparato que nunca aterriza. El ejército ha dibujado un control alrededor de la ciudad y vosotros habéis quedado dentro del dibujo, con la horda y con el brillo violeta del bosque.',
+        'La calle finge normalidad con demasiado esfuerzo, entre persianas que se abren despacio y vecinos que hablan demasiado bajo. Tomás, tu vecino, riega unas plantas que ya están regadas sin apartar la vista del bosque. Entonces una fila de ciervos cruza la rotonda en silencio, como un desfile que llega tarde a algo terrible. Nadie les hace fotos. Eso, más que los ciervos, es lo que te pone la piel de gallina.',
+        'La calle ya no finge normalidad: hay una maleta abierta en la acera, un coche con las puertas de par en par y, al fondo, alguien que camina como si le hubieran quitado las instrucciones del cuerpo. Avanza hacia el bosque con la cabeza baja. No es el único: todos los muertos parecen caminar hacia el mismo brillo.',
+        'La calle amanece cortada por barricadas de contenedores volcados, con un todoterreno militar vigilando a lo lejos y un zumbido constante sobre los tejados que nunca baja a tierra. El ejército ha dibujado un control alrededor de la ciudad y vosotros habéis quedado dentro del dibujo, con la horda y con el brillo violeta del bosque.',
         'La calle se ha llenado de corredores improvisados entre refugios, porque la gente lleva agua, mantas y recados de un portal a otro saludándose por el nombre, como si decirlo en voz alta impidiera que alguien desapareciera. Las patrullas de vecinos marcan con tiza las esquinas seguras y, cuando un gemido suena demasiado cerca, todas las conversaciones se apagan a la vez.',
         'La calle pertenece a quien la cruza rápido y sin hacer ruido, pegado a las fachadas y conteniendo la respiración. Los vivos se mueven en grupos pequeños y se miran demasiado tiempo, pero nadie saluda ya, y lo que queda en las tiendas o se defiende con uñas o se abandona a la horda.',
         'La calle huele a humo, a gasolina y a trueque desesperado, porque en las esquinas se cambian pilas por comida, vendas por combustible y rumores por promesas que nadie sabe si podrá cumplir. Los vecinos vigilan los cruces mientras una patrulla militar refuerza las vallas de la rotonda, y cada grupo mira al otro calculando cuánto le queda antes de tener que pedir ayuda. En una esquina, dos vecinos discuten porque mañana el mercado ya no abrirá y el trueque se hará a oscuras, si es que queda alguien para hacerlo.',
@@ -234,12 +234,12 @@
           bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { flag: 'ayudasteBar', value: 10, label: 'el refugio del bar te respalda' }, { flag: 'familiaRefugio', value: 10, label: 'acogiste a la familia del colegio' }, { flag: 'conocesCerco', value: 8, label: 'conoces los turnos del cerco' }],
           successGoto: 'calle', failGoto: 'calle',
           successEffects: [['flag', 'patrullaVecinos'], ['item', 'bengalas'], ['trust', 'marta', 8], ['fear', -6],
-            ['log', 'narr', 'Consigues que los vecinos bajen los palos y que el cabo deje de apuntar con la linterna a las caras, y antes de marcharse te entrega unas bengalas con un gesto seco: «Para señalar, no para hacer el héroe». La calle respira, aunque nadie se fía de nadie todavía.']],
+            ['log', 'narr', 'Los vecinos bajan los palos. El cabo deja de apuntar con la linterna a las caras. Antes de marcharse te entrega unas bengalas con un gesto seco: «Para señalar, no para hacer el héroe». La calle respira, aunque nadie se fía de nadie todavía.']],
           failEffects: [['flag', 'patrullaVecinos'], ['fear', 10], ['clock', 'cerco', 1],
             ['log', 'narr', 'La discusión se calienta entre gritos de escasez y órdenes por altavoz, hasta que un gemido lejano obliga a todos a callar y a mirar hacia el bosque. Nadie ha ganado nada, pero los vecinos recuerdan quién intentó mediar y quién solo miró.']] } });
       if (s.day === 0 && !s.flags.hablasteTomas0) o.push({ id: 'tomas0', label: 'Preguntarle a Tomás qué ha oído', cost: 1, goto: 'calle',
         effects: [['met', 'tomas'], ['flag', 'hablasteTomas0'], ['know', 'fragmento', 1], ['clue', 'los animales huyen del bosque en silencio y todos en la misma dirección'],
-          ['log', 'narr', 'Tomás baja la voz y te cuenta que anoche cayó algo en el bosque y que ya han acordonado un trozo entre los pinos: «Noa, la del telescopio, dice que lo vio venir desde hace una semana y que nadie le hizo caso, y ahora los animales huyen como si supieran más que nosotros». No sabe qué es ni qué se hace con ello, y esa ignorancia compartida, de momento, es lo único sólido que tenéis.']] });
+          ['log', 'narr', 'Tomás baja la voz y te cuenta que anoche cayó algo en el bosque y que ya han acordonado un trozo entre los pinos: «Noa, la del telescopio, dice que lo vio venir desde hace una semana y que nadie le hizo caso, y ahora los animales huyen como si supieran más que nosotros». No sabe qué es ni qué se hace con ello. De momento, esa ignorancia compartida es lo único sólido que tenéis.']] });
       if (s.day >= 1) o.push(combatOpt('calle_noche', 'Cruzar la calle entre los coches aunque algo se mueva ahí dentro', 1, {
         enemy: 'Un zombi se arrastra entre los coches con la mirada perdida hacia el bosque', pulses: 7, noisePlace: 'calle', noise: 2,
         actions: acts(s, false), winGoto: 'calle', partialGoto: 'calle', loseGoto: 'casa',
@@ -266,7 +266,7 @@
       if (!s.npcs.lucia.alive) return 'La farmacia está abierta de par en par y vacía de una forma que duele mirar. La persiana cuelga arrancada, las estanterías enseñan huecos como dientes caídos y, detrás del mostrador, la bata de Lucía sigue doblada con cuidado, como si fuera a volver en cualquier momento. Nadie va a volver.';
       return dia(s, [
         'La farmacia huele a alcohol, a cartón y a un cerrado que no debería estar cerrado a esta hora. La radio de Lucía escupe interferencias y ella la apaga de un manotazo antes de decirte: «Desde anoche no hay manera de escucharla, porque cada vez que hablan del bólido empieza a crujir como si algo respirara dentro». Ha bajado la persiana hasta la cintura y, al verte mirar las estanterías, añade: «Y no me registres la farmacia con la mirada, que te conozco».',
-        'Lucía te mira a través del cristal con los ojos enrojecidos de quien no ha dormido y ha escuchado gemidos toda la noche. La persiana está a medio bajar y una silla atranca la puerta de atrás como una barricada pobre. «Los mordidos no paran de caminar hacia el bosque», te dice en voz baja. «Caminan como si alguien les llamara por su nombre desde entre los pinos».',
+        'Lucía te mira a través del cristal con los ojos enrojecidos de quien no ha dormido y ha escuchado gemidos toda la noche. La persiana está a medio bajar y una silla atranca la puerta de atrás como una barricada pobre. «Los mordidos no paran de caminar hacia el bosque», te dice en voz baja. «No corren, no buscan: caminan. Como si alguien les llamara por su nombre desde entre los pinos».',
         'La farmacia se ha convertido en un puesto de socorro sin permiso, con vendas abiertas sobre el mostrador, bolsas de suero colgando de una percha y gente herida sentada en el suelo entre estanterías vacías. Lucía manda con voz baja y manos firmes, y apunta cada caja que sale en su libreta como si escribirlo pudiera hacerlo justo.',
         'La farmacia funciona hoy con una cola ordenada y una libreta de reparto, porque Lucía ha decidido que las medicinas se entregan por necesidad y no por quien grite más fuerte. «Tú esperas, tú entras y tú me enseñas esa herida sin hacer teatro», dice desde el mostrador, mientras el olor a alcohol y a sopa recalentada se mezcla con el murmullo de gente que ha aprendido a convivir esperando.',
         know(s, 'fragmento', 2)
@@ -289,7 +289,7 @@
             bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { tag: 'percepcion', value: 6, label: 'los detalles que solo tú viste en el cielo' }],
             successGoto: 'farmacia', failGoto: 'farmacia',
             successEffects: [['met', 'lucia'], ['flag', 'avisasteLucia'], ['trust', 'lucia', 20], ['stat', 'ayudaste', 'Lucía'], ['know', 'fragmento', 1],
-              ['log', 'narr', 'Lucía deja de reírse a mitad de risa y se queda mirando la persiana, como si oyera algo al otro lado. «Iván, el cazador, vino esta mañana a por vendas», te cuenta. «Tenía la mano quemada, olía a tierra mojada y no quiso decir cómo se lo había hecho, pero venía del bosque, seguro». No te da ninguna solución, porque ella tampoco la tiene: solo un nombre y una mano vendada.']],
+              ['log', 'narr', 'Lucía deja de reírse a mitad de risa. Se queda mirando la persiana, como si oyera algo al otro lado que tú todavía no oyes. «Iván, el cazador, vino esta mañana a por vendas», te cuenta. «Tenía la mano quemada, olía a tierra mojada y no quiso decir cómo se lo había hecho, pero venía del bosque, seguro». No te da ninguna solución, porque ella tampoco la tiene. Solo un nombre y una mano vendada.']],
             failEffects: [['met', 'lucia'], ['flag', 'avisasteLucia'], ['trust', 'lucia', -5],
               ['log', 'narr', 'Lucía te mira por encima de las gafas y suelta: «Estás viendo series, cariño». Luego cierra la persiana un palmo más, aunque no del todo, porque una parte de ella ya ha empezado a creerte.']] } });
         if (!s.items.includes('antibioticos') && !s.flags.antibioticosDados) o.push({ id: 'pedir_antibioticos', label: 'Pedirle antibióticos y contarle la verdad', cost: 1, goto: 'farmacia',
@@ -308,7 +308,7 @@
           check: { label: 'Persuasión (que Lucía te acompañe)', npc: 'lucia', base: 45, threshold: 62,
             bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { flag: 'avisasteLucia', value: 12, label: 'la avisaste' }],
             successGoto: 'farmacia', failGoto: 'farmacia',
-            successEffects: [['companion', 'lucia'], ['log', 'narr', 'Lucía se ajusta la bata, coge su libreta y te advierte antes de seguirte: «Vale, voy contigo, pero si hay que elegir entre tu plan y una persona herida, elijo a la persona; que conste».']],
+            successEffects: [['companion', 'lucia'], ['log', 'narr', 'Lucía se ajusta la bata, coge su libreta y te advierte antes de seguirte: «Vale, voy contigo. Pero que conste: si hay que elegir entre tu plan y una persona herida, elijo a la persona. Siempre».']],
             failEffects: [['log', 'narr', 'Lucía apoya la mano sobre su libreta y responde sin levantar la voz: «Mi sitio está aquí, repartiendo lo que queda». No es un no para siempre, sino un no de hoy, dicho con ojeras y con miedo.']] } });
       } else {
         var r = registrar(s, 'farmacia', ['antibioticos', 'vendas', null], 'Registrar la farmacia vacía');
@@ -321,7 +321,7 @@
   SCENES.farmacia_trasera = {
     title: 'Trastienda de la farmacia', place: 'farmacia',
     art: art('peligro', ['zombi2'], 'zombi2', '¡CRAC!', null),
-    text: 'La puerta trasera cede con un crujido que suena a disparo en el silencio de la farmacia. Dentro huele a desinfectante, a cartón húmedo y a encierro, y cuando coges las medicinas de la estantería un cliente de ayer, sentado en el rincón con la mirada perdida y la piel gris, levanta la cabeza hacia el ruido. Lucía lo tenía escondido, o quizá se le escondió solo cuando empezó a gemir.',
+    text: 'La puerta trasera cede con un crujido que, en el silencio de la farmacia, suena a disparo. Dentro huele a desinfectante, a cartón húmedo y a encierro. Coges las medicinas de la estantería y entonces, en el rincón, un cliente de ayer —la mirada perdida, la piel gris— levanta la cabeza hacia el ruido. Lucía lo tenía escondido. O quizá se le escondió solo, cuando empezó a gemir.',
     options: function (s) {
       return [
         combatOpt('pelea_trasera', 'Defenderte entre las estanterías', 1, {
@@ -349,11 +349,11 @@
     art: function (s) { return art('npc', ['marta'], 'marta', '¡CLIN!', s.day === 0 ? '¿Café o rumores? Hoy hay de los dos.' : 'Aquí dormimos por turnos y también callamos por turnos.'); },
     text: function (s) {
       return dia(s, [
-        'El bar de Marta huele a café recién hecho, a lejía y a mañanas que todavía quieren parecer normales. En la tele, un tertuliano explica con una convicción sospechosa que el bólido fue «un fenómeno precioso y sin importancia», pero la imagen se llena de interferencias cada vez que enseñan el bosque. Marta te sirve sin preguntar y te guiña un ojo cansado: «¿Café o rumores? Hoy hay de los dos, y los rumores salen más caros».',
+        'El bar de Marta huele a café recién hecho, a lejía y a mañanas que todavía quieren parecer normales. En la tele, un tertuliano explica con una convicción sospechosa que el bólido fue «un fenómeno precioso y sin importancia». Cada vez que enseñan el bosque, la imagen queda llena de interferencias y su sonrisa se deshace en nieve. Marta te sirve sin preguntar y te guiña un ojo cansado: «¿Café o rumores? Hoy hay de los dos, y los rumores salen más caros».',
         'El bar se ha convertido en un refugio con las normas escritas a tiza en la pizarra del menú, donde Marta ha dejado claro que nadie entra mordido, que el agua se apunta y que quien necesite llorar lo haga en la cocina. Ella manda entre colchonetas y tazas, mientras el generador zumba en el patio y lo vigila como a un hijo enfermo.',
-        'En el bar quedan doce personas, una nevera que zumba a ratos y el olor espeso de la sopa que Marta reparte junto con los turnos de guardia. «El ejército dice que esto es una cuarentena», comenta mientras sirve, «pero yo digo que nos han encerrado con lo que cayó del cielo y han tirado la llave fuera de las vallas».',
+        'En el bar quedan doce personas, una nevera que zumba a ratos y el olor espeso de la sopa que Marta reparte junto con los turnos de guardia. «El ejército dice que esto es una cuarentena», comenta mientras sirve. «Yo digo que nos han encerrado con lo que cayó del cielo y han tirado la llave fuera. Escucha: ni los pájaros se han quedado».',
         'El bar ha encontrado una rutina de convivencia entre colchonetas, turnos de guardia y sobremesas largas en las que la gente cuenta su vida anterior como quien enseña fotos. Marta reparte la sopa, regaña a quien se salta la cola y consigue que alguien se ría contando un chiste malo, aunque la risa se corte en cuanto un gemido roza la persiana.',
-        'El bar huele a humanidad encerrada, a sopa recalentada y a ropa que no se ha secado del todo. Dos grupos discuten si el ejército vendrá a rescatarlos o a limpiar la ciudad, hasta que Marta golpea la barra con una cuchara y corta el pánico en seco: «Aquí se discute cenando, y el que quiera gritar que salga a la calle, que allí ya gritan otros».',
+        'El bar huele a humanidad encerrada, a sopa recalentada y a ropa que no se ha secado del todo. Dos grupos discuten si el ejército vendrá a rescatarlos o a limpiar la ciudad. Marta golpea la barra y corta el pánico en seco: «Aquí se discute cenando. Y el que quiera gritar, que salga a la calle, que allí ya gritan otros».',
         'El bar se ha convertido en una despensa y en un cuartel de preparación, con sacos de comida contados, tablones apoyados junto a la puerta y el generador vigilado como un corazón que no puede fallar. Marta hace inventario con la cuchara en la mano y avisa a los vecinos de que mañana no habrá tiempo para improvisar, así que hoy cada uno debe saber qué lleva, a quién ayuda y por dónde piensa salir.',
         'Marta anuncia que es la última noche con el bar abierto y cuelga el cartel de cerrado al revés, para que se lea desde dentro entre las colchonetas. «Mañana cada uno irá a su final», dice, golpeando la olla con la cuchara, «pero hoy todavía hay sopa caliente y nadie cena solo».',
       ]);
@@ -363,11 +363,11 @@
       if (s.day === 5 && !s.flags.preparacionBar5) o.push({ id: 'preparacion_bar5', label: 'Hacer inventario y preparar el refugio con Marta', cost: 2, goto: 'bar',
         effects: [['flag', 'preparacionBar5'], ['know', 'refugio', 2], ['prepared', 'refugioVecinos', true], ['trust', 'marta', 14], ['fear', -8], ['stat', 'ayudaste', 'la preparación del refugio del bar'],
           ['item', s.items.includes('tablones') ? 'comida' : 'tablones'],
-          ['log', 'narr', 'Contáis comida, agua, tablones y combustible mientras Marta apunta cada cosa en la pizarra y asigna a cada vecino una tarea para cuando las vallas se cierren. «Esto no es rendirse», dice golpeando la olla con la cuchara, «esto es llegar vivos al amanecer con las manos ocupadas y la cabeza clara».']] });
+          ['log', 'narr', 'Contáis comida, agua, tablones y combustible mientras Marta apunta cada cosa en la pizarra y asigna a cada vecino una tarea para cuando las vallas se cierren. «Esto no es rendirse», dice. «Esto es llegar vivos al amanecer con las manos ocupadas y la cabeza clara. El miedo, con las manos quietas, se hace grande».']] });
       if (!s.flags.hablasteMarta) o.push({ id: 'marta_rumores', label: 'Pedirle a Marta los rumores de verdad', cost: 1, goto: 'bar',
         effects: [['met', 'marta'], ['flag', 'hablasteMarta'], ['clue', 'Iván entró en el bosque acordonado y volvió con la mano herida y un secreto'],
           ['know', 'fragmento', 1],
-          ['log', 'narr', s.day === 0 ? 'Marta limpia un vaso que ya está limpio y baja la voz para contarte el rumor que corre por el bar: «Iván, el cazador, entró anoche en el bosque acordonado y hoy no ha venido a por el café, y eso no es normal, porque Iván no perdona un café ni con fiebre».' : 'Marta te enseña la pizarra de turnos, donde cada nombre parece una promesa frágil, y te dice: «Corre el rumor de que en el tejado del hospital quedó algo que podría volar, pero nadie lo ha visto arrancar y yo no vendo humo, cariño; si quieres saberlo, tendrás que subir a mirarlo».'],
+          ['log', 'narr', s.day === 0 ? 'Marta limpia un vaso que ya está limpio, lo deja, y baja la voz para contarte el rumor que corre por el bar: «Iván, el cazador, entró anoche en el bosque acordonado y hoy no ha venido a por el café, y eso no es normal, porque Iván no perdona un café ni con fiebre».' : 'Marta te enseña la pizarra de turnos, donde cada nombre parece una promesa frágil, y te dice: «Corre el rumor de que en el tejado del hospital quedó algo que podría volar, pero nadie lo ha visto arrancar y yo no vendo humo, cariño; si quieres saberlo, tendrás que subir a mirarlo».'],
           ].concat(s.day >= 1 ? [['know', 'helicoptero', 1]] : []) });
       if (s.day >= 1 && !s.items.includes('combustible') && !s.flags.heliCombustible && !s.flags.combustibleBar) o.push({ id: 'pedir_combustible_bar', label: know(s, 'helicoptero', 3) ? 'Pedirle combustible del generador para el aparato del tejado' : 'Pedirle una garrafa del generador, por si acaso', cost: 1, goto: 'bar',
         check: { label: 'Persuasión (combustible de Marta)', npc: 'marta', base: 42, threshold: 60,
@@ -378,7 +378,7 @@
             failEffects: [['log', 'narr', 'Marta niega con la cuchara en la mano y te lo deja claro: «Sin generador no hay luz, y sin luz este refugio se cae a pedazos; ayúdame primero a sostenerlo y luego hablamos de garrafas».']] } });
       if (s.day >= 1 && !s.flags.ayudasteBar) o.push({ id: 'ayudar_bar', label: 'Ayudar en el refugio con los turnos, el agua y la calma', cost: 2, goto: 'bar',
         effects: [['flag', 'ayudasteBar'], ['trust', 'marta', 18], ['stat', 'ayudaste', 'el refugio del bar'], ['tired', 8], ['fear', -8],
-          ['log', 'narr', 'Pasas dos horas fregando, apuntando nombres y diciendo «tranquila» a gente que tiembla con la taza entre las manos. Marta lo apunta todo en su pizarra, también eso, como si llevar la cuenta pudiera impedir que el miedo se desordenara.']] });
+          ['log', 'narr', 'Friegas, apuntas nombres y dices «tranquila» a gente que tiembla con la taza entre las manos. Marta lo apunta todo en su pizarra, también eso, como si llevar la cuenta pudiera impedir que el miedo se desordenara.']] });
       if (s.day >= 1 && !s.companion && s.npcs.marta.trust >= 62) o.push({ id: 'marta_acompana', label: 'Pedirle a Marta que venga contigo', cost: 1, goto: 'bar',
         check: { label: 'Persuasión (que Marta te acompañe)', npc: 'marta', base: 48, threshold: 62,
           bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { flag: 'ayudasteBar', value: 12, label: 'ayudaste en el bar' }],
@@ -410,8 +410,8 @@
     },
     text: function (s) {
       var base = dia(s, [
-        'El bosque está demasiado callado, sin pájaros ni insectos, y solo se escucha el roce de tus botas mientras un brillo violeta parpadea entre los pinos con un ritmo que no parece natural. Los animales han huido en silencio y han dejado huellas que van todas en la misma dirección, lejos de la zona acordonada. Junto al sendero, Noa, con su gorro de lana amarillo, monta el telescopio apuntando al suelo, que es una forma de decir que ya no mira al cielo, mientras Héctor, el guarda, discute con dos agentes junto a la cinta del acordonamiento.',
-        'El acordonamiento cuelga roto entre los troncos y los agentes ya no están para fingir que controlan el bosque. El brillo entre los árboles late más fuerte, la radio cruje a su ritmo si la llevas encima y, entre los pinos, se mueven siluetas de carne muerta que caminan hacia el mismo punto sin prisa y sin miedo, que es mucho peor. Verlas orientarse así confirma que aquello que cayó los atrae, aunque todavía no entiendas cómo ni qué se puede hacer.',
+        'El bosque está demasiado callado, sin pájaros ni insectos, y solo se escucha el roce de tus botas mientras un brillo violeta parpadea entre los pinos con un ritmo que no parece natural. Los animales han huido en silencio y han dejado huellas que van todas en la misma dirección, lejos de la zona acordonada. Junto al sendero, Noa monta el telescopio apuntando al suelo, que es una forma de decir que ya no mira al cielo. A unos metros, Héctor, el guarda, discute con dos agentes junto a la cinta del acordonamiento, con el hacha quieta en la mano y la voz cada vez más baja.',
+        'El acordonamiento cuelga roto entre los troncos y los agentes ya no están para fingir que controlan el bosque. El brillo entre los árboles late más fuerte y, entre los pinos, se mueven siluetas de carne muerta que caminan hacia el mismo punto. Sin prisa. Sin miedo. Eso es mucho peor. Aquello que cayó los atrae, eso ya no es un rumor; lo que no sabes es cómo, ni qué se puede hacer con ello.',
         'El bosque se ha convertido en una procesión lenta y terrible, porque los muertos derivan hacia la zona acordonada siguiendo aquel brillo y los vivos aprenden a apartarse sin hacer ruido. El aire huele a resina, a tierra quemada y a algo eléctrico que se pega a la lengua.',
         'El borde del bosque se ha convertido en un refugio improvisado, con mantas entre los troncos, una hoguera pequeña que nadie deja crecer y gente que comparte café mientras vigila el sendero del arroyo. Héctor conoce cada raíz y Noa mide aquel ritmo desde una roca, pero incluso aquí, tan cerca de la zona acordonada, la convivencia tiene normas sencillas: nada de ruido, nada de luces y nadie se aleja solo entre los pinos.',
         'Cada vez hay más siluetas entre los pinos y todas miran en la misma dirección, con los brazos caídos y la carne muerta brillando bajo la luz violeta. Aquel ritmo se te nota en los dientes y Héctor murmura que el bosque «respira hacia dentro», pero ya nadie se ríe de la frase.',
@@ -419,7 +419,7 @@
         'Es el último día para entrar en el bosque con alguna esperanza, porque la horda se concentra alrededor de la zona acordonada como fieles alrededor de una hoguera que late. Lo que haya que hacer con aquello tendrá que hacerse hoy, entre gemidos y pinos partidos, o no se hará nunca.',
       ]);
       if (s.day === 3 && vivo(s, 'noa') && conocido(s, 'noa') && !s.cure.cientifica)
-        base += ' Noa te avisa, sin dramatismo y por eso mismo dando más miedo, de que si nadie la ayuda a terminar sus mediciones entrará sola mañana entre los pinos, porque dice que quedarse mirando también es una forma de perder a la ciudad.';
+        base += ' Noa te avisa sin dramatismo, y por eso mismo da más miedo: si nadie la ayuda a terminar sus mediciones, mañana entrará sola entre los pinos. Dice que quedarse mirando también es una forma de perder a la ciudad.';
       if (s.day >= 5 && vivo(s, 'hector'))
         base += ' Héctor ha dejado la caseta preparada para abandonarla si hace falta y te lo dice mirando los pinos: «Mañana este bosque puede no tener guarda, así que lo que necesites de mí, pídelo hoy».';
       return base;
@@ -455,9 +455,9 @@
     title: 'Noa y el telescopio', place: 'bosque',
     art: art('npc', ['noa'], 'noa', null, 'Lo avisé y nadie hizo caso, así que ahora toca trabajar.'),
     text: function (s) {
-      if (!s.flags.noaPaso1) return 'Noa lleva el gorro de lana amarillo bien calado, tiene las ojeras de una semana sin dormir y habla con la rabia de quien avisó y no fue escuchada. «Calculé una trayectoria hace seis días», te dice, «y llamé a Protección Civil, a la radio y al ayuntamiento, pero me contestaron que era un bólido precioso». Después mira el brillo entre los pinos y baja la voz: «Algo cayó ahí dentro, eso sí lo sé; lo que hace desde entonces todavía tengo que medirlo, y no pienso inventarme el resto».';
-      if (!s.flags.noaPaso2) return 'Noa ha llenado tres páginas de horas, rumbos y crujidos de radio, y las repasa con el dedo como quien busca una costura en una tela oscura. «La trayectoria cierra», murmura, «pero la caída es solo el principio; ahora necesito contrastar ese ritmo con lo que hacen los animales y, desde ayer, con lo que hacen los muertos». Te mira bajo el gorro amarillo y espera a que preguntes en serio, no a que le pidas un milagro empaquetado.';
-      if (!know(s, 'fragmento', 3)) return 'Noa ya no habla de un bólido sin importancia, porque ha visto a la procesión de muertos orientarse hacia el brillo y ha medido el ritmo que las radios repiten entre interferencias. «Aquello llama», te dice, «y tocarlo a pelo es otra historia, pregúntale a Iván si aún puede contestar». Después aprieta su libreta contra el pecho y añade: «Me falta cerrar la frecuencia y el modo de apagarlo sin convertirnos en parte del problema, y eso no sale en una sola conversación ni con prisa».';
+      if (!s.flags.noaPaso1) return 'Noa lleva el gorro de lana amarillo bien calado, tiene las ojeras de una semana sin dormir y habla con la rabia de quien avisó y no fue escuchada. «Calculé una trayectoria hace seis días», te dice. «Llamé a Protección Civil, a la radio y al ayuntamiento. Me contestaron que era un bólido precioso». Mira el brillo entre los pinos y baja la voz: «Algo cayó ahí dentro, eso sí lo sé. Lo que hace desde entonces tengo que medirlo. No pienso inventarme el resto: ya hay bastantes inventando».';
+      if (!s.flags.noaPaso2) return 'Noa ha llenado tres páginas de horas, rumbos y crujidos de radio, y las repasa con el dedo como quien busca una costura en una tela oscura. «La trayectoria cierra», murmura, «pero la caída es solo el principio; ahora necesito contrastar ese ritmo con lo que hacen los animales y, desde ayer, con lo que hacen los muertos». Te mira y espera. No a que le pidas un milagro empaquetado: a que preguntes en serio.';
+      if (!know(s, 'fragmento', 3)) return 'Noa ya no habla de un bólido sin importancia, porque ha visto a la procesión de muertos orientarse hacia el brillo y ha medido el ritmo que las radios repiten entre interferencias. «Aquello llama», te dice. «Y tocarlo a pelo es otra historia: pregúntale a Iván, si aún puede contestar». Aprieta su libreta contra el pecho: «Me falta cerrar la frecuencia y el modo de apagarlo sin convertirnos en parte del problema. Eso no sale en una sola conversación, y con prisa sale peor».';
       return 'Noa tiene por fin la libreta cerrada, con la trayectoria, la frecuencia y el riesgo apuntados en páginas manchadas de café. «Ahora sí sé qué hace y cómo se apaga», te dice, «pero saberlo no es hacerlo: hacen falta manos protegidas, un recipiente que cierre de verdad, el punto exacto entre la ceniza y alguien que no salga corriendo cuando la horda gima».' +
         (s.cure.cientifica ? ' «Y ya te dije que yo pongo la cabeza», concluye, «si tú pones la barricada entre la horda y yo».' : ' «Si quieres que lo hagamos juntos, comprométete en serio y cúbreme mientras trabajo».');
     },
@@ -485,7 +485,7 @@
           bonuses: [{ tag: 'percepcion', value: 12, label: 'tu oído fino sigue el ritmo' }, { item: 'guantes', value: 10, label: 'traes las manos protegidas' }, { flag: 'ivanProtegido', value: 10, label: 'protegiste a Iván' }, { flag: 'senderoArroyo', value: 8, label: 'conoces el sendero del arroyo' }],
           successGoto: 'bosque', failGoto: 'bosque',
           successEffects: [['know', 'fragmento', 3], ['cure', 'verdad'], ['cure', 'cuaderno'], ['item', 'datos'], ['flag', 'datosNoa'], ['trust', 'noa', 16],
-            ['log', 'narr', 'Trabajáis entre radios que crujen, marcas en los troncos y silencios que pesan, hasta que Noa cierra la libreta y respira por fin: «Ya está: sé qué hace, sé el riesgo de tocarlo y sé cómo apagarlo encerrándolo con las manos protegidas». Te entrega una copia de sus datos, pero no el final hecho, porque todavía faltan el punto exacto, el equipo completo y una persona presente cuando la horda gima.']],
+            ['log', 'narr', 'Trabajáis entre radios que crujen, marcas en los troncos y silencios que pesan, hasta que Noa cierra la libreta y respira por fin: «Ya está: sé qué hace, sé el riesgo de tocarlo y sé cómo apagarlo encerrándolo con las manos protegidas». Te entrega una copia de sus datos y te sostiene la mirada: «Saberlo no es bajar ahí. Falta el punto exacto, falta equipo de verdad y falta alguien que se quede cuando la horda gima».']],
           failEffects: [['fear', 8], ['trust', 'noa', -4],
             ['log', 'narr', 'Las mediciones se pelean entre sí, una radio se apaga en el peor momento y Noa se quita el gorro amarillo para frotarse la cara con rabia cansada. «Hoy no cierra», dice, «y si lo forzamos, el error lo pagamos tocando lo que no debemos; vuelve mañana y lo medimos otra vez».']] } });
       if (know(s, 'fragmento', 3) && s.cure.cuaderno && !s.cure.cientifica) o.push({ id: 'comprometer_noa', label: 'Comprometerte a cubrir a Noa mientras lo apaga', cost: 1, goto: 'bosque',
@@ -494,7 +494,7 @@
           bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { item: 'guantes', value: 10, label: 'ya traes protección para las manos' }, { item: 'contenedor', value: 10, label: 'ya traes un recipiente que cierra' }, { flag: 'ivanProtegido', value: 10, label: 'protegiste a Iván' }, { flag: 'noaRescatada', value: 14, label: 'la sacaste del bosque' }],
           successGoto: 'bosque', failGoto: 'bosque',
           successEffects: [['cure', 'cientifica'], ['prepared', 'personaFragmento', 'noa'], ['trust', 'noa', 18], ['stat', 'promesas', 'cubrir a Noa mientras apaga aquello'],
-            ['log', 'narr', 'Noa se ajusta el gorro amarillo y acepta sin sonreír, porque esto no es una aventura, es un trabajo con la horda mirando: «Vale, yo pongo la cabeza y tú la barricada; si me pasa algo, Héctor puede hacerlo con mis datos y con su mapa, peor que yo, pero puede».']],
+            ['log', 'narr', 'Noa se ajusta el gorro amarillo y acepta sin sonreír, porque esto no es una aventura, es un trabajo con la horda mirando: «Vale: yo pongo la cabeza y tú la barricada. Y escúchame: si me pasa algo, Héctor puede hacerlo con mis datos y su mapa. Peor que yo, pero puede. Esto tiene que seguir aunque yo no siga».']],
           failEffects: [['trust', 'noa', -5], ['log', 'narr', 'Noa se cruza de brazos bajo el gorro amarillo y te frena en seco: «No me fío de los héroes de un día; trae el equipo completo, localiza el punto exacto y hablamos en serio». Todavía puede salir bien, pero cada hora que pasa la procesión se acerca un poco más.']] } });
       if (!s.companion && s.flags.noaPaso2 && s.npcs.noa.trust >= 55) o.push({ id: 'noa_acompana', label: 'Pedirle que venga contigo', cost: 1, goto: 'bosque',
         check: { label: 'Persuasión (que Noa te acompañe)', npc: 'noa', base: 46, threshold: 60,
@@ -518,18 +518,18 @@
     },
     text: function (s) {
       if (s.flags.ivanOculto && s.day >= 2 && !s.flags.ivanResuelto) return 'La caseta huele a fiebre, a sudor agrio y a encierro, y el aire parece demasiado espeso para respirar. Iván está sentado contra la pared, con la mano vendada negra hasta el codo y los ojos incapaces de enfocarte, y susurra «no me echéis» antes de hacer un sonido que ya no es una palabra. A lo lejos, aquel ritmo del bosque marca su respiración como un reloj que nadie quiere escuchar.';
-      return 'Iván está sentado en un tocón, con la chaqueta de camuflaje abierta y la mano derecha envuelta en un trapo que supura un brillo violeta por los bordes. «Entré anoche, antes de que pusieran el cordón», te confiesa, «y era precioso, ¿sabes?, tibio como un animal dormido, así que lo toqué un segundo». Se ríe sin ganas y se mira la mano vendada: «Un segundo, y ahora oigo un ritmo dentro de la cabeza y los perros me ladran como a un extraño; no se lo digas a nadie, porque en el refugio me echarían a la calle». No te dice dónde está exactamente, porque entre la fiebre y el miedo sus recuerdos se le desordenan.';
+      return 'Iván está sentado en un tocón, la chaqueta de camuflaje abierta y la mano derecha envuelta en un trapo que supura un brillo violeta por los bordes. «Entré anoche, antes de que pusieran el cordón», te confiesa. «Era precioso, ¿sabes? Tibio, como un animal dormido. Lo toqué un segundo». Se ríe sin ganas y se mira la mano: «Un segundo. Y ahora oigo un ritmo dentro de la cabeza y los perros me ladran como a un extraño. No se lo digas a nadie: en el refugio me echarían a la calle». No consigue decirte dónde está exactamente; entre la fiebre y el miedo, los senderos se le desordenan en la memoria.';
     },
     options: function (s) {
       if (s.flags.ivanOculto && s.day >= 2 && !s.flags.ivanResuelto) {
         return [
           { id: 'despedir_ivan', label: 'Quedarte con él hasta el final y encerrarlo bien', cost: 2, goto: 'bosque',
             effects: [['flag', 'ivanResuelto'], ['npcInfected', 'ivan', true], ['stat', 'ayudaste', 'Iván a no morir solo'], ['fear', 12], ['know', 'fragmento', 2], ['rumor', 0],
-              ['log', 'narr', 'Te quedas junto a Iván hablándole de caza, de su perro y de los senderos que conocía de memoria, hasta que su voz se apaga y solo queda el gemido que ya no es suyo. Antes de irse te repite que no lo toques a pelo y que el sendero del arroyo es el único camino que no cruza la procesión, pero no te regala el punto exacto: eso tendrás que buscarlo tú, con la cabeza fría y las manos protegidas. Después cierras la caseta con tablones y con respeto, como quien levanta una barricada contra el duelo.']] },
+              ['log', 'narr', 'Te quedas junto a Iván hablándole de caza, de su perro y de los senderos que conocía de memoria, hasta que su voz se apaga y solo queda un gemido que ya no es suyo. Antes de irse te repite dos cosas, como quien deja un testamento corto: que no lo toques a pelo y que el sendero del arroyo es el único camino que no cruza la procesión. El punto exacto se lo lleva con él. Después cierras la caseta con tablones y con respeto, como quien levanta una barricada contra el duelo.']] },
           combatOpt('pelea_ivan', 'Defenderte cuando se levanta', 1, {
             enemy: 'Iván se levanta de la pared, pero ya no es Iván', pulses: 8, noisePlace: 'bosque', noise: 3,
             actions: acts(s, false), winGoto: 'bosque', partialGoto: 'bosque', loseGoto: 'calle',
-            winEffects: [['flag', 'ivanResuelto'], ['fear', 14], ['know', 'fragmento', 2], ['log', 'narr', 'Iván era un cazador que conocía cada huella del bosque, y ahora solo queda un silencio pesado entre los pinos y el olor agrio de la caseta cerrada. Ganar la pelea no te dice dónde está aquello: solo te deja vivo para seguir buscándolo.']],
+            winEffects: [['flag', 'ivanResuelto'], ['fear', 14], ['know', 'fragmento', 2], ['log', 'narr', 'Iván era un cazador que conocía cada huella del bosque, y ahora solo queda un silencio pesado entre los pinos y el olor agrio de la caseta cerrada. Después queda el silencio entre los pinos, y pesa más que la pelea. Sigues sin saber dónde está aquello; solo sabes que sigues vivo para buscarlo.']],
             partialEffects: [['flag', 'ivanResuelto'], ['health', -10], ['fear', 16], ['know', 'fragmento', 2]],
             loseEffects: [['health', -20, 'Iván, ya convertido, te alcanzó dentro de la caseta antes de que pudieras cerrar la puerta.'], ['fear', 18], ['place', 'calle']],
           }),
@@ -590,7 +590,7 @@
           bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { flag: 'hablasteHector', value: 10, label: 'hablasteis en el sendero' }, { flag: 'ivanProtegido', value: 8, label: 'protegiste a Iván' }, { flag: 'senderoArroyo', value: 10, label: 'ya aprendiste el sendero del arroyo' }],
           successGoto: 'caseta_hector', failGoto: 'caseta_hector',
           successEffects: [['met', 'hector'], ['flag', 'hectorPaso1'], ['item', 'mapa'], ['item', 'prismaticos'], ['trust', 'hector', 14], ['know', 'fragmento', s.day >= 1 ? 2 : 1],
-            ['log', 'narr', 'Héctor despliega su mapa sobre la mesa, marca el sendero del arroyo con el dedo y te presta los prismáticos sin soltarlos del todo: «Esto te ayuda a llegar y a mirar, pero no te enseña qué hacer cuando estés delante; para eso harán falta los datos de Noa y las manos protegidas».']],
+            ['log', 'narr', 'Héctor despliega su mapa sobre la mesa, marca el sendero del arroyo con el dedo y te presta los prismáticos sin soltarlos del todo: «Esto te ayuda a llegar y a mirar. Lo que hagas cuando estés delante ya es otra cosa: para eso hacen falta los datos de Noa y las manos protegidas, y ni una cosa ni la otra te las doy yo».']],
           failEffects: [['met', 'hector'], ['trust', 'hector', -4], ['log', 'narr', 'Héctor cierra la puerta un palmo y niega sin apartar la mano del hacha: «Mis senderos no son un juego para curiosos; vuelve cuando sepas qué buscas en mi bosque y por qué».']] } });
       // Paso intermedio: estudiar los datos con Héctor (comprender, no comprometerse aún).
       if (s.flags.hectorPaso1 && s.items.includes('datos') && !know(s, 'fragmento', 3)) o.push({ id: 'hector_estudia_datos', label: 'Estudiar la libreta de Noa con Héctor, página a página', cost: 2, goto: 'caseta_hector',
@@ -600,7 +600,7 @@
           bonuses: [{ tag: 'percepcion', value: 10, label: 'tu oído fino sigue el ritmo' }, { item: 'mapa', value: 10, label: 'su mapa sobre la mesa' }, { flag: 'ivanProtegido', value: 8, label: 'protegiste a Iván' }],
           successGoto: 'caseta_hector', failGoto: 'caseta_hector',
           successEffects: [['know', 'fragmento', 3], ['cure', 'verdad'], ['cure', 'cuaderno'], ['flag', 'datosNoa'], ['trust', 'hector', 12],
-            ['log', 'narr', 'Leéis la libreta entre café frío y olor a resina, cruzando cifras con senderos hasta que Héctor asiente despacio: «Ahora entiendo qué hace y cómo se encierra sin tocarlo a pelo». Comprenderlo no lo compromete todavía, porque una cosa es saber y otra bajar contigo entre la procesión.']],
+            ['log', 'narr', 'Leéis la libreta entre café frío y olor a resina, cruzando cifras con senderos hasta que Héctor asiente despacio: «Ahora entiendo qué hace y cómo se encierra sin tocarlo a pelo». Cierra la libreta con cuidado, como quien cierra una puerta que da a un sitio feo. Una cosa es saberlo, te dice su silencio, y otra bajar contigo entre la procesión.']],
           failEffects: [['fear', 8], ['log', 'narr', 'Las páginas se os resisten, una frecuencia no encaja con las marcas del mapa y Héctor cierra la libreta con cuidado: «Hoy no lo entiendo entero, y a medias no bajo; vuelve mañana y lo leemos otra vez».']] } });
       // Paso 2: compromiso, solo con datos obtenidos y comprensión.
       if (s.flags.hectorPaso1 && know(s, 'fragmento', 3) && (s.cure.cuaderno || s.items.includes('datos')) && !s.cure.alternativa) o.push({ id: 'comprometer_hector', label: 'Pedirle que baje contigo y lo haga con los datos de Noa', cost: 1, goto: 'caseta_hector',
@@ -609,7 +609,7 @@
           bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { item: 'guantes', value: 10, label: 'traes protección para las manos' }, { item: 'contenedor', value: 10, label: 'traes un recipiente que cierra' }, { flag: 'ivanProtegido', value: 8, label: 'protegiste a Iván' }],
           successGoto: 'caseta_hector', failGoto: 'caseta_hector',
           successEffects: [['cure', 'alternativa'], ['prepared', 'personaFragmento', 'hector'], ['trust', 'hector', 16], ['stat', 'ayudaste', 'Héctor a defender su bosque'],
-            ['log', 'narr', 'Héctor pone el dedo sobre el mapa, mira hacia los pinos y acepta con voz de guarda viejo: «Vale, con los datos de Noa, mi sendero y equipo de verdad lo encerramos o lo alejamos de mi bosque; que conste que lo hago por el bosque, no por hacerme el héroe».']],
+            ['log', 'narr', 'Héctor pone el dedo sobre el mapa, mira hacia los pinos y acepta con voz de guarda viejo: «Vale. Con los datos de Noa, mi sendero y equipo de verdad, lo encerramos o lo alejamos de mi bosque». Mira los pinos antes de añadir: «Que conste que lo hago por el bosque. Los héroes duran poco aquí».']],
           failEffects: [['trust', 'hector', -4], ['log', 'narr', 'Héctor niega sin apartar la mano del hacha: «Sin equipo completo y sin el punto exacto no bajo a tocar eso, porque no pienso acabar como Iván por una prisa tuya».']] } });
       if (!s.items.includes('combustible') && !s.flags.heliCombustible) o.push({ id: 'negociar_combustible', label: know(s, 'helicoptero', 3) ? 'Negociar una garrafa para el aparato del tejado' : 'Negociar una garrafa de combustible', cost: 1, goto: 'caseta_hector',
         check: { label: 'Persuasión (combustible de Héctor)', npc: 'hector', base: 40, threshold: 58,
@@ -642,19 +642,19 @@
       return s.day >= 1 ? [['know', 'fragmento', 2], ['rumor', 0]] : [['know', 'fragmento', 1]];
     },
     text: function (s) {
-      if (s.day === 0) return 'El cordón es de verdad: cinta tensa entre los pinos, dos agentes con la mano cerca de la porra y un cuenco de tierra quemada que apenas se adivina entre el humo y las ramas partidas. Algo violeta parpadea bajo la ceniza, o quizá es un reflejo que tu cabeza cansada convierte en ritmo. Los agentes te miran como a un curioso más y uno de ellos repite la frase aprendida: «Zona acordonada, circule, que aquí no hay nada que ver».';
+      if (s.day === 0) return 'El cordón es de verdad: cinta tensa entre los pinos, dos agentes con la mano cerca de la porra y un cuenco de tierra quemada que apenas se adivina entre el humo y las ramas partidas. Bajo la ceniza parpadea algo violeta, o eso parece. Quizá es solo un reflejo que tu cabeza cansada convierte en ritmo. Los agentes te miran como a un curioso más y uno repite la frase aprendida, sin mirarlo tampoco él: «Zona acordonada, circule, que aquí no hay nada que ver».';
       var base = dia(s, [
         '',
-        'El cordón cuelga roto, la cinta se arrastra por la ceniza y los agentes se han ido dejando huellas que no vuelven. Entre los pinos partidos se adivina un brillo violeta y las siluetas de los muertos derivan hacia él, deteniéndose a unos metros como fieles que todavía no se atreven a tocar el altar. Verlo confirma que aquello los atrae, pero desde el borde no distingues el punto exacto ni sabes qué pasaría si bajaras a tocarlo.',
+        'El cordón cuelga roto, la cinta se arrastra por la ceniza y los agentes se han ido dejando huellas que no vuelven. Entre los pinos partidos se adivina un brillo violeta y las siluetas de los muertos derivan hacia él, deteniéndose a unos metros como fieles que todavía no se atreven a tocar el altar. Desde el borde, el punto exacto queda escondido entre la ceniza. Tampoco sabes qué pasaría si bajaras a tocarlo, y esa segunda ignorancia es la que te mantiene quieto.',
         'La zona acordonada huele a ozono, a tierra mojada y a carne muerta recalentada por el brillo violeta. Aquel ritmo se te nota en los dientes y en la suela de las botas, y alrededor de la ceniza los muertos forman un círculo imperfecto que se cierra un poco más cada día.',
         'La zona acordonada respira con un brillo violeta que tiñe la ceniza y hace crujir la radio en tu bolsillo, mientras los muertos forman un círculo todavía incompleto alrededor de un pino partido. Desde el borde se ven marcas en los troncos para volver sin perderse, y el silencio entre gemido y gemido parece una tregua que nadie ha firmado.',
         'El círculo de muertos alrededor de la ceniza ya es casi completo y sus gemidos se mezclan con el crujido de los pinos quemados. Aquel ritmo acelera al anochecer, como si lo que cayó soñara más fuerte, y quien lo ha medido asegura que si no se apaga antes del amanecer del día 7 la horda entera dormirá aquí y luego despertará con hambre.',
         'La zona acordonada se ha convertido en un lugar de preparación y de miedo, con el sendero marcado, la ceniza removida por botas que han entrado y salido deprisa y el brillo latiendo más fuerte bajo la luz violeta. La horda se concentra entre los pinos quemados, así que bajar hoy exige revisar la protección de las manos, el recipiente y la ruta antes de dar el primer paso, porque mañana el círculo puede amanecer cerrado.',
         'Es el último día para bajar a la ceniza con alguna posibilidad de salir vivo, porque la horda rodea el brillo violeta y su ritmo marca todo lo que se mueve en la ciudad cercada. Hoy tendrás que cerrar aquello, alejarlo de aquí o buscar otra salida antes de que las vallas se cierren.',
       ]);
-      if (s.cure.muestra) base += ' Ya conoces el punto exacto entre la ceniza, junto al pino partido, y esa certeza pesa más que el miedo, porque ahora la excusa de no saber dónde está ha desaparecido.';
+      if (s.cure.muestra) base += ' Ya conoces el punto exacto entre la ceniza, junto al pino partido. Esa certeza pesa más que el miedo: la excusa de no saber dónde está ha desaparecido.';
       else if (know(s, 'fragmento', 3)) base += ' Entiendes qué hace y cómo se encierra, pero el punto exacto sigue escondido entre ceniza y raíces, y buscarlo a ciegas entre la procesión sería regalarle tus manos a la horda.';
-      if (s.flags.contenedorDanado) base += ' El recipiente abollado del último intento te espera junto a una piedra, con la tapa torcida y una correa rota, recordándote que un parcial no es un final, solo un intento consumido.';
+      if (s.flags.contenedorDanado) base += ' El recipiente abollado del último intento te espera junto a una piedra, con la tapa torcida y una correa rota. No dice nada. No hace falta.';
       return base;
     },
     options: function (s) {
@@ -678,20 +678,20 @@
           successGoto: 'crater', failGoto: 'bosque',
           successEffects: [['cure', 'muestra'], ['prepared', 'localizadoFragmento', true], ['flag', 'busquedaDia', s.day], ['fear', 8],
             ['clue', 'el punto exacto está junto al pino partido, medio enterrado en ceniza'],
-            ['log', 'narr', 'Ahí está por fin el punto exacto, violeta y tibio, medio enterrado en ceniza junto al pino partido. Su ritmo te vibra en la suela de las botas y ya sabes cómo llegar hasta él sin tocarlo, pero localizarlo no es encerrarlo: todavía hacen falta el equipo completo y una persona viva que sepa hacerlo contigo.']],
+            ['log', 'narr', 'Ahí está, por fin: violeta y tibio, medio enterrado en ceniza junto al pino partido. Su ritmo llega hasta la suela de tus botas y te vibra en los pies. Ya sabes cómo llegar hasta él sin tocarlo. Encerrarlo será otra cosa, y no podrás hacerlo solo ni con las manos desnudas.']],
           failEffects: [['flag', 'busquedaDia', s.day], ['fear', 12], ['noise', 'crater', 3], ['place', 'bosque'],
-            ['log', 'danger', 'Remueves ceniza, raíces y huesos de pino sin encontrar el punto exacto, hasta que un gemido demasiado cerca te obliga a retroceder entre los troncos. La búsqueda de hoy se ha consumido y la procesión ya conoce tu olor.']] } });
+            ['log', 'danger', 'Remueves ceniza, raíces y huesos de pino sin encontrar el punto exacto, hasta que un gemido demasiado cerca te obliga a retroceder entre los troncos. Hoy ya no encontrarás nada más que ceniza removida. Y la procesión, a partir de ahora, conoce tu olor.']] } });
       if (s.flags.contenedorDanado && s.items.includes('contenedor')) o.push({ id: 'reparar_contenedor', label: 'Reparar el recipiente abollado antes de otro intento', cost: 2, goto: 'crater',
         requiresKnowledge: { fragmento: 3 },
         effects: [['flag', 'contenedorDanado', false], ['noise', 'crater', 2], ['fear', 6],
-          ['log', 'mech', 'Enderezas la tapa a golpes sordos, cambias la correa rota y compruebas el cierre con las manos protegidas hasta que el metal vuelve a sonar a promesa. El intento anterior se consumió, pero el equipo vuelve a estar entero.']] });
+          ['log', 'mech', 'Enderezas la tapa a golpes sordos, cambias la correa rota y compruebas el cierre con las manos protegidas hasta que el metal vuelve a sonar a promesa. El metal vuelve a cerrar como debe. Lo que se perdió ayer no vuelve; el equipo, al menos, está entero otra vez.']] });
       if (know(s, 'fragmento', 3) && equipoFragmento(s) && !s.cure.laboratorio) o.push({ id: 'preparar_equipo', label: 'Preparar la protección de las manos y el recipiente', cost: 1, goto: 'crater',
         requiresKnowledge: { fragmento: 3 },
-        effects: [['cure', 'laboratorio'], ['prepared', 'equipoFragmento', true], ['log', 'mech', 'Dejas la protección gruesa y el recipiente sobre la ceniza, revisas los cierres con las manos temblorosas y comprendes que el equipo ya está preparado; ahora solo falta el punto exacto, la persona adecuada y atreverse mientras la horda mira.']] });
+        effects: [['cure', 'laboratorio'], ['prepared', 'equipoFragmento', true], ['log', 'mech', 'Dejas la protección gruesa y el recipiente sobre la ceniza, revisas los cierres con las manos temblorosas y comprendes que el equipo ya está preparado; ahora falta saber dónde bajar, quién bajará contigo y atreverse mientras la horda mira.']] });
       if (s.day >= 1) o.push(combatOpt('pelea_crater', 'Defenderte junto al pino partido', 1, {
         enemy: 'Los zombis que rodean la ceniza se giran hacia ti', pulses: 9, noisePlace: 'crater', noise: 3,
         actions: acts(s, true), winGoto: 'crater', partialGoto: 'bosque', loseGoto: 'bosque',
-        winEffects: [['fear', -4], ['know', 'fragmento', 2], ['log', 'narr', 'Dejas la ceniza libre de manos muertas durante un rato, pero ganar la pelea no localiza nada: el punto exacto sigue escondido y habrá que buscarlo con calma, no a golpes.']],
+        winEffects: [['fear', -4], ['know', 'fragmento', 2], ['log', 'narr', 'Dejas la ceniza libre de manos muertas durante un rato, pero la ceniza sigue guardando su secreto, y habrá que buscarlo con calma, no a golpes.']],
         partialEffects: [['health', -10], ['fear', 12], ['place', 'bosque']],
         loseEffects: [['health', -20, 'Los muertos te alcanzaron junto a la zona acordonada, entre la ceniza y el brillo violeta.'], ['fear', 18], ['place', 'bosque']],
       }));
@@ -699,7 +699,7 @@
         effects: [['know', 'fragmento', s.day >= 1 ? 2 : 1], ['clue', 'aquel ritmo acelera cuando cae la noche y la horda se mueve más deprisa'], ['fear', 4],
           ['log', 'info', s.day === 0
             ? 'Desde el cordón solo ves ceniza, pinos partidos y un parpadeo violeta que los agentes fingen no mirar. Tomar notas con la mano temblorosa te ayuda a no inventarte una explicación antes de tener una.'
-            : 'Aquel ritmo marca un compás casi humano, tan parecido a un corazón que por un instante olvidas que viene de una piedra. Observarlo confirma que los muertos lo siguen, pero no te enseña a apagarlo: para eso harán falta mediciones, datos y alguien que sepa leerlos.']] });
+            : 'Aquel ritmo marca un compás casi humano, tan parecido a un corazón que por un instante olvidas que viene de una piedra. Observarlo no te enseña a apagarlo. Para eso harán falta mediciones, datos y alguien que sepa leerlos sin temblar.']] });
       var r = registrar(s, 'crater', ['bengalas', 'vendas', null], 'Registrar el puesto de control abandonado');
       if (r && s.day >= 1) o.push(r);
       o = o.concat(exits([['bosque', 'el bosque'], ['cerco', 'la rotonda de las vallas', 'Ir hacia la rotonda de las vallas', 2]]));
@@ -713,7 +713,7 @@
     art: function (s) { return art(s.day >= 2 ? 'peligro' : 'npc', s.day >= 2 ? ['zombi1'] : ['dario'], s.day >= 2 ? 'zombi1' : 'hospital', '¡PIIIP… PIIIP…', s.day >= 1 && know(s, 'helicoptero', 2) ? 'Sigue en el tejado. Yo, de momento, también.' : null); },
     text: function (s) {
       var base = dia(s, [
-        'Urgencias huele a desinfectante, a sudor y a una espera que se pega a la garganta. Los monitores parpadean con interferencias al ritmo de algo que nadie quiere comentar, mientras un celador repite que todo es «una intoxicación por humo del bosque» sin mirar a nadie a los ojos. En la sala de espera, un hombre con la mano vendada duerme con la boca abierta y la piel demasiado gris.',
+        'Urgencias huele a desinfectante, a sudor y a una espera que se pega a la garganta. Los monitores parpadean con interferencias, todos a la vez, a un ritmo que nadie quiere comentar. Un celador repite que todo es «una intoxicación por humo del bosque» sin mirar a nadie a los ojos. En la sala de espera, un hombre con la mano vendada duerme con la boca abierta y la piel demasiado gris.',
         'El hospital parece un barco que se hunde con buena megafonía, porque una voz repite «mantengan la calma» sobre las camillas alineadas en el pasillo y nadie consigue obedecerla. Un herido con la pierna vendada, Darío, cojea entre las camillas y mira de vez en cuando hacia las escaleras que suben, como quien mira una puerta que no se atreve a abrir.',
         'Solo quedan dos plantas con luz estable y otra que respira gracias al generador, entre monitores que pitan y pasillos que huelen a desinfectante y a miedo. En radiología quedan guantes gruesos de protección que ya nadie usa, y las escaleras del tejado están cerradas con una cadena que el personal finge no ver.',
         'El hospital ha aprendido a convivir con las vallas, porque las familias comparten pasillos, cargan cubos de agua y se turnan para vigilar a los heridos mientras los monitores pitan entre interferencias. Darío pasa junto a una habitación de la planta dos cada vez que puede y se detiene un segundo, con la mano en el marco, antes de seguir cojeando.',
@@ -722,7 +722,7 @@
         'Es el último día en que el hospital puede fingir que sigue siendo un hospital. Quien puede andar se marcha con lo puesto, quien no puede se queda con quien decida quedarse, y las escaleras del tejado se convierten en la última puerta que todavía se puede abrir.',
       ]);
       if (know(s, 'helicoptero', 2) && !know(s, 'helicoptero', 3))
-        base += ' Ya has visto lo que espera en el tejado, pero todavía no sabes qué necesita para moverse ni quién podría hacerlo volar.';
+        base += ' Ya has visto lo que espera en el tejado. Lo que no sabes es qué necesita para moverse, ni quién se atrevería a hacerlo volar.';
       if (tardia(s, 'helicoptero') && know(s, 'helicoptero', 2) && s.day < E.routeDay(s, 'helicoptero'))
         base += ' Darío lleva días sin aparecer por urgencias, encerrado en la planta de su hermana, y nadie sabe decirte cuándo bajará a hablar en serio.';
       return base;
@@ -732,7 +732,7 @@
       // Paso 1 Darío: confirma el aparato. Paso 2: qué necesita y su hermana.
       if (vivo(s, 'dario') && s.day >= 1 && !s.flags.darioPaso1) o.push({ id: 'hablar_dario', label: 'Hablar con Darío, el herido que mira las escaleras', cost: 1, goto: 'hospital',
         effects: [['met', 'dario'], ['flag', 'darioPaso1'], ['know', 'helicoptero', 2], ['rumor', 2], ['trust', 'dario', 8],
-          ['log', 'narr', 'Darío se apoya en una camilla, mira hacia las escaleras y por fin lo confirma sin venderte el final hecho: «Arriba quedó el aparato sanitario, con las palas quietas; si sigue entero, es una salida, pero no me preguntes todavía qué le falta, porque eso hay que mirarlo y hablarlo en serio».']] });
+          ['log', 'narr', 'Darío se apoya en una camilla y mira hacia las escaleras antes de hablar, como quien comprueba que nadie escucha: «Arriba quedó el aparato sanitario, con las palas quietas. Si sigue entero, es una salida. Pero no me preguntes todavía qué le falta: eso hay que mirarlo, y hablarlo en serio».']] });
       if (vivo(s, 'dario') && s.flags.darioPaso1 && !know(s, 'helicoptero', 3)) o.push({ id: 'dario_paso2', label: 'Preguntarle qué necesitaría aquello para volar', cost: 1, goto: 'hospital',
         requiresKnowledge: { helicoptero: 2 },
         blockedWhen: function (st) { return rutaCerradaAun(st, 'helicoptero') ? 'Darío tarda en bajar de la planta de su hermana y nadie consigue que hable en serio todavía; sin su palabra, cualquier lista de piezas sería inventada.' : null; },
@@ -740,12 +740,12 @@
           bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { item: 'vendas', value: 10, label: 'le curas la pierna' }, { item: 'antibioticos', value: 10, label: 'antibióticos para su hermana' }],
           successGoto: 'hospital', failGoto: 'hospital',
           successEffects: [['know', 'helicoptero', 3], ['trust', 'dario', 12], ['clue', 'el aparato del tejado necesita combustible, una batería que despierte el motor y alguien que se atreva a pilotarlo'],
-            ['log', 'narr', 'Darío cuenta con los dedos, despacio, como quien firma una sentencia: «Combustible, una batería que despierte el motor y alguien a los mandos; yo podría ser lo tercero». Después mira hacia la planta dos y baja la voz: «Pero mi hermana va en camilla o no voy, así que su subida también hay que prepararla».']],
+            ['log', 'narr', 'Darío cuenta con los dedos, despacio, como quien firma una sentencia: «Combustible. Una batería que despierte el motor. Y alguien a los mandos; yo podría ser lo tercero». Mira hacia la planta dos y baja la voz: «Pero mi hermana va en camilla o no voy. Su subida también hay que prepararla, y eso no se improvisa».']],
           failEffects: [['trust', 'dario', -4], ['log', 'narr', 'Darío niega con la cabeza y se agarra la pierna vendada: «Hoy no, que bastante tengo con no caerme; vuelve cuando puedas ayudar de verdad y hablamos de lo que necesita».']] } });
       if (vivo(s, 'dario') && know(s, 'helicoptero', 3) && s.day >= 2 && !s.flags.hermanaPreparada) o.push({ id: 'preparar_camilla', label: 'Preparar con Darío la camilla de su hermana para el tejado', cost: 2, goto: 'hospital',
         requiresKnowledge: { helicoptero: 3 },
         effects: [['flag', 'hermanaPreparada'], ['prepared', 'hermana', true], ['trust', 'dario', 18], ['fear', -6], ['stat', 'ayudaste', 'Darío a preparar la camilla de su hermana'],
-          ['log', 'narr', 'Revisáis correas, ruedas y el recorrido hasta el ascensor mientras Darío habla en voz baja para no despertar a su hermana, que duerme con la vía puesta y la mano sobre la manta. «Si aquello arranca, ella sube conmigo», dice, «y si tú me ayudas a que eso sea posible, yo te saco de esta ciudad cercada».']] });
+          ['log', 'narr', 'Revisáis correas, ruedas y el recorrido hasta el ascensor mientras Darío habla en voz baja para no despertar a su hermana, que duerme con la vía puesta y la mano sobre la manta. «Si aquello arranca, ella sube conmigo», dice. «Tú me ayudas a que sea posible y yo te saco de esta ciudad. Trato de camilla, que es el único trato que cumplo siempre».']] });
       if (vivo(s, 'dario') && know(s, 'helicoptero', 3) && pilotoVivo(s) !== 'dario') o.push({ id: 'convencer_dario', label: 'Convencer a Darío de que pilote la huida', cost: 1, goto: 'hospital',
         requiresKnowledge: { helicoptero: 3 },
         blockedWhen: function (st) { return rutaCerradaAun(st, 'helicoptero') ? 'Darío tarda en decidirse, encerrado con su hermana y con la pierna vendada; hoy no firmará ningún trato, aunque mañana puede que sí.' : null; },
@@ -791,8 +791,8 @@
     art: function (s) { return art(heliListo(s) ? 'descubrimiento' : 'estancia', pilotoVivo(s) === 'hector' ? ['hector'] : ['dario'], 'helicoptero', heliListo(s) ? '¡TAC TAC TAC!' : '¡FIIUUU!', heliListo(s) ? '¡Ahora o nunca!' : know(s, 'helicoptero', 3) ? 'A esto le falta de todo menos ganas.' : '¿Sigue entero?'); },
     onEnter: function (s) { return [['know', 'helicoptero', 2], ['rumor', 2]]; },
     text: function (s) {
-      var base = 'El tejado huele a queroseno viejo y a lluvia que no cae. El aparato sanitario espera con las palas quietas y una cruz roja descolorida, y desde aquí se ve toda la ciudad: las vallas, el humo y, en el bosque, el brillo violeta que parpadea como un segundo corazón. ';
-      if (!know(s, 'helicoptero', 3)) return base + 'Está entero a simple vista, que ya es decir en esta ciudad, pero todavía no sabes qué necesita para moverse ni quién podría hacerlo volar; mirar las palas no basta para convertirlo en una salida.';
+      var base = 'El tejado huele a queroseno viejo y a lluvia que no cae. El aparato sanitario espera con las palas quietas y una cruz roja descolorida. Desde aquí la ciudad entera queda a la vista: las vallas, el humo y, en el bosque, un brillo violeta que parpadea como un segundo corazón. ';
+      if (!know(s, 'helicoptero', 3)) return base + 'Está entero a simple vista, que ya es decir en esta ciudad. Pero mirar las palas no basta para convertirlo en una salida: todavía no sabes qué necesita para moverse ni quién podría hacerlo volar.';
       var falta = heliFalta(s);
       return base + (falta.length ? 'Antes de despegar todavía hace falta ' + falta.join(', ') + ', porque sin eso el aparato seguirá siendo solo una promesa de metal sobre las vallas.' : 'El combustible huele en el depósito, la batería espera bajo el capó y el piloto ya conoce el trato, así que solo falta defender el despegue y salir de aquí antes de que la horda suba la escalera.') +
         (tardia(s, 'helicoptero') && s.items.includes('bateria') && !s.flags.heliBateria && !s.flags.bateriaReparada ? ' La batería que traes, además, está hinchada y con un borne partido, así que instalarla tal cual solo serviría para oír un clic triste.' : '');
@@ -802,16 +802,16 @@
       if (heliListo(s)) o.push(combatOpt('despegue', 'Despegar defendiendo el aparato mientras el motor arranca', 2, {
         enemy: 'Los zombis suben la escalera del tejado gimiendo contra la puerta', pulses: 10, noisePlace: 'tejado', noise: 4,
         actions: acts(s, true), winGoto: 'final', partialGoto: s.day >= 7 ? 'final' : 'hospital', loseGoto: s.day >= 7 ? 'final' : 'hospital',
-        winEffects: [['fear', -10], ['attempt', 'helicoptero'], ['finish', { id: 'helicoptero', title: 'Huida por el tejado', cause: 'Despegasteis del tejado del hospital con la camilla bien sujeta mientras, debajo de las palas, la ciudad cercada seguía parpadeando en violeta y la horda levantaba las manos hacia el ruido.' }]],
+        winEffects: [['fear', -10], ['attempt', 'helicoptero'], ['finish', { id: 'helicoptero', title: 'Huida por el tejado', cause: 'Despegasteis del tejado del hospital con la camilla bien sujeta y el viento de las palas arrancando ceniza de la grava. Debajo, la ciudad cercada seguía parpadeando en violeta y la horda levantaba las manos hacia el ruido, cada vez más pequeña, cada vez más lejos. Nadie celebró nada hasta perder de vista las vallas.' }]],
         partialEffects: s.day >= 7
           ? [['health', -12], ['attempt', 'helicoptero'], ['finish', { id: 'cerco_amargo', title: 'El cerco', cause: 'El motor arrancó al amanecer, pero la horda llegó a la puerta del tejado antes de ganar altura y el aparato tuvo que quedarse, con las palas girando sobre una ciudad que ya no dejaba salir a nadie.' }]]
           : [['health', -12], ['fear', 10], ['attempt', 'helicoptero'], ['flag', 'heliCombustible', false], ['flag', 'bateriaReparada', false], ['place', 'hospital'],
-            ['log', 'danger', 'El motor tose, el aparato se levanta un palmo y la horda obliga a bajar entre gemidos y manos arañando la puerta. No es un final, solo un intento consumido: el combustible se ha gastado en el susto y la batería ha quedado resentida, así que habrá que reponer y reparar antes de otro despegue.']],
+            ['log', 'danger', 'El motor tose, el aparato se levanta un palmo y la horda obliga a bajar entre gemidos y manos arañando la puerta. El combustible se ha gastado en el susto y la batería ha quedado resentida. Habrá que reponer y reparar antes de volver a intentarlo, y la horda, mientras tanto, ya sabe dónde está la escalera.']],
         loseEffects: s.day >= 7
           ? [['health', -22, 'La horda llegó al tejado antes del despegue, gimiendo por la escalera y arañando la puerta.'], ['attempt', 'helicoptero'],
             ['finish', { id: 'cerco_amargo', title: 'El cerco', cause: 'El aparato no llegó a despegar porque la horda alcanzó el tejado antes de que el motor respondiera, y las vallas se cerraron sobre la ciudad con vosotros dentro.' }]]
           : [['health', -22, 'La horda llegó al tejado antes del despegue, gimiendo por la escalera y arañando la puerta.'], ['fear', 18], ['attempt', 'helicoptero'], ['flag', 'heliCombustible', false], ['flag', 'bateriaReparada', false], ['place', 'hospital'],
-            ['log', 'danger', 'El motor se corta y deja el tejado en un silencio peor que el ruido, pero el aparato sigue ahí arriba; el intento se ha consumido, el combustible también, y mientras quede una mañana antes de que las vallas se cierren todavía puede salir si repones lo gastado.']],
+            ['log', 'danger', 'El motor se corta y deja el tejado en un silencio peor que el ruido, pero el aparato sigue ahí arriba; el combustible también se ha ido en ese rugido inútil. Mientras quede una mañana antes de que las vallas se cierren, todavía puede salir, si repones lo gastado y la puerta aguanta.']],
       }));
       else if (know(s, 'helicoptero', 3)) o.push({ id: 'despegue_bloqueado', label: 'Despegar ahora mismo', cost: 2, goto: 'tejado',
         requiresKnowledge: { helicoptero: 3 },
@@ -819,7 +819,7 @@
       if (!know(s, 'helicoptero', 3)) o.push({ id: 'inspeccionar_tejado', label: 'Inspeccionar el aparato y entender qué necesita', cost: 2, goto: 'tejado',
         requiresKnowledge: { helicoptero: 2 },
         effects: [['know', 'helicoptero', 3], ['noise', 'tejado', 1], ['clue', 'el aparato del tejado necesita combustible, una batería que despierte el motor y alguien que se atreva a pilotarlo'],
-          ['log', 'mech', 'Revisas el depósito vacío, el hueco de la batería y los mandos cubiertos de polvo hasta entender la cadena completa: combustible, una batería que despierte el motor y alguien vivo que se atreva a pilotarlo. Descubrirlo no lo prepara, pero por fin sabes qué buscar y qué no pedir a ciegas.']] });
+          ['log', 'mech', 'Revisas el depósito vacío, el hueco de la batería y los mandos cubiertos de polvo hasta entender la cadena completa: combustible, una batería que despierte el motor y alguien vivo que se atreva a pilotarlo. El aparato sigue igual de quieto que antes, pero tú ya no: por fin sabes qué buscar y qué no pedir a ciegas.']] });
       if (s.items.includes('combustible') && !s.flags.heliCombustible) o.push({ id: 'poner_combustible', label: 'Echar el combustible al aparato', cost: 2, goto: 'tejado',
         requiresKnowledge: { helicoptero: 3 },
         effects: [['removeItem', 'combustible'], ['flag', 'heliCombustible'], ['prepared', 'combustibleHeli', true], ['noise', 'tejado', 2],
@@ -855,7 +855,7 @@
     art: function (s) { return art('npc', s.npcs.noa.alive && s.day >= 2 ? ['noa', 'tomas'] : ['tomas'], 'colegio', null, s.day === 0 ? 'Los niños no paran de dibujar la estrella violeta.' : 'Aquí dormimos cuarenta personas y roncamos en coro.'); },
     text: function (s) {
       return dia(s, [
-        'El colegio huele a tiza, a bocadillo de media mañana y a una normalidad que cruje por las esquinas. Hoy todavía parece solo un colegio, con un conserje que mira la radio como si le debiera dinero, pero en una clase los niños dibujan lo de anoche sin ponerse de acuerdo: una estrella violeta enorme sobre unos pinos negros. Todos la dibujan igual, y eso no tranquiliza a nadie.',
+        'El colegio huele a tiza, a bocadillo de media mañana y a una normalidad que cruje por las esquinas. Hoy todavía parece solo un colegio, con un conserje que mira la radio como si le debiera dinero. Pero en una clase, los niños dibujan lo de anoche sin ponerse de acuerdo: una estrella violeta enorme sobre unos pinos negros. Todos la dibujan igual. Eso no tranquiliza a nadie.',
         'El gimnasio del colegio se ha convertido en un refugio de colchonetas, mantas y mochilas alineadas contra la pared, donde cuarenta personas respiran el mismo aire cansado. Tomás organiza la despensa con su chaleco de bolsillos y apunta los turnos en la pizarra, mientras los niños dibujan zombis con sonrisas enormes, que es su forma de domar el miedo.',
         'El refugio del colegio tiene normas escritas a tiza, una cocina que nunca se enfría del todo y un patio vigilado por turnos. Quien duerme aquí lo hace con la mochila bajo la colchoneta, porque dormir entre gente da seguridad, aunque quedarse para siempre sea imposible cuando la comida empieza a mandar.',
         'El colegio funciona como una pequeña ciudad cercada, con turnos de cocina, guardia en la verja y niños que dibujan la estrella violeta en las paredes del gimnasio. Tomás apunta nombres, raciones y recados en su libreta, y la convivencia se sostiene con normas sencillas que todos repiten: compartir el agua, cerrar la puerta y no dejar a nadie durmiendo solo en el pasillo.',
@@ -879,10 +879,10 @@
       if (!vivo(s, 'noa') && conocido(s, 'noa') && know(s, 'fragmento', 2) && !s.items.includes('datos')) o.push({ id: 'mochila_noa', label: 'Buscar la mochila de Noa bajo su colchoneta', cost: 2, goto: 'colegio',
         requiresKnowledge: { fragmento: 2 },
         effects: [['item', 'datos'], ['fear', 8], ['noise', 'colegio', 1],
-          ['log', 'narr', 'Bajo la colchoneta de Noa encuentras su libreta, un gorro de repuesto y una nota escrita con prisa: «Si no vuelvo, que Héctor lo lea conmigo en la cabeza y no dejéis que aquello siga llamando». La libreta no te hace comprenderla por arte de magia: habrá que estudiarla con alguien vivo que conozca el bosque, o la vía morirá con ella.']] });
+          ['log', 'narr', 'Bajo la colchoneta de Noa encuentras su libreta, un gorro de repuesto y una nota escrita con prisa: «Si no vuelvo, que Héctor lo lea conmigo en la cabeza y no dejéis que aquello siga llamando». La libreta, sola, no te enseña nada: son cifras que necesitan a alguien vivo que conozca el bosque para leerlas. Sin esa persona, el camino de Noa muere con ella.']] });
       if (s.day >= 1 && !s.flags.ayudasteColegio) o.push({ id: 'ayudar_colegio', label: 'Ayudar en el refugio con la guardia, la cocina y los niños', cost: 2, goto: 'colegio',
         effects: [['flag', 'ayudasteColegio'], ['know', 'refugio', 2], ['prepared', 'refugioVecinos', true], ['stat', 'ayudaste', 'el refugio del colegio'], ['trust', 'tomas', 12], ['fear', -10], ['tired', 6],
-          ['log', 'narr', 'Un niño te dibuja con una capa enorme y una estrella violeta sobre la cabeza, mientras fuera se oye un gemido que los adultos fingen no escuchar. No tienes capa, pero el dibujo manda y esta noche duermes como un héroe de primaria.']] });
+          ['log', 'narr', 'Un niño hace un dibujo tuyo con una capa enorme y una estrella violeta sobre la cabeza. Fuera se oye un gemido que los adultos fingen no escuchar. No tienes capa, pero el dibujo manda, y esta noche duermes como un héroe de primaria.']] });
       if (!s.items.includes('contenedor') && !s.cure.laboratorio && s.day >= 1) o.push({ id: 'contenedor_colegio', label: know(s, 'fragmento', 3) ? 'Pedir el recipiente metálico que cierra de verdad' : 'Mirar el contenedor metálico de la cocina', cost: 1, goto: 'colegio',
         requiresKnowledge: { fragmento: 1 },
         blockedWhen: function (st) { return !know(st, 'fragmento', 3) ? 'Todavía no sabes qué necesitas encerrar ni por qué ese recipiente, y Tomás no soltará el contenedor de la comida de cuarenta personas por un capricho sin explicación.' : null; },
@@ -916,8 +916,8 @@
       return s.day >= 2 ? [['know', 'cerco', 2]] : s.day >= 1 ? [['know', 'cerco', 1]] : [];
     },
     text: function (s) {
-      if (s.day < 2) return 'Todavía no hay un cerco declarado, solo una rotonda, un control de tráfico demasiado serio y militares de paisano que fingen mirar el móvil mientras cuentan los coches que pasan. Hacia el bosque se ve el brillo violeta entre los pinos, y la ciudad aún cree, con una ingenuidad que duele, que puede salir de sí misma cuando quiera.';
-      var base = 'Hay vallas, focos que ciegan, un blindado dormido y soldados jóvenes con el miedo metido dentro del uniforme. El cerco no es un muro, sino una decisión con alambrada, y al otro lado se extiende la carretera vacía de un mundo que sigue sin vosotros. Un altavoz repite que todo es por vuestra seguridad, pero dentro ya nadie se lo cree.';
+      if (s.day < 2) return 'Todavía no hay vallas declaradas, solo una rotonda, un control de tráfico demasiado serio y militares de paisano que fingen mirar el móvil mientras cuentan los coches que pasan. Hacia el bosque, el brillo violeta sigue entre los pinos. La ciudad aún cree, con una ingenuidad que duele, que puede salir de sí misma cuando quiera.';
+      var base = 'Hay vallas, focos que ciegan, un blindado dormido y soldados jóvenes con el miedo metido dentro del uniforme. Esto no es un muro: es una decisión con alambrada. Al otro lado se extiende la carretera vacía de un mundo que sigue sin vosotros. Un altavoz repite que todo es por vuestra seguridad. Dentro ya nadie se lo cree, ni siquiera quien lo grabó.';
       if (rutaCerradaAun(s, 'cerco')) base += ' Los turnos se han reforzado sin aviso, con patrullas dobles y focos que no dejan ni un hueco de sombra, como si el ejército hubiera decidido que esta semana nadie estudiará sus costumbres.';
       if (s.day >= 5) base += ' Los soldados cargan cajas, revisan la alambrada y evitan mirar a la gente que se acerca, y ese trajín telegrafía que al amanecer del día 7 esto se cerrará del todo, con quien esté dentro dentro.';
       return base;
@@ -934,7 +934,7 @@
           },
           effects: [['flag', 'conocesCerco'], ['know', 'cerco', 3], ['prepared', 'cercoTurnos', true],
             ['clue', 'el cerco se cerrará del todo al amanecer del día 7 y no dejará salir a nadie'],
-            ['log', 'mech', 'Observando los turnos comprendes que el cerco se cerrará del todo al amanecer del día 7 y que después ya no habrá margen ni para aquello del bosque ni para el tejado. La palabra que los soldados evitan decir flota en el aire frío: limpieza.']] });
+            ['log', 'mech', 'Observando los turnos comprendes que el cerco se cerrará del todo al amanecer del día 7 y que después ya no habrá margen ni para aquello del bosque ni para el tejado. La palabra que los soldados evitan decir se queda flotando en el aire frío, entre el humo de los focos. Limpieza.']] });
         o.push({ id: 'negociar_cerco', label: 'Negociar con el oficial ofreciéndole información por una salida', cost: 1, goto: 'cerco',
           requiresKnowledge: { cerco: 2 },
           blockedWhen: function (st) {
@@ -987,7 +987,7 @@
     art: art('peligro', ['zombi2'], 'zombi2', '¡GRRR…!', null),
     text: function (s) {
       var seguro = (s.flags.casaBarricada && s.place === 'casa') || s.place === 'colegio' || s.place === 'bar' || (s.flags.refugioFarmacia && s.place === 'farmacia');
-      return 'La noche cae de golpe y la ciudad cambia de dueño, porque las calles se llenan de gemidos y el brillo violeta del bosque late más fuerte en la oscuridad. Las siluetas de los muertos derivan hacia el bosque como una marea lenta, y tú tienes que decidir dónde cerrar los ojos. ' +
+      return 'La noche cae de golpe y la ciudad cambia de dueño. Las calles se llenan de gemidos, el brillo violeta del bosque late más fuerte en la oscuridad y las siluetas de los muertos derivan hacia los pinos como una marea lenta. Tú tienes que decidir dónde cerrar los ojos. ' +
         (seguro ? 'Donde estás puedes dormir con la puerta cerrada y alguien montando guardia al otro lado de la barricada, y tu cuerpo lo sabe antes que tú, porque empieza a apagarse solo.' :
           'Donde estás no es un buen sitio para dormir y lo sabes en cuanto escuchas los arañazos y los gemidos que ya no son de gente. Dormir aquí es una apuesta contra la horda, pero seguir despierto hasta caer rendido puede ser otra apuesta peor.') +
         ' Mañana será el día ' + (s.day + 1) + (s.day + 1 >= 7 ? ': el amanecer del desenlace.' : '.');
@@ -1027,7 +1027,7 @@
   SCENES.beat_brote = {
     title: 'Pero… el brote', place: 'calle',
     art: art('peligro', ['zombi1'], 'zombi1', '¡GRRR! ¡CORRE!', null),
-    text: 'Amanece el día 1 y la ciudad ya no puede fingir normalidad, porque en la esquina un hombre con la mano vendada se abalanza sobre un repartidor que grita que lo conoce, que es su primo. pero ya no es su primo, y cuando el muerto se levanta de nuevo no corre tras la gente, sino que camina hacia el bosque siguiendo un ritmo que solo él escucha. La gente huye en la otra dirección entre gritos de pánico, y tú estás demasiado cerca para fingir que no lo has visto.',
+    text: 'Amanece el día 1 y la ciudad ya no puede fingir normalidad. En la esquina, un hombre con la mano vendada se abalanza sobre un repartidor que grita que lo conoce, que es su primo. Pero ya no es su primo. Cuando el muerto se levanta de nuevo no corre tras la gente: camina hacia el bosque, siguiendo un ritmo que solo él escucha. La gente huye en la otra dirección entre gritos de pánico, y tú estás demasiado cerca para fingir que no lo has visto.',
     options: function (s) {
       return [
         combatOpt('pelea_brote', 'Interponerte: empujar, golpear, lo que sea', 1, {
@@ -1041,7 +1041,7 @@
           effects: [['fear', 12], ['tired', 10], ['log', 'narr', 'Corres con los demás entre bolsas caídas y puertas que se cierran de golpe, mientras detrás de ti el grito del repartidor se corta de una forma que no olvidarás.']] },
         { id: 'mirar_brote', label: 'Quedarte mirando porque necesitas entender lo que pasa', cost: 1, goto: '__return__',
           effects: [['know', 'fragmento', 2], ['rumor', 0], ['clue', 'los muertos no solo buscan carne, porque caminan hacia el bosque siguiendo aquel ritmo'], ['fear', 14],
-            ['log', 'mech', 'Quedándote a mirar aprendes algo horrible y útil: los muertos no muerden solo por hambre, porque aquello del bosque los atrae y ellos obedecen caminando hacia su brillo. Confirmarlo no es comprenderlo, y mucho menos saber apagarlo.']] },
+            ['log', 'mech', 'Quedándote a mirar aprendes algo horrible y útil: los muertos no muerden solo por hambre. Aquello del bosque los atrae y ellos obedecen, caminando hacia su brillo. Verlo no es comprenderlo. Y mucho menos saber apagarlo.']] },
       ];
     },
   };
@@ -1066,7 +1066,7 @@
     text: function (s) {
       return 'Durante el día 3, el gimnasio del colegio huele a sopa caliente, a mantas húmedas y a gente que por fin se ha sentado a cenar sin mirar la puerta cada dos minutos. Marta reparte los cuencos con su cuchara de sargento, Tomás apunta los turnos de guardia en la pizarra' +
         (s.npcs.noa.alive ? ' y Noa, con el gorro amarillo bien calado, dibuja aquel ritmo en una servilleta mientras un niño le pregunta si lo del bosque también tiene miedo' : ' y un niño dibuja la estrella violeta en la pared mientras los adultos fingen que no escuchan los gemidos de fuera') +
-        '. Entonces alguien golpea la verja con los puños y una voz de mujer suplica desde la oscuridad: «¡Abrid, por favor, venimos del portal de enfrente y la horda nos ha seguido hasta la esquina!». El gimnasio entero se queda en silencio, con las cucharas suspendidas sobre la sopa, porque abrir la puerta puede salvar a una familia y también puede meter el contagio en el refugio.';
+        '. Entonces alguien golpea la verja con los puños y una voz de mujer suplica desde la oscuridad: «¡Abrid, por favor, venimos del portal de enfrente y la horda nos ha seguido hasta la esquina!». El gimnasio entero se queda en silencio, con las cucharas suspendidas sobre la sopa. Abrir la puerta puede salvar a una familia. También puede meter el contagio en el refugio. Nadie respira mientras Tomás mira la verja.';
     },
     options: function (s) {
       var o = [
@@ -1077,7 +1077,7 @@
             successEffects: [['flag', 'familiaRefugio'], ['know', 'cerco', 2], ['know', 'refugio', 2], ['item', 'vendas'], ['trust', 'tomas', 14], ['trust', 'marta', 12], ['stat', 'ayudaste', 'la familia que llegó al colegio de noche'], ['fear', -8], ['noise', 'colegio', 2],
               ['log', 'narr', 'La verja se abre lo justo para que entren una mujer, un anciano y una niña con una mochila de dibujos, y se cierra antes de que los gemidos lleguen a la esquina. La mujer te entrega unas vendas que traía de su casa y te susurra que la patrulla militar cambia de turno junto a la rotonda cuando la calle se queda sin luz, un dato que puede valer una salida.']],
             failEffects: [['flag', 'familiaRechazada'], ['trust', 'tomas', -8], ['trust', 'marta', -6], ['fear', 14],
-              ['log', 'narr', 'El refugio vota con la mirada baja y la verja no se abre, porque el miedo al contagio pesa más que tus argumentos entre las colchonetas. Los golpes se alejan calle abajo, seguidos por un gemido que nadie quiere interpretar, y la sopa se enfría en los cuencos sin que nadie vuelva a probarla.']] } },
+              ['log', 'narr', 'El refugio vota con la mirada baja y la verja no se abre, porque el miedo al contagio pesa más que tus argumentos entre las colchonetas. Los golpes se alejan calle abajo, seguidos por un gemido que nadie quiere interpretar. La sopa se enfría en los cuencos. Nadie vuelve a probarla.']] } },
         { id: 'cerrar_verja', label: 'Defender las normas y mantener la verja cerrada hasta el amanecer', cost: 1, goto: '__return__',
           effects: [['flag', 'puertaCerrada'], ['trust', 'tomas', 6], ['trust', 'marta', -10], ['fear', 10],
             ['log', 'narr', 'Tomás asiente con la libreta apretada contra el pecho y repite la norma que todos aceptaron al entrar en el refugio, pero Marta te mira como si acabaras de cerrar también otra puerta. Fuera, los golpes se apagan poco a poco, y dentro nadie se atreve a decir si ha sido prudencia o cobardía.']] },
@@ -1098,17 +1098,17 @@
   SCENES.beat_noa = {
     title: 'Pero… la crisis de Noa', place: 'bosque',
     art: art('peligro', ['noa', 'zombi1'], 'zombi1', '¡NOA!', '¡No me sueltes!'),
-    text: 'Noa entra sola en el bosque para medir aquel ritmo de cerca, como te avisó que haría si nadie la ayudaba a terminar, y la procesión de muertos le corta el sendero de vuelta entre los pinos. Su gorro amarillo se ve sobre una roca, con el telescopio como única arma y los gemidos cerrándose a su alrededor, y cuando te descubre grita con la voz rota: «¡No me sueltes hasta salir, que todavía me queda trabajo por cerrar!».',
+    text: 'Noa ha entrado sola en el bosque para medir aquel ritmo de cerca, como te avisó que haría si nadie la ayudaba a terminar. La procesión de muertos le ha cortado el sendero de vuelta entre los pinos. Está sobre una roca, con el telescopio como única arma y los gemidos cerrándose a su alrededor. Cuando te descubre, grita con la voz rota: «¡No me sueltes hasta salir! ¡Todavía me queda trabajo por cerrar!».',
     options: function (s) {
       return [
         combatOpt('rescatar_noa', 'Abrirte paso hasta Noa', 1, {
           enemy: 'La procesión de muertos cierra el sendero entre los pinos', pulses: 9, noisePlace: 'bosque', noise: 3,
           actions: acts(s, true), winGoto: 'bosque', partialGoto: 'bosque', loseGoto: 'calle',
           winEffects: [['flag', 'noaRescatada'], ['trust', 'noa', 25], ['stat', 'ayudaste', 'Noa a salir del bosque'], ['fear', 6],
-            ['log', 'narr', 'Sacas a Noa de entre los pinos mientras la procesión gime a vuestra espalda, y ella, sin aliento, se ajusta el gorro amarillo: «Gracias, pero rescatarme no cierra el cálculo ni localiza nada; todavía tenemos que terminar el trabajo paso a paso».']],
+            ['log', 'narr', 'Sacas a Noa de entre los pinos mientras la procesión gime a vuestra espalda y el sendero queda por fin libre; ella, sin aliento, se ajusta el gorro amarillo: «Gracias». Respira, se ajusta el gorro y ya está pensando otra vez: «Pero rescatarme no cierra el cálculo. Todavía tenemos que terminar el trabajo, paso a paso, y ahora con menos tiempo».']],
           partialEffects: [['flag', 'noaRescatada'], ['health', -12], ['fear', 12], ['trust', 'noa', 15]],
           loseEffects: [['health', -20, 'La procesión de muertos te venció entre los pinos y te obligó a soltar a Noa.'], ['fear', 18], ['place', 'calle'],
-            ['npcAlive', 'noa', false], ['flag', 'mochilaNoaQueda'], ['log', 'danger', 'Noa no sale del bosque y su gorro amarillo desaparece entre los pinos, pero su mochila sigue en el colegio y Héctor conoce los senderos mejor que nadie. Nada se regala con su muerte: la libreta habrá que buscarla y estudiarla con alguien vivo.']],
+            ['npcAlive', 'noa', false], ['flag', 'mochilaNoaQueda'], ['log', 'danger', 'Noa no sale del bosque y su gorro amarillo desaparece entre los pinos, pero su mochila sigue en el colegio y Héctor conoce los senderos mejor que nadie. Su libreta sigue en el colegio, bajo la colchoneta, y solo servirá si alguien vivo que conozca el bosque la estudia contigo.']],
         }),
         { id: 'datos_beat', label: 'Dejarla y volver a por su mochila al colegio', cost: 2, goto: 'colegio',
           effects: [['npcAlive', 'noa', false], ['flag', 'mochilaNoaQueda'], ['place', 'colegio'], ['fear', 14], ['trust', 'hector', -10],
@@ -1130,7 +1130,7 @@
       var o = [
         { id: 'aceptar_hector', label: 'Aceptar su ayuda con los senderos, paso a paso', cost: 1, goto: '__return__',
           effects: [['met', 'hector'], ['know', 'fragmento', 2], ['rumor', 0], ['trust', 'hector', 12], ['flag', 'hectorTeEmpujo'],
-            ['log', 'mech', 'Aceptas trabajar con Héctor y sientes que aquello del bosque ya no es un rumor, sino una carga que llevas contra el pecho. Todavía faltan las mediciones cerradas de Noa, el equipo adecuado, el punto exacto y manos que no tiemblen al acercarse.']] },
+            ['log', 'mech', 'Aceptas trabajar con Héctor y aquello del bosque deja de ser un rumor para convertirse en una carga que llevas contra el pecho. Faltan las mediciones cerradas de Noa, equipo de verdad, el punto exacto y unas manos que no tiemblen al acercarse. Casi nada. Todo.']] },
         { id: 'preguntar_hector_noa', label: 'Preguntarle dónde está Noa exactamente', cost: 1, goto: '__return__',
           effects: [['met', 'hector'], ['know', 'fragmento', 2], ['trust', 'hector', 8],
             ['log', 'narr', vivo(s, 'noa') ? 'Héctor señala hacia los pinos y responde con la seguridad de quien ha seguido sus huellas: «Noa estará en el bosque o en el colegio, con su gorro amarillo; ese gorro no se pierde, se sigue».' : 'Héctor aprieta el mapa entre los dedos y responde sin mirarte: «Noa ya no está, pero su mochila sigue en el colegio; si traes la libreta, la estudiamos juntos, página a página».']] },
@@ -1180,7 +1180,7 @@
         requiresKnowledge: { fragmento: 2 },
         effects: [['trust', 'hector', 10], ['trust', 'noa', 8], ['fear', -4], ['place', 'crater']]
           .concat(know(s, 'fragmento', 3) && equipoFragmento(s) && !s.cure.laboratorio ? [['cure', 'laboratorio'], ['prepared', 'equipoFragmento', true]] : [])
-          .concat([['log', 'narr', 'Revisáis la ruta del arroyo, el círculo de muertos y el equipo con la calma de quien ya no puede permitirse improvisar entre la ceniza. Revisar no localiza el punto exacto ni compromete a nadie: solo deja claro qué falta antes de bajar en serio.']]) });
+          .concat([['log', 'narr', 'Revisáis la ruta del arroyo, el círculo de muertos y el equipo con la calma de quien ya no puede permitirse improvisar entre la ceniza. Al volver, nadie ha prometido nada y el punto exacto sigue escondido, pero ya sabéis, con una claridad que duele, qué falta antes de bajar en serio.']]) });
       if (know(s, 'cerco', 2)) o.push({ id: 'negociar_militares_preparacion', label: 'Hablar con la patrulla militar antes de que las vallas se cierren', cost: 1, goto: '__return__',
         requiresKnowledge: { cerco: 2 },
         blockedWhen: function (st) {
@@ -1234,8 +1234,8 @@
       var quien = personaFragmento(s) === 'noa'
         ? 'Noa lee la frecuencia en voz alta, con el gorro amarillo bien calado y la libreta temblándole entre las manos'
         : 'Héctor sigue los datos de Noa paso a paso, con el mapa sujeto bajo una piedra y la barba llena de ceniza';
-      return quien + ' mientras tú, con la protección gruesa fría y pesada, levantas aquello tibio del punto exacto y lo encierras en el recipiente metálico. Aquel ritmo acelera con furia, el brillo violeta tiñe la ceniza y la procesión de muertos rompe el círculo gimiendo, porque vienen a por lo suyo y quien defiende la barricada eres tú.' +
-        (intentos(s, 'fragmento') ? ' Ya consumiste un intento aquí abajo, y la ceniza lo recuerda en cada marca removida.' : '');
+      return quien + ' mientras tú, con la protección gruesa fría y pesada, levantas aquello tibio de entre la ceniza y lo encierras en el recipiente metálico. El ritmo acelera con furia. El brillo violeta tiñe la ceniza, el metal te vibra en las manos y la procesión de muertos rompe el círculo gimiendo: vienen a por lo suyo, y entre ellos y el recipiente solo estás tú.' +
+        (intentos(s, 'fragmento') ? ' La ceniza removida del intento anterior sigue ahí, marcando dónde ya fallaste una vez.' : '');
     },
     options: function (s) {
       var ultimo = s.day >= 7;
@@ -1244,17 +1244,17 @@
           enemy: 'La horda baja a la ceniza gimiendo a por lo suyo', pulses: 10, noisePlace: 'crater', noise: 4,
           actions: acts(s, true), winGoto: 'final', partialGoto: ultimo ? 'final' : 'bosque', loseGoto: ultimo ? 'final' : 'bosque',
           winEffects: [['cure', 'sintetizada'], ['item', 'fragmento'], ['fear', -10], ['attempt', 'fragmento'],
-            ['finish', { id: 'fragmento_neutralizado', title: 'Aquello, encerrado', cause: 'Encerraste aquello en el recipiente, apagaste su ritmo violeta y la horda perdió el norte entre los pinos, de modo que la ciudad cercada tuvo por fin una salida.' }]],
+            ['finish', { id: 'fragmento_neutralizado', title: 'Aquello, encerrado', cause: 'Encerraste aquello en el recipiente y su ritmo se apagó contra el metal, primero furioso, luego cada vez más lento, hasta que solo quedó tu respiración. Entre los pinos, la horda perdió el norte: los muertos se detuvieron, giraron las cabezas hacia ninguna parte y empezaron a dispersarse como una procesión sin santo. La ciudad cercada, por fin, tuvo una salida.' }]],
           partialEffects: ultimo
             ? [['health', -12], ['fear', 10], ['attempt', 'fragmento'], ['flag', 'contenedorDanado'],
               ['finish', { id: 'huida_amarga', title: 'Huida amarga', cause: 'Al amanecer del día 7 el recipiente quedó abollado y aquel ritmo siguió latiendo a medias entre la ceniza, así que saliste del bosque con las manos vacías y la horda aprendiendo otra vez tu olor; un parcial no era un final, y ya no quedaba mañana para repararlo.' }]]
             : [['health', -12], ['fear', 10], ['attempt', 'fragmento'], ['flag', 'contenedorDanado'], ['cure', 'laboratorio', false], ['prepared', 'equipoFragmento', false], ['place', 'bosque'],
-              ['log', 'danger', 'Aquel ritmo se debilita durante un instante, pero la horda abolla el recipiente y te obliga a salir entre gemidos y ceniza levantada. No es un final, solo un intento consumido: habrá que reparar el recipiente y volver con la cadena completa, si todavía queda luz.']],
+              ['log', 'danger', 'Aquel ritmo se debilita durante un instante, pero la horda abolla el recipiente y te obliga a salir entre gemidos y ceniza levantada. Habrá que reparar el recipiente y volver a bajar con todo en su sitio, si todavía queda luz y si las piernas te obedecen.']],
           loseEffects: ultimo
             ? [['health', -22, 'La horda llegó al recipiente antes de que aquel ritmo se apagara y te apartó a golpes.'], ['fear', 18], ['attempt', 'fragmento'],
               ['finish', { id: 'cerco_amargo', title: 'El cerco', cause: 'La horda llegó al recipiente al amanecer del día 7 antes de que aquel ritmo se apagara, y las vallas se cerraron sobre la ciudad con el brillo violeta todavía llamando a los muertos.' }]]
             : [['health', -22, 'La horda llegó al recipiente antes de que aquel ritmo se apagara y te apartó a golpes.'], ['fear', 18], ['attempt', 'fragmento'], ['flag', 'contenedorDanado'], ['cure', 'laboratorio', false], ['prepared', 'equipoFragmento', false], ['place', 'bosque'],
-              ['log', 'danger', 'El intento se interrumpe entre gemidos y ceniza levantada y queda consumido, con el recipiente abollado junto a una piedra. Los datos y la persona siguen a salvo si tú sigues vivo, pero nadie te regalará otro intento gratis: repara el equipo y vuelve solo con la cadena completa.']],
+              ['log', 'danger', 'El intento se interrumpe entre gemidos y ceniza levantada y queda consumido, con el recipiente abollado junto a una piedra. Los datos siguen a salvo y la persona que sabe hacerlo también, si tú sigues vivo. Repara el equipo y no vuelvas hasta tenerlo todo: la ceniza no perdona dos veces la misma prisa.']],
         }),
       ];
       if (s.items.includes('bengalas')) o.push({ id: 'bengalas_sintesis', label: 'Lanzar bengalas lejos de la ceniza y ganar minutos', cost: 1, goto: 'sintesis',
@@ -1306,25 +1306,25 @@
       check: { label: 'Huida final (cerco)', base: 34, threshold: 62,
         bonuses: [{ flag: 'conocesCerco', value: 16, label: 'conoces los turnos' }, { flag: 'oficialTeDebe', value: 22, label: 'el oficial te debe una' }, { item: 'mapa', value: 12, label: 'el mapa de Héctor' }, { flag: 'familiaRefugio', value: 8, label: 'la familia te contó el cambio de turno' }, { tag: 'huida', value: 12, label: 'conoces el barrio y aún te quedan piernas para correr' }],
         successGoto: 'final', failGoto: 'final',
-        successEffects: [['finish', { id: 'huida_amarga', title: 'Huida amarga', cause: 'Cruzaste las vallas sin apagar aquel ritmo del bosque, aprovechando el hueco que el miedo dejó en la alambrada, y la ciudad quedó atrás parpadeando en violeta entre gemidos.' }]],
-        failEffects: [['finish', { id: 'cerco_amargo', title: 'El cerco', cause: 'Las vallas no se abrieron para ti, ni con ruegos ni con la horda empujando a tu espalda, y los focos te devolvieron a las calles cercadas.' }]] } };
+        successEffects: [['finish', { id: 'huida_amarga', title: 'Huida amarga', cause: 'Cruzaste las vallas sin apagar aquel ritmo del bosque, aprovechando el hueco que el miedo dejó en la alambrada. No miraste atrás hasta estar lejos. Cuando lo hiciste, la ciudad seguía ahí, parpadeando en violeta entre gemidos, y supiste que salir no era lo mismo que haberla salvado. Pero estabas fuera, y eso también cuenta.' }]],
+        failEffects: [['finish', { id: 'cerco_amargo', title: 'El cerco', cause: 'Las vallas no se abrieron para ti, ni con ruegos ni con la horda empujando a tu espalda. Los focos te devolvieron a las calles cercadas, y el altavoz repitió que todo era por tu seguridad. Esta vez ni siquiera sonó a mentira: sonó a epitafio.' }]] } };
   }
   function opcionQuedarse(s) {
     return { id: 'quedarse_final', label: 'Quedarte con los tuyos tras la barricada', cost: 0, goto: 'final',
-      effects: [['finish', { id: 'quedarse', title: 'Quedarse', cause: 'Elegiste no dejar a nadie atrás y te quedaste con los tuyos tras la barricada, escuchando cómo las vallas se cerraban y cómo el bosque seguía llamando a los muertos; no es un final de consolación, es una elección con el precio a la vista.' }]] };
+      effects: [['finish', { id: 'quedarse', title: 'Quedarse', cause: 'Elegiste no dejar a nadie atrás y te quedaste con los tuyos tras la barricada, escuchando cómo las vallas se cerraban y cómo el bosque seguía llamando a los muertos. Marta sirvió sopa. Lucía contó vendas. Alguien, en la oscuridad, empezó a cantar bajito y nadie le mandó callar. No es el final que habrías elegido al principio; es el que elegiste al final, con el precio a la vista, y eso lo hace tuyo.' }]] };
   }
   SCENES.amanecer_final = {
     _comunesWrapped: true,
     title: 'Amanecer del día 7', place: 'calle',
     art: art('peligro', ['zombi1'], 'cerco', '¡ALTO! ¡GRRR!', null),
     text: function (s) {
-      if (s.cure.sintetizada) return 'Amanece con aquel ritmo apagado y las radios despertando sin interferencias por primera vez en una semana, como si la ciudad volviera a respirar. Las vallas tendrán que abrirse o explicar por qué encerraron a un barrio entero con los muertos.';
+      if (s.cure.sintetizada) return 'Amanece con aquel ritmo apagado. Las radios despiertan sin interferencias por primera vez en una semana, y el silencio que dejan no es vacío: es la ciudad volviendo a respirar. Las vallas tendrán que abrirse, o explicar por qué encerraron a un barrio entero con los muertos.';
       var partes = ['Amanece el día 7 y las vallas se cierran del todo con un chirrido de metal y órdenes gritadas por altavoz.'];
       if (listo(s)) partes.push('Tienes la cadena completa para encerrar aquello del bosque —comprensión, punto exacto, equipo y una persona viva que sabe hacerlo contigo— y solo unas horas robadas al ejército, así que bajar a la ceniza es una elección sencilla y terrible.');
       else if (know(s, 'fragmento', 1)) partes.push('Para aquello del bosque te faltó ' + faltaFragmento(s).join(', ') + ', y el brillo violeta sigue llamando a la horda entre los pinos.');
       if (heliListo(s)) partes.push('En el tejado del hospital, el aparato espera con el depósito lleno, la batería instalada, el piloto presente y la camilla preparada si hacía falta, así que es ahora o nunca, porque la horda ya ha empezado a subir.');
       else if (know(s, 'helicoptero', 1)) partes.push('Para el tejado te faltó ' + heliFalta(s).join(', ') + ', y el aparato seguirá siendo una promesa de metal sobre las vallas.');
-      if (!listo(s) && !heliListo(s)) partes.push('Sin ninguna cadena completa, no hay final de consolación: quedan las salidas que sí preparaste o conociste, cruzar las vallas a la desesperada o quedarte con los tuyos tras la barricada, cada una con su precio.');
+      if (!listo(s) && !heliListo(s)) partes.push('Quedan las salidas que sí preparaste o llegaste a conocer, cruzar las vallas a la desesperada o quedarte con los tuyos tras la barricada. Ninguna es de consolación: cada una cobra su precio y cada una, a su manera, es una forma de terminar.');
       return partes.join(' ');
     },
     options: function (s) {
@@ -1333,7 +1333,7 @@
         o.push({ id: 'entregar_amanecer', label: 'Entregar el recipiente y contar la historia entera', cost: 0, goto: 'final',
           effects: [['finish', { id: 'fragmento_neutralizado', title: 'Aquello, encerrado', cause: 'Apagaste aquel ritmo y entregaste el recipiente cerrado, para que la ciudad cercada tuviera una salida y las radios volvieran a sonar sin interferencias.' }]] });
         o.push({ id: 'alejar_fragmento', label: 'Alejar aquello de la ciudad tú mismo', cost: 0, goto: 'final',
-          effects: [['finish', { id: 'fragmento_alejado', title: 'Aquello, alejado', cause: 'Te llevaste aquello lejos de la ciudad, encerrado en el recipiente y latiendo contra tu espalda, hasta un lugar donde su ritmo ya no pudiera llamar a ningún muerto.' }]] });
+          effects: [['finish', { id: 'fragmento_alejado', title: 'Aquello, alejado', cause: 'Te llevaste aquello lejos de la ciudad, encerrado en el recipiente y latiendo contra tu espalda a cada paso, hasta un lugar donde su ritmo ya no pudiera llamar a ningún muerto. Cuando por fin lo dejaste en el suelo, te alejaste sin mirar atrás, por si acaso el silencio también sabía tu nombre.' }]] });
         o.push(opcionQuedarse(s));
         return o;
       }
@@ -1360,7 +1360,7 @@
   SCENES.amanecer_salidas = {
     title: 'Amanecer del día 7 — las demás salidas', place: 'calle',
     art: art('peligro', ['zombi1'], 'cerco', '¡ALTO! ¡GRRR!', null),
-    text: 'Las vallas se cierran entre focos y alambradas mientras la horda gime hacia el bosque. Aquí están las salidas que preparaste o llegaste a conocer, cada una con su matiz y su precio, y ninguna aparece por arte de magia: si una vía no está, es porque nunca la preparaste ni la conociste.',
+    text: 'Las vallas se cierran entre focos y alambradas mientras la horda gime hacia el bosque. Aquí están las salidas que preparaste o llegaste a conocer, cada una con su matiz y su precio. Si una vía no aparece, no es un olvido del amanecer: es que nunca la preparaste ni llegaste a conocerla.',
     options: function (s) {
       return salidasComunes(s).concat([opcionCerco(s), opcionQuedarse(s),
         { id: 'volver_amanecer', label: 'Volver a mirar el amanecer entero', cost: 0, goto: 'amanecer_final', effects: [] }]).slice(0, 5);
@@ -1459,7 +1459,7 @@
     },
     // Hilo para el diario: [clave cure, etiqueta, concepto, nivel mínimo].
     thread: [
-      ['verdad', 'Has comprendido que lo que cayó llama a los muertos y cómo se encierra', 'fragmento', 3],
+      ['verdad', 'Comprendes que lo que cayó llama a los muertos, y sabes cómo se encierra', 'fragmento', 3],
       ['muestra', 'Has localizado el punto exacto entre la ceniza', 'fragmento', 2],
       ['cuaderno', 'Tienes la libreta de Noa con la frecuencia y el riesgo', 'fragmento', 3],
       ['cientifica', 'Noa se ha comprometido a hacerlo contigo', 'fragmento', 3],
@@ -1470,9 +1470,9 @@
     routeIds: ['fragmento', 'helicoptero', 'cerco', 'vehiculo', 'refugio', 'militares'],
     routes: [
       { id: 'fragmento', title: 'Lo que cayó en el bosque', concept: 'fragmento', level: 3,
-        text: 'Puedes encerrar aquello si lo comprendes con Noa o con Héctor y los datos obtenidos, localizas el punto exacto entre la ceniza, llevas la protección gruesa y el recipiente que cierra, y una persona viva que sabe hacerlo está presente contigo.' },
+        text: 'Encerrar aquello pide entenderlo —con Noa, o con Héctor y los datos obtenidos—, dar con el punto exacto entre la ceniza, llevar la protección gruesa y el recipiente que cierra, y bajar con una persona viva que sepa hacerlo y se quede cuando la horda gima.' },
       { id: 'helicoptero', title: 'El aparato del tejado', concept: 'helicoptero', level: 3,
-        text: 'Puedes huir por el tejado si descubres el aparato, echas el combustible, instalas la batería y un piloto vivo y presente se compromete a despegar, con la camilla de la hermana preparada si pilota Darío.' },
+        text: 'Huir por el tejado pide echar el combustible, instalar la batería y que un piloto vivo se comprometa a despegar; si pilota Darío, su hermana sube en camilla o no sube nadie.' },
       { id: 'cerco', title: 'Cruzar las vallas', concept: 'cerco', level: 2,
         text: 'Puedes intentar cruzar el cerco si conoces sus turnos, llevas el mapa de Héctor o alguien de la valla te debe una mirada a otro lado; sin preparación, será a la desesperada.' },
       { id: 'vehiculo', title: 'La salida de Mateo', concept: 'vehiculo', level: 2,

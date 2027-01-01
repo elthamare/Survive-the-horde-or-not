@@ -376,5 +376,46 @@ button{font-family:inherit;cursor:pointer}
   font-size:12.5px;letter-spacing:.5px;text-transform:uppercase;color:#6b7280}
 .scene-previous-text{font-style:italic;color:#6b7280;margin-top:8px}
 
-#options button.blocked{opacity:.62;cursor:not-allowed;background:#e8e2d4}
-#options .blocked-why{display:block;margin-top:4px;font-size:13px;font-weight:bold;color:var(--blood)}
+#options button.blocked{opacity:.72;cursor:help;background:#e8e2d4}
+
+/* Feedback 1 ene 2027: motivo bloqueado tras icono de ayuda y opciones
+   con scroll propio. La zona de decisiones cede altura (la viñeta y el
+   texto ya ceden) y la lista scrollea por dentro: ninguna opción queda
+   fuera de pantalla inalcanzable en un móvil bajo. */
+#options{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;margin-top:9px}
+#options-list{display:flex;flex-direction:column;gap:7px;min-height:0;overflow-y:auto;
+  padding:2px 5px 6px 2px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  scrollbar-width:thin}
+#options-more{flex:0 0 auto;text-align:center;font-family:"Arial Black",Impact,sans-serif;
+  font-size:12px;letter-spacing:.4px;color:#ffffff;background:var(--blood);
+  border:3px solid var(--ink);border-radius:4px 11px 5px 12px;box-shadow:2px 2px 0 var(--ink);
+  padding:4px 8px;margin-top:6px}
+.opt-row{display:flex;gap:7px;align-items:stretch}
+.opt-row .opt-btn{flex:1 1 auto;min-width:0}
+.blocked-help{flex:0 0 46px;background:var(--gold);color:var(--ink);
+  border:3px solid var(--ink);border-radius:50%;box-shadow:3px 3px 0 var(--ink);
+  font-family:"Arial Black",Impact,sans-serif;font-size:20px;font-weight:900;
+  min-height:46px;align-self:center;padding:0}
+.blocked-help:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.blocked-help[aria-expanded="true"]{background:var(--blood);color:#ffffff}
+.blocked-tip{background:#fff1f2;color:var(--ink);border:3px solid var(--blood);
+  border-left:10px solid var(--blood);border-radius:4px 12px 5px 13px;
+  box-shadow:3px 3px 0 rgba(20,16,12,.85);padding:9px 12px;font-size:15px;
+  line-height:1.45;font-weight:bold;margin-left:14px}
+/* Pantallas bajas: la viñeta y la franja de texto ceden antes que las
+   opciones, y todo flujo (creación, modal, combate) puede scrollear por
+   dentro en vez de dejar botones fuera de alcance. */
+@media (max-height:700px){
+  #panel-wrap{min-height:84px}
+  #scene-text{min-height:52px;padding:8px 11px}
+  #scene-text.compact #scene-text-body{max-height:2.2em}
+  #log{padding:5px 10px}
+  #log-body{max-height:1.5em}
+  #options button{padding:9px 11px;font-size:15px}
+}
+.cover-card{overflow-y:auto;-webkit-overflow-scrolling:touch}
+#modal-card{min-height:0}
+#modal-body{min-height:0}
+#modal-actions{flex-wrap:wrap}
+#meters{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#combat-result{min-height:0}
