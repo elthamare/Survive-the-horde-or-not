@@ -730,17 +730,20 @@
     var place = sc.place || state.place;
     var roleByPlace = { farmacia: 'lucia', bar: 'marta' };
     var role = roleByPlace[place];
+    var variantLine = null;
     if (role && castOf(state, role) && castOf(state, role).line &&
         state.places[place] && state.places[place].visits <= 1) {
-      text = text + '\n\n' + castOf(state, role).line.split('{name}').join(firstName(state, role));
+      variantLine = castOf(state, role).line.split('{name}').join(firstName(state, role));
     }
     var keySceneRole = { elena_escena: 'elena', noa_escena: 'noa', ines_escena: 'ines' }[state.sceneId];
     if (keySceneRole && castOf(state, keySceneRole) && castOf(state, keySceneRole).line &&
         !state.flags['variantLine_' + state.sceneId]) {
-      text = text + '\n\n' + castOf(state, keySceneRole).line.split('{name}').join(firstName(state, keySceneRole));
+      variantLine = castOf(state, keySceneRole).line.split('{name}').join(firstName(state, keySceneRole));
     }
-    // La consecuencia de la última decisión se lee en la escena, no solo en el log.
-    if (state.outcome) text = state.outcome + '\n\n' + text;
+    // La consecuencia de la última decisión se lee en la escena, no solo en
+    // el log. Ya viene renombrada (sale del log), así que se antepone tal
+    // cual: renombrarla otra vez pisaría nombres que coinciden con el
+    // canónico de otro personaje. La línea de variante, igual.
     var opts = (typeof sc.options === 'function' ? sc.options(state) : sc.options) || [];
     opts = opts.filter(function (o) { return !o.if || o.if(state); });
     // Auditoría de opciones: sin duplicados de etiqueta+destino ni dos
@@ -776,7 +779,9 @@
     return {
       id: state.sceneId,
       title: narrate(state, typeof sc.title === 'function' ? sc.title(state) : sc.title),
-      text: narrate(state, text), outcome: state.outcome ? narrate(state, state.outcome) : null,
+      text: (state.outcome ? state.outcome + '\n\n' : '') + narrate(state, text) +
+        (variantLine ? '\n\n' + variantLine : ''),
+      outcome: state.outcome || null,
       art: art,
       options: opts.map(function (o, i) {
         return { index: i, id: o.id || ('opt' + i), label: narrate(state, o.label),
@@ -1328,7 +1333,7 @@
           look: cast.look || def.npcs[id].look || '', fear: narrate(state, def.npcs[id].fear || '') };
       });
     var comp = companionInfo(state);
-    return { clues: state.clues.slice(), thread: thread,
+    return { clues: state.clues.map(function (c) { return narrate(state, c); }), thread: thread,
       bond: state.bond && BONDS[state.bond] ? BONDS[state.bond] : null,
       reputation: reputation(state),
       rumors: (state.rumors || []).map(function (r) { return { text: narrate(state, r.text), known: r.known }; }),
@@ -1337,7 +1342,10 @@
       routes: (Array.isArray(def.routes) ? def.routes : Object.values(def.routes || {})).map(function (r) {
         return narrate(state, typeof r === 'string' ? r : (r.title ? r.title + ': ' : '') + (r.text || ''));
       }),
-      relations: relations, decisions: (state.stats.decisiones || []).slice(-8) };
+      relations: relations,
+      decisions: (state.stats.decisiones || []).slice(-8).map(function (d) {
+        return { day: d.day, label: narrate(state, d.label) };
+      }) };
   }
   function serialize(state) { return JSON.stringify(state); }
   function deserialize(json) {
@@ -1354,7 +1362,25 @@
     if (!s.reputation) s.reputation = { vecinos: 0, militares: 0 };
     if (!s.rumors) s.rumors = makeRumors(s);
     if (!s.bond) s.bond = Object.keys(BONDS)[Math.abs(s.seed || 1) % Object.keys(BONDS).length];
-    if (!s.cast) assignCast(s);
+    if (!s.cast) {
+      // Guardado anterior al reparto de nombres: el registro y demás textos
+      // ya escritos guardan los nombres canónicos («Farmacia de Lucía»)
+      // mientras la escena ya usa los nuevos (Dolores). Se reescriben una
+      // sola vez al cargar, con el reparto recién asignado, para que no
+      // convivan dos nombres del mismo personaje. Los rumores y las
+      // consecuencias pendientes no se tocan: se renombran al mostrarse.
+      assignCast(s);
+      (s.log || []).forEach(function (e) { if (e && e.text) e.text = narrate(s, e.text); });
+      ['outcome', 'prevOutcome'].forEach(function (k) {
+        if (typeof s[k] === 'string') s[k] = narrate(s, s[k]);
+      });
+      if (Array.isArray(s.pendingOutcome)) {
+        s.pendingOutcome = s.pendingOutcome.map(function (l) { return narrate(s, l); });
+      }
+      if (s.stats && typeof s.stats.lastHelp === 'string') {
+        s.stats.lastHelp = narrate(s, s.stats.lastHelp);
+      }
+    }
     return s;
   }
 

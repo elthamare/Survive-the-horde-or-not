@@ -622,7 +622,7 @@
         }).join('')
       : '<p>Vacía. Todo lo que lleves tendrá una mecánica; nada decorativo.</p>') +
       '<h3>Hilo principal</h3><p>' + cureLines + '</p>' +
-      '<p><b>Indicios del origen:</b> ' + (state.clues.length ? esc(state.clues.join(' · ')) : 'ninguno todavía') + '</p>');
+      '<p><b>Indicios del origen:</b> ' + (state.clues.length ? esc(E.diary(state).clues.join(' · ')) : 'ninguno todavía') + '</p>');
   };
   $('btn-diary').onclick = function () {
     if (!state) return;
@@ -668,7 +668,7 @@
       return '<div class="map-place' + (p.known ? '' : ' unknown') + (p.noise >= 4 ? ' danger' : '') +
         '" style="left:' + (12 + d.x * 19) + '%;top:' + (16 + d.y * 32) + '%">' +
         '<span class="dot">' + (here ? '📍' : p.known ? '✕' : '?') + '</span>' +
-        esc(p.known ? d.name : '¿?') + (p.noise >= 4 ? '<br>ruido ' + p.noise : '') + '</div>';
+        esc(p.known ? E.placeName(state, id) : '¿?') + (p.noise >= 4 ? '<br>ruido ' + p.noise : '') + '</div>';
     }).join('');
     openModal('🗺️ Mapa de memoria', '<div class="map-grid">' + places + '</div>' +
       '<p>Garabateado por ti, a tinta. El mapa informa; no se juega sobre él. ' +

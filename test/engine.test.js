@@ -284,6 +284,13 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   ok(/#cover\{[^}]*overflow:hidden/.test(cssSrc), 'portada sin desplazamiento de página');
   ok(/\.cover-card\{[^}]*height:100%[^}]*display:flex/.test(cssSrc), 'tarjeta de creación a altura completa');
   ok(cssSrc.includes('@media (max-width:560px),(max-height:780px)'), 'portada compacta en móvil vertical');
+  // Con la sección de vínculo, la creación se compacta en móvil para que
+  // «Empezar el día 0», práctica y demás botones no queden recortados.
+  const mobileCss = cssSrc.slice(cssSrc.indexOf('@media (max-width:560px),(max-height:780px)'));
+  ok(/\.chips button\{padding:5px 7px/.test(mobileCss), 'chips compactos en móvil (con vínculo)');
+  ok(/#btn-play\{margin-top:6px;padding:10px/.test(mobileCss), 'botón de empezar compacto en móvil');
+  ok(/\.cover-row button\{padding:6px/.test(mobileCss), 'botones inferiores compactos en móvil');
+  ok(gameSrc.includes('E.placeName(state, id)'), 'el mapa usa el nombre del reparto, no el canónico');
 }
 
 // --- integridad del contenido: goto existentes ---
@@ -725,8 +732,36 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   // Guardado antiguo sin reparto: se asigna al cargar.
   const old = JSON.parse(E.serialize(newState(77)));
   delete old.cast; delete old.bond; delete old.rumors;
+  // Textos ya escritos con nombres canónicos, como en un guardado anterior
+  // al reparto: el registro decía «Farmacia de Lucía» y la escena, Dolores.
+  old.log = [{ type: 'narr', text: '▸ Ir a la farmacia de Lucía', day: 0, phase: 'mañana' },
+    { type: 'info', text: 'Farmacia de Lucía: Lucía te guarda una caja.', day: 0, phase: 'mañana' }];
+  old.outcome = 'Lucía cierra la persiana de la farmacia.';
+  old.prevOutcome = 'Tomás riega plantas ya regadas.';
+  old.pendingOutcome = ['Marta te deja sopa en la puerta del bar.'];
+  old.clues = ['brillos en el bosque, según Noa'];
+  old.stats.decisiones = [{ day: 0, label: 'Ir a la farmacia de Lucía' }];
+  old.stats.lastHelp = 'Marta vigila la puerta mientras registras.';
   const loaded = E.deserialize(JSON.stringify(old));
   ok(loaded.cast && loaded.bond && loaded.rumors.length, 'guardado antiguo gana reparto, vínculo y rumores');
+  // Continuidad: ningún texto guardado conserva el nombre canónico si el
+  // reparto le dio otro, y el registro coincide con el renombrado actual.
+  eq(loaded.log[1].text, E.narrate(loaded, 'Farmacia de Lucía: Lucía te guarda una caja.'),
+    'el registro antiguo se reescribe con el reparto nuevo');
+  if (E.firstName(loaded, 'lucia') !== 'Lucía') {
+    ok(!loaded.log.some(l => l.text.includes('Lucía')), 'el registro ya no dice Lucía si ahora es ' + E.firstName(loaded, 'lucia'));
+    ok(!loaded.outcome.includes('Lucía'), 'la consecuencia guardada tampoco conserva Lucía');
+  }
+  eq(loaded.outcome, E.narrate(loaded, 'Lucía cierra la persiana de la farmacia.'), 'outcome antiguo renombrado');
+  eq(loaded.pendingOutcome[0], E.narrate(loaded, 'Marta te deja sopa en la puerta del bar.'), 'pendingOutcome antiguo renombrado');
+  eq(loaded.stats.lastHelp, E.narrate(loaded, 'Marta vigila la puerta mientras registras.'), 'última ayuda antigua renombrada');
+  // Diario: indicios y decisiones se renombran al mostrarse.
+  const dl = E.diary(loaded);
+  eq(dl.clues[0], E.narrate(loaded, 'brillos en el bosque, según Noa'), 'indicio del diario con el nombre nuevo');
+  eq(dl.decisions[0].label, E.narrate(loaded, 'Ir a la farmacia de Lucía'), 'decisión del diario con el nombre nuevo');
+  // Recargar el guardado ya migrado no vuelve a renombrar (sin doble paso).
+  const reloaded = E.deserialize(E.serialize(loaded));
+  eq(JSON.stringify(reloaded.log), JSON.stringify(loaded.log), 'recargar no re-renombra el registro');
 }
 
 console.log('engine.test.js OK — ' + n + ' comprobaciones');
