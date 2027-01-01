@@ -75,7 +75,8 @@
   }
   // Cadena AND del fragmento: comprendido + localizado + equipo + persona.
   function listo(s) {
-    return know(s, 'fragmento', 3) && !!s.cure.muestra && equipoFragmento(s) && !!personaFragmento(s);
+    return know(s, 'fragmento', 3) && !!s.cure.muestra && equipoFragmento(s) && !!personaFragmento(s) &&
+      (!E.maturationReady || E.maturationReady(s, 'fragmento'));
   }
   function faltaFragmento(s) {
     var f = [];
@@ -85,6 +86,8 @@
     if (!s.items.includes('contenedor')) f.push('un recipiente metálico que cierre de verdad');
     if (s.flags.contenedorDanado) f.push('reparar el recipiente abollado en el último intento');
     if (!personaFragmento(s)) f.push('una persona viva que sepa hacerlo contigo y esté presente');
+    var matF = E.maturationReason && E.maturationReason(s, 'fragmento');
+    if (matF) f.push(matF);
     return f;
   }
   function pilotoVivo(s) {
@@ -95,6 +98,7 @@
   // piloto vivo, conocido y presente (+ hermana preparada si pilota Darío,
   // porque el texto promete que ella sube en camilla).
   function heliListo(s) {
+    if (E.maturationReady && !E.maturationReady(s, 'helicoptero')) return false;
     if (!know(s, 'helicoptero', 2) || !s.flags.heliCombustible || !s.flags.heliBateria) return false;
     var p = pilotoVivo(s);
     if (!p) return false;
@@ -107,6 +111,8 @@
     if (!s.flags.heliBateria) f.push('una batería de arranque que despierte el motor');
     if (!pilotoVivo(s)) f.push('alguien vivo y presente que se siente a los mandos y se atreva a despegar');
     else if (pilotoVivo(s) === 'dario' && !s.flags.hermanaPreparada) f.push('preparar la camilla de la hermana de Darío para subirla al tejado');
+    var matH = E.maturationReason && E.maturationReason(s, 'helicoptero');
+    if (matH) f.push(matH);
     return f;
   }
 
@@ -116,6 +122,8 @@
     if (!s.flags.conocesCerco && !s.flags.oficialTeDebe && !s.items.includes('mapa') && !s.flags.familiaRefugio) {
       f.push('turnos conocidos, el mapa de Héctor, una deuda del oficial o el aviso de la familia');
     }
+    var matCerco = E.maturationReason && E.maturationReason(s, 'cerco');
+    if (matCerco) f.push(matCerco);
     return f;
   }
   var NPCS = {
@@ -669,6 +677,11 @@
     },
     options: function (s) {
       var o = [];
+      if (know(s, 'fragmento', 2) && !know(s, 'fragmento', 3) && s.knowledgeDay && s.knowledgeDay.fragmento < s.day) {
+        o.push({ id: 'repasar_pulso', label: 'Escuchar el pulso una mañana más y atar lo que sabes', cost: 1, goto: 'crater',
+          effects: [['know', 'fragmento', 3], ['fear', 4],
+            ['log', 'narr', 'Escuchas el pulso con los ojos cerrados y cuentas los intervalos hasta que el patrón se ordena en tu cabeza: cuándo respira, cuándo llama y en qué instante se le puede meter mano sin que te arrastre. Ya no es un brillo en la ceniza; es un mecanismo, y los mecanismos se apagan.']] });
+      }
       if (listo(s) && !s.cure.sintetizada) o.push({ id: 'neutralizar', label: 'Bajar a encerrarlo con ' + (personaFragmento(s) === 'noa' ? 'Noa' : 'Héctor') + ' cubriéndote', cost: 2, goto: 'sintesis',
         requiresKnowledge: { fragmento: 3 },
         effects: [['flag', 'sintesisEnMarcha'], ['prepared', 'equipoFragmento', true], ['cure', 'laboratorio']] });

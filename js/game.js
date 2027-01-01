@@ -845,6 +845,9 @@
     var routes = d.routes.length
       ? '<h3>Salidas que conoces</h3>' + d.routes.map(function (r) { return '<p>▸ ' + esc(r) + '</p>'; }).join('')
       : '';
+    var enMarcha = d.enMarcha && d.enMarcha.length
+      ? '<h3>En marcha</h3>' + d.enMarcha.map(function (r) { return '<p>◐ ' + esc(r) + '</p>'; }).join('')
+      : '';
     var rel = d.relations.length ? d.relations.map(function (r) {
       return '<div class="rel-item"><b>' + esc(r.name) + (r.companion ? ' 🤝 te acompaña' : '') + '</b>' +
         esc(r.look) + (r.alive ? (r.infected ? ' · infectado/a' : '') : ' · murió') +
@@ -869,7 +872,7 @@
     openModal('📓 Diario', weather + bond + comp + rep + rumors +
       '<h3>Señales que has notado (' + d.clues.length + ')</h3><p>' +
       (d.clues.length ? esc(d.clues.join(' · ')) : 'Ninguno todavía. El día 0 está lleno de señales.') + '</p>' +
-      (thread ? '<h3>Qué buscas</h3><p>' + thread + '</p>' : '') + routes +
+      (thread ? '<h3>Qué buscas</h3><p>' + thread + '</p>' : '') + enMarcha + routes +
       '<h3>Gente que conoces</h3>' + rel +
       (d.decisions.length ? '<h3>Últimas decisiones</h3><p>' +
         d.decisions.map(function (x) { return 'Día ' + x.day + ': ' + esc(x.label); }).join('<br>') + '</p>' : ''));

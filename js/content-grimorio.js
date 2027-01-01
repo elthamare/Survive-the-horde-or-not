@@ -132,6 +132,8 @@
       ? 'el círculo de sal y velas no está preparado en este lugar'
       : 'ningún círculo de sal y velas está preparado');
     if (s.flags.ritualConsumido) falta.push('el intento ya se consumió y la llamada aprendió tu voz');
+    var matR = E.maturationReason && E.maturationReason(s, 'ritual');
+    if (matR) falta.push(matR);
     return falta;
   }
   function puedeLeerRitual(s) {
@@ -176,6 +178,8 @@
     var f = [];
     if (!know(s, 'cerco', 1)) f.push('conocer el cerco y por dónde respira');
     if (!huidaPreparada(s)) f.push('túnel despejado, pase del convoy o distracción con turnos conocidos');
+    var matCerco = E.maturationReason && E.maturationReason(s, 'cerco');
+    if (matCerco) f.push(matCerco);
     return f;
   }
 
@@ -273,7 +277,7 @@
           .concat([['log', 'narr', know(s, 'ritual', 2)
             ? 'Dejas la mochila junto a la puerta con sal de cocina, una muda seca y lo imprescindible para el ritual o para la huida. Preparar el final no te quita el miedo, pero te devuelve algo parecido a una elección.'
             : 'Dejas la mochila junto a la puerta con una muda seca y lo imprescindible para salir corriendo si la noche se tuerce. Preparar la huida no te quita el miedo, pero te devuelve algo parecido a una elección.']]) });
-      var r = registrar(s, 'casa', ['sarten', 'comida', 'vendas'], 'Registrar la cocina y los cajones');
+      var r = registrar(s, 'casa', ['sarten', 'sal', 'comida', 'vendas'], 'Registrar la cocina y los cajones');
       if (r) o.push(r);
       if (s.items.includes('comida')) o.push({ id: 'comer', label: 'Comer algo caliente, como una persona', cost: 1, goto: 'casa',
         effects: [['removeItem', 'comida'], ['tired', -18], ['fear', -8], ['log', 'info', 'Comes despacio, con la cuchara caliente entre los dedos, y durante un rato el mundo casi parece normal otra vez.']] });
@@ -321,8 +325,8 @@
             partial: [['flag', 'emboscadaCalle'], ['health', -8], ['fear', 8]],
             lose: [['flag', 'emboscadaCalle'], ['health', -16, 'El muerto te alcanzó entre los coches y te arañó el brazo con unas uñas que ya no eran de nadie antes de que pudieras zafarte.'], ['fear', 14], ['place', 'casa']] })));
       }
-      if (s.day >= 2) o.push({ id: 'atajo_callejon', label: 'Atajar por el callejón de la biblioteca', cost: 1, goto: 'encuentro',
-        effects: [['place', 'calle'], ['log', 'info', 'El callejón acorta el camino entre fachadas que sudan humedad, aunque también acorta la distancia con lo que sea que recita en la oscuridad.']] });
+      if (s.day >= 2) o.push({ id: 'atajo_callejon', label: 'Atajar por el callejón hasta la biblioteca', cost: 1, move: true, goto: 'biblioteca',
+        effects: [['place', 'biblioteca'], ['fear', 4], ['log', 'info', 'El callejón acorta el camino entre fachadas que sudan humedad y sales junto a la puerta trasera de la biblioteca, con el corazón en la garganta: también acorta la distancia con lo que sea que recita en la oscuridad, y no conviene abusar de él.']] });
       var r = registrar(s, 'calle', ['tablones', 'balas', null], 'Registrar el coche abandonado y los contenedores');
       if (s.day >= 1 && r) o.push(r);
       o = o.concat(exits([['farmacia', 'la farmacia'], ['casa', 'tu casa'], ['casa_vieja', 'la casa vieja'], ['biblioteca', 'la biblioteca']]));
@@ -404,10 +408,10 @@
               ['log', 'narr', 'Lucía te da la caja de antibióticos y baja la voz hasta convertirla en un hilo: «Estuvo en casa de Darío la noche que empezaron las campanas. Si alguien sabe qué es esto, es Inés, la de la biblioteca. Ella le prestó el libro.»']],
             failEffects: [['trust', 'lucia', -4], ['log', 'narr', '«No puedo darte nada», dice Lucía, abrazándose a sí misma. «Si se despierta recitando…» Te pide que te vayas, y justo entonces la puerta de atrás hace un ruido pequeño y horrible, como de uñas sobre madera.']] } });
         if (!s.items.includes('velas') && !s.flags.velasDadas && know(s, 'ritual', 1)) o.push({ id: 'pedir_velas',
-          label: know(s, 'ritual', 2) ? 'Pedirle velas de cera y sal gruesa para el círculo' : 'Pedirle velas y sal, como hacía tu abuela por si acaso',
+          label: know(s, 'ritual', 2) ? 'Pedirle velas de cera para el círculo' : 'Pedirle velas, como hacía tu abuela por si acaso',
           cost: 1, goto: 'farmacia', requiresKnowledge: { ritual: 1 },
-          effects: [['item', 'velas'], ['item', 'sal'], ['flag', 'velasDadas'], ['trust', 'lucia', 4],
-            ['log', 'narr', '«Velas y sal, como mi abuela», murmura Lucía, y te las da sin reírse. «Ella decía que la sal va en la puerta y la vela en la ventana, por si acaso. Pues por si acaso, ¿no?»']] });
+          effects: [['item', 'velas'], ['flag', 'velasDadas'], ['trust', 'lucia', 4],
+            ['log', 'narr', '«Velas, como mi abuela», murmura Lucía, y te las da sin reírse. «La sal gruesa se me acabó entre la puerta y lo de atrás; la de cocina de tu casa servirá, si aún te queda. Ella decía que la sal va en la puerta y la vela en la ventana, por si acaso. Pues por si acaso, ¿no?»']] });
         if (s.items.includes('comida')) o.push({ id: 'intercambio_lucia', label: 'Ofrecerle comida a cambio de medicinas y refugio', cost: 1, goto: 'farmacia',
           effects: [['removeItem', 'comida'], ['item', 'vendas'], ['trust', 'lucia', 14], ['flag', 'refugioFarmacia'],
             ['log', 'narr', 'Lucía acepta la comida, pero rechaza tu linterna con un gesto firme: «La necesitarás tú más que yo.» Luego mira las latas y sonríe de verdad por primera vez en días: «Menú degustación del fin del mundo, y sin reserva.»']] });
@@ -617,13 +621,16 @@
           },
           effects: [['item', 'transcripcion'], ['cure', 'cuaderno'], ['flag', 'transcripcionReal'], ['trust', 'ines', 10], ['fear', 8], ['know', 'ritual', 3],
             ['log', 'narr', 'Inés copia la última página letra a letra, con las gafas de media luna resbalándole por la nariz y la pluma arañando el papel en el silencio. «No la leas en voz alta», te advierte sin mirarte. «Ni en broma, ni dormido, ni para comprobar si suena bien.»']] });
-        if (!s.items.includes('llave_biblioteca') && ines.trust >= 52) o.push({ id: 'ines_llave', label: 'Pedirle la llave de la biblioteca', cost: 1, goto: 'biblioteca',
+        if (!s.items.includes('llave_biblioteca') && ines.trust >= 52 && (s.day >= 1 || s.cure.cientifica)) o.push({ id: 'ines_llave', label: 'Pedirle la llave de la biblioteca', cost: 1, goto: 'biblioteca',
           check: { label: 'Persuasión (llave de Inés)', npc: 'ines', base: 44, threshold: 58,
             bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { flag: 'hablasteInes', value: 10, label: 'la escuchaste' }],
             successGoto: 'biblioteca', failGoto: 'biblioteca',
             successEffects: [['item', 'llave_biblioteca'], ['trust', 'ines', 6],
               ['log', 'narr', 'Inés te entrega la llave como quien entrega un arma cargada. «Abre el fondo antiguo y la puerta trasera», dice. «Si me pasa algo, prométeme que el grimorio no se quedará solo con ellos.»']],
             failEffects: [['log', 'narr', '«La llave es mía, igual que la culpa es mía», responde Inés, cerrando la mano sobre el metal frío. «Todavía no puedo dártela.»']] } });
+        if (know(s, 'ritual', 2) && !know(s, 'ritual', 3) && s.knowledgeDay && s.knowledgeDay.ritual < s.day) o.push({ id: 'repasar_contrahechizo', label: 'Repasar con Inés lo que la llamada te ha enseñado durmiendo', cost: 1, goto: 'biblioteca',
+          effects: [['know', 'ritual', 3], ['fear', 4],
+            ['log', 'narr', 'Inés escucha tu relato de la noche sin interrumpirte y va tachando notas de su ficha, una a una. «Ya lo entiendes entero», dice al fin. «El precio, el círculo y por qué hay que leer contra ella y no con ella. Ahora solo falta que la llamada madure lo bastante para tener contra qué leer.»']] });
         if (s.cure.cientifica && !s.companion) o.push({ id: 'ines_acompana', label: 'Pedirle que venga contigo', cost: 1, goto: 'biblioteca',
           check: { label: 'Persuasión (que Inés te acompañe)', npc: 'ines', base: 46, threshold: 60,
             bonuses: [{ tag: 'persuasion', value: 12, label: 'persuasión' }, { item: 'grimorio', value: 10, label: 'llevas el grimorio' }],
@@ -694,13 +701,13 @@
           check: { label: 'Persuasión (que Inés se comprometa)', npc: 'ines', base: 44, threshold: 58,
             bonuses: [{ flag: 'hablasteInes', value: 12, label: 'la creíste' }, { tag: 'persuasion', value: 10, label: 'persuasión' }, { item: 'grimorio', value: 14, label: 'ya traes el grimorio' }, { item: 'transcripcion', value: 10, label: 'traes la transcripción' }],
             successGoto: 'biblioteca', failGoto: 'biblioteca',
-            successEffects: [['cure', 'cientifica'], ['cure', 'verdad'], ['know', 'ritual', 3], ['trust', 'ines', 15], ['stat', 'promesas', 'cubrir a Inés'],
+            successEffects: [['cure', 'cientifica'], ['cure', 'verdad'], ['know', 'ritual', 2], ['trust', 'ines', 15], ['stat', 'promesas', 'cubrir a Inés'],
               ['log', 'narr', '«Trato hecho», dice Inés, tendiéndote la mano fría. «Si caigo yo, coges la transcripción y buscas al padre Ruiz. No cree en nada, pero tiene voz de mando y una iglesia llena de velas; será peor, pero podrá leerlo.»']],
             failEffects: [['trust', 'ines', -5], ['log', 'narr', '«No me fío de los héroes de un solo día», dice Inés, cruzándose de brazos. «Tráeme el grimorio y entonces hablamos.» Todavía puede salir bien, pero cada hora que pasa la llamada aprieta más y convencerla costará más.']] } },
         { id: 'preguntar_alternativa_ines', label: 'Preguntarle qué pasa si ella no puede leerlo', cost: 1, goto: 'biblioteca',
-          effects: [['know', 'ritual', 2], ['log', 'narr', '«Si yo no puedo, lo leerá el padre Ruiz con la transcripción y en su iglesia», responde Inés. «Tardaría más y el precio sería mayor, pero saldría. Que nadie dependa de una sola persona en esta ciudad, ni siquiera de mí.»']] },
+          effects: [['flag', 'alternativaInes'], ['know', 'ritual', 2], ['log', 'narr', '«Si yo no puedo, lo leerá el padre Ruiz con la transcripción y en su iglesia», responde Inés. «Tardaría más y el precio sería mayor, pero saldría. Que nadie dependa de una sola persona en esta ciudad, ni siquiera de mí.»']] },
         { id: 'dejar_ines_cura', label: 'Dejarlo para luego', cost: 1, goto: 'biblioteca',
-          effects: [['know', 'ritual', 2], ['fear', 3],
+          effects: [['fear', 3],
             ['log', 'narr', 'Te marchas con la segunda parte ya oída y sin poder desoírla: hay una última página que deshace lo leído, con un círculo de sal y velas y un precio que Inés todavía no te ha nombrado entero.']] },
       ];
     },
@@ -948,13 +955,13 @@
           check: { label: 'Persuasión (vía del padre Ruiz)', npc: 'ruiz', base: 42, threshold: 58,
             bonuses: [{ item: 'grimorio', value: 14, label: 'traes el grimorio' }, { flag: 'ruizVio', value: 16, label: 'ya lo vio con sus ojos' }, { flag: 'ayudasteIglesia', value: 12, label: 'ayudaste en la iglesia' }, { tag: 'persuasion', value: 10, label: 'persuasión' }],
             successGoto: 'iglesia', failGoto: 'iglesia',
-            successEffects: [['flag', 'hablasteRuiz'], ['cure', 'alternativa'], ['cure', 'verdad'], ['know', 'ritual', 3], ['trust', 'ruiz', 15], ['stat', 'promesas', 'la vía del padre Ruiz'],
+            successEffects: [['flag', 'hablasteRuiz'], ['cure', 'alternativa'], ['cure', 'verdad'], ['know', 'ritual', 2], ['trust', 'ruiz', 15], ['stat', 'promesas', 'la vía del padre Ruiz'],
               ['log', 'mech', 'El padre Ruiz acepta ser tu vía alternativa: con la transcripción en la mano y su iglesia preparada podrá leer el contrahechizo aunque Inés caiga, más despacio y con un precio mayor, pero podrá.']],
             failEffects: [['flag', 'hablasteRuiz'], ['trust', 'ruiz', -5],
               ['log', 'narr', '«No me pidas creer por encargo, como quien pide un café», dice Ruiz, apartando la mirada. Pero deja las velas encendidas y la sal en el umbral, y sabes que todavía puede salir bien, aunque cada día de llamada lo hará más difícil.']] } },
         { id: 'preguntar_ruiz_precio', label: 'Preguntarle por el precio del contrahechizo', cost: 1, goto: 'iglesia',
           requiresKnowledge: { ritual: 2 },
-          effects: [['flag', 'hablasteRuiz'], ['know', 'ritual', 3],
+          effects: [['flag', 'hablasteRuiz'], ['flag', 'precioNombrado'], ['know', 'ritual', 2],
             ['log', 'narr', 'Ruiz se sienta en un banco, que cruje bajo su peso, se mira las manos de albañil y te lo explica sin rodeos: «Todo hechizo cobra, y este cobra algo que quieras de verdad: un recuerdo, un objeto que te ate al mundo de antes, o que alguien se quede leyendo hasta el final. Inés lo sabe y Darío lo sabe. Por eso ninguno de los dos duerme.»']] },
         { id: 'dejar_ruiz', label: 'Dejarlo para luego', cost: 1, goto: 'iglesia',
           effects: [['flag', 'hablasteRuiz'], ['fear', 3]] },
@@ -1003,6 +1010,7 @@
           failEffects: [['tired', 14], ['noise', 'colegio', 2],
             ['log', 'narr', 'El derrumbe cede un palmo y se asienta otro, levantando una nube de polvo que te hace toser en la penumbra del sótano. Sin tablones para apuntalar o sin ayuda del refugio, despejar el túnel llevará otro intento.']] } });
       if (s.flags.tunelPreparado) o.push({ id: 'cruzar_tunel', label: 'Cruzar el túnel y salir tras el cerco', cost: 2, goto: 'cruce_cerco',
+        blockedWhen: function (st) { return E.maturationReason ? E.maturationReason(st, 'cerco') : null; },
         effects: [['flag', 'crucePorTunel']] });
       if (s.day >= 1 && !s.flags.ayudasteColegio) o.push({ id: 'ayudar_colegio', label: 'Ayudar en el refugio con la guardia, la cocina y los niños', cost: 2, goto: 'colegio',
         effects: [['flag', 'ayudasteColegio'], ['stat', 'ayudaste', 'el refugio del colegio'], ['trust', 'noa', 12], ['fear', -10], ['tired', 6],
@@ -1086,6 +1094,7 @@
     options: function (s) {
       var o = [];
       if (huidaPreparada(s) && s.day >= 2) o.push({ id: 'cruzar_preparado', label: 'Cruzar el cerco ahora, con tu preparación', cost: 1, goto: 'cruce_cerco',
+        blockedWhen: function (st) { return E.maturationReason ? E.maturationReason(st, 'cerco') : null; },
         effects: [['log', 'mech', 'Respiras hondo ante la valla y el aire sabe a diésel y a alambrada caliente. Esto no es una carrera a la desesperada: es el plan que has preparado durante días, con su túnel, su convoy o su distracción de campanas, y ha llegado la hora de usarlo.']] });
       if (s.day === 5 && !s.flags.truequeCerco) o.push({ id: 'trueque_cerco', label: 'Llevar a la valla lo reunido por los vecinos para Héctor y su hermana', cost: 1, goto: 'cerco',
         check: { label: 'Persuasión (trueque con Héctor)', npc: 'hector', base: 40, threshold: 58,
@@ -1264,7 +1273,7 @@
       return [
         combatOpt('rescatar_ines', 'Abrirte paso hasta Inés', 1,
           spec(s, 'Los lectores se levantan', 9, 'biblioteca', 'biblioteca', 'biblioteca', 'calle', { noise: 3,
-            win: [['trust', 'ines', 25], ['cure', 'cientifica'], ['cure', 'verdad'], ['know', 'ritual', 3], ['stat', 'ayudaste', 'Inés en la biblioteca'],
+            win: [['trust', 'ines', 25], ['cure', 'cientifica'], ['cure', 'verdad'], ['know', 'ritual', 2], ['stat', 'ayudaste', 'Inés en la biblioteca'],
               ['log', 'narr', 'La sacas de allí entre estanterías caídas y páginas pisoteadas, con el olor a incienso pegado a la ropa. «Vale», dice Inés sin aliento, recolocándose las gafas de media luna. «Tú mandas y me cubres la puerta. Yo leo el contrahechizo.»']],
             partial: [['health', -12], ['fear', 12], ['trust', 'ines', 15], ['cure', 'cientifica'], ['cure', 'verdad'], ['know', 'ritual', 2]],
             lose: [['health', -20, 'Los lectores muertos te vencieron entre las estanterías y te echaron a la calle.'], ['fear', 18], ['place', 'calle'],
@@ -1296,7 +1305,7 @@
       return [
       { id: 'aceptar_ruiz', label: sabe ? 'Aceptar: perseguir el contrahechizo en serio' : 'Aceptar: perseguir lo que se leyó en la casa vieja', cost: 1, goto: '__return__',
         effects: sabe
-          ? [['cure', 'verdad'], ['cure', 'alternativa'], ['know', 'ritual', 3], ['trust', 'ruiz', 15], ['flag', 'ruizTeEmpujo'],
+          ? [['cure', 'verdad'], ['cure', 'alternativa'], ['know', 'ritual', 2], ['trust', 'ruiz', 15], ['flag', 'ruizTeEmpujo'],
             ['log', 'mech', 'Aceptas la nota de Ruiz, con los tres nombres escritos a lápiz y el suyo subrayado dos veces. Por primera vez el hilo entero queda claro en tu cabeza: la verdad ya es tuya, Ruiz será tu vía alternativa si Inés cae, y solo faltan la página del grimorio, el círculo de sal y el precio que habrá que pagar.']]
           : [['know', 'ritual', 1], ['trust', 'ruiz', 15], ['flag', 'ruizTeEmpujo'],
             ['log', 'narr', 'Aceptas la nota de Ruiz con los tres nombres y la llevas guardada contra el pecho. Todavía no sabes qué se leyó ni si se puede deshacer, pero ya sabes a quién preguntar y por dónde empezar.']] },

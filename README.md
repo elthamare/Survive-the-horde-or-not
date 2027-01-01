@@ -10,7 +10,9 @@ desenlace garantizado al amanecer del octavo.
 **Estado: diseño 4.0 completo** (aprobado por Ithmn el 31 de diciembre de
 2026; ampliado el 1 de enero de 2027 a 7 días, con tres personajes y
 lugares nuevos, y cerrado ese mismo día con conocimiento como estado
-propio, azar de rutas y finales que se pueden perder).
+propio, azar de rutas y finales que se pueden perder; ritmo recalibrado
+el 1 de enero de 2027 tras el log de la semilla 14185841: ninguna ruta
+cierra el día 3, la directa madura hacia el día 5-6 y la tardía al 6-7).
 Diseño en [DISENO-4.0.md](DISENO-4.0.md); los diseños 1.0–3.0 quedan como
 historia. El origen se elige en secreto en cada partida y no se enumera
 aquí ni en la ayuda: se descubre jugando.

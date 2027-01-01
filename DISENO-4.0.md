@@ -968,3 +968,61 @@ entrada de escena, no el diálogo con guion; avisar nombra lo avisado
 en los tres orígenes y el bocadillo reacciona; el inicio narra la
 salida a la calle; el indicador de opciones mide la última opción real
 contra el borde visible. Sin capas nuevas: versión definitiva limpia.
+
+## 24. Recalibración de ritmo (v58, 1 de enero de 2027)
+
+Ithmn pegó el log resumido de la semilla 14185841 (grimorio, ritual y
+cerco directos) y cerró el contrahechizo el día 3: «No acaba de
+funcionar. He conseguido leer el contrahechizo del grimorio en el día
+3». La auditoría de rutas óptimas por origen confirmó que ni siquiera
+era óptimo: cura y ritual cerraban el día 1, fragmento, helicóptero y
+militares el día 2, refugio el 4 y vehículo el 5 solo por una puerta
+de día pelada; la vía tardía apenas retrasaba (bypasses en ritual y
+cerco, vehículo tardío el mismo día 5).
+
+Calibración, sin ventana temporal arbitraria ni «no puedes hasta el
+día X» pelado:
+
+- **Maduración diegética del desenlace** (`MATURATION` en el motor):
+  cada salida madura en la ficción —la llamada crece noche a noche, el
+  cultivo de la cura incuba, el pulso del fragmento se estabiliza, el
+  tejado y el relevo de la valla coinciden, los turnos del cerco se
+  aprenden observando, la ruta de Mateo se prueba de noche, la guardia
+  de Clara aguanta sus relevos, el oficial que escucha toma la valla—.
+  Ruta directa bien jugada: el desenlace madura el **día 5** y cierra
+  hacia el 5-6. Ruta tardía: su complicación empuja la maduración al
+  **día 6** y el cierre al 6-7. Preparar pronto da ventaja (subtramas,
+  matices, gente a salvo), no saltarse la semana. La maduración se ve
+  en el diario («En marcha», solo lo ya conocido), en el log de cada
+  amanecer y en el motivo de bloqueo de la opción de ejecución; entra
+  en la `falta` de cada ruta y en la auditoría del log. Las puertas de
+  día peladas de ejecución (salida de Mateo, defensa de Clara, trato
+  con el oficial, decisiones de Mateo y Vera) se retiraron: bloquea la
+  cadena más la maduración, con motivo narrado.
+- **Conocimiento sin saltos**: en juego normal ningún concepto sube más
+  de un nivel por decisión (`learn` con `step` en los efectos), y
+  comprender del todo (nivel 3) exige haber dormido sobre lo confirmado
+  (`knowledgeDay`): el rumor se oye, la confirmación se ve y la
+  comprensión llega al amanecer siguiente, con opción de repaso en el
+  lugar de ejecución de cada origen. El salto 1→3 de
+  `comprometer_ines` y equivalentes (Ruiz, rescate de Inés, crisis de
+  Clara sin conocerla, ayudar a Mateo/Clara/Vera sin haber hablado)
+  quedan partidos o con puerta de conocido.
+- **Cadena del grimorio**: comprometer a Inés confirma (nivel 2), no
+  comprende; marcharse o preguntar por la alternativa ya no enseña;
+  Lucía da velas y la sal hay que buscarla (cocina de casa, marido,
+  mochila); la llave de Inés no sale el día 0 solo por creerla.
+- **Ruido de la traza**: `ruiz_alternativa` y preguntas de precio, una
+  vez al día; el atajo del callejón ataja de verdad a la biblioteca
+  (antes forzaba un encuentro sin mover) y una vez al día; robar horas
+  a la noche se paga con 4 acciones menos al día siguiente y sin
+  intercepciones de encuentro en cadena durante la noche robada.
+
+Compatibilidad: guardados v4 cargan igual (`knowledgeDay` y deuda de
+sueño se inicializan al migrar); galería intacta. Regresiones en
+`test/ritmo.test.js`: sin saltos, comprensión tras dormir, maduración
+directa 5 / tardía 6 en los tres orígenes, auditoría con maduración,
+semilla 14185841 reproducida sin cierre el día 3 y sin anomalía, deuda
+de sueño y migración. Cerco en laboratorio/meteorito y quedarse siguen
+cerrando al amanecer del día 7: no hay cruce preparado anticipado en
+esos orígenes, solo la desesperada del desenlace.

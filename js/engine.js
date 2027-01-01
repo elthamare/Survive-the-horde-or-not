@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
 
-  var BUILD = '4.0-v57-definitiva';
+  var BUILD = '4.0-v58-ritmo';
   var ORIGINS = {};
   function registerOrigin(def) { ORIGINS[def.id] = def; return def; }
   function originDef(state) { return ORIGINS[state.origin]; }
@@ -28,11 +28,27 @@
     return (state.knowledge && state.knowledge[concept]) || 0;
   }
   function know(state, concept, min) { return knowLevel(state, concept) >= (min || 1); }
-  function learn(state, concept, level) {
+  function learn(state, concept, level, opts) {
     if (!state.knowledge) state.knowledge = {};
+    if (!state.knowledgeDay) state.knowledgeDay = {};
     var before = knowLevel(state, concept);
+    // Ritmo (log de Ithmn, semilla 14185841): en juego normal ningún
+    // conocimiento salta más de un nivel por decisión, y comprender del
+    // todo (nivel 3) exige haber dormido sobre lo confirmado: el rumor
+    // se oye, la confirmación se ve y la comprensión llega al amanecer
+    // siguiente, no en la misma conversación. learn() sin opts queda
+    // como herramienta interna de preparación/migración.
+    if (opts && opts.step) {
+      level = Math.min(level, before + 1);
+      if (level >= 3 && before === 2 &&
+          state.knowledgeDay[concept] != null &&
+          state.knowledgeDay[concept] >= state.day) {
+        level = 2;
+      }
+    }
     if (level > before) {
       state.knowledge[concept] = level;
+      state.knowledgeDay[concept] = state.day;
       addLog(state, 'mech', 'Conocimiento: «' + concept + '» pasa a ' +
         ['nada', 'rumor', 'confirmado', 'comprendido'][level] + '.');
     }
@@ -72,6 +88,90 @@
   function routeDay(state, id) {
     if (!state.routePlan) generateRoutePlan(state);
     return state.routePlan[id] ? state.routePlan[id].day : 4;
+  }
+  // ---- Maduración diegética del desenlace (ritmo, 1 ene 2027) ----
+  // Ithmn cerró el contrahechizo el día 3 jugando bien la ruta directa, y
+  // la auditoría encontró cierres óptimos el día 1-2 en los tres orígenes.
+  // Sin ventana arbitraria pelada: cada desenlace madura en la ficción y
+  // el personaje lo ve venir en el diario y en el motivo de bloqueo. La
+  // llamada crece noche a noche hasta poder leerse contra ella; el cultivo
+  // de la cura incuba; el pulso del fragmento se estabiliza; la patrulla
+  // rota hasta que el relevo flojo o el oficial que escucha están de
+  // guardia; la ruta de Mateo y la guardia de Clara necesitan sus noches
+  // de prueba y relevo. Ruta directa bien jugada: cierra hacia el día 5-6.
+  // Ruta tardía: su paso extra empuja la maduración al día 6 y el cierre
+  // al 6-7. Preparar pronto da ventaja (subtramas, matices, gente a
+  // salvo), no saltarse la semana.
+  var MATURATION = {
+    cura: { concept: 'verdad',
+      early: 'el cultivo de la cura aún es un caldo turbio que Elena mira contra la luz sin atreverse a nombrarlo',
+      mid: 'el cultivo aclara por capas y cada amanecer huele menos a planta y más a medicina',
+      ready: 'el cultivo ha incubado lo bastante: la síntesis ya puede intentarse sin quemar la única muestra',
+      blocked: 'la síntesis quemaría la muestra si se intentara hoy, porque el cultivo aún no ha incubado: necesita amaneceres, no prisa' },
+    ritual: { concept: 'ritual',
+      early: 'la llamada aún es un murmullo que se aprende durmiendo, demasiado débil y cambiante para leer contra ella',
+      mid: 'la llamada crece cada noche y las campanas contestan un poco antes, como si el hechizo ensayara su última frase',
+      ready: 'la llamada ha madurado y suena entera: el contrahechizo ya tiene contra qué leerse',
+      blocked: 'leer hoy sería pronunciar la última página contra un murmullo que aún cambia de forma cada noche: la llamada tiene que madurar, y eso lo hacen los amaneceres, no las prisas' },
+    fragmento: { concept: 'fragmento',
+      early: 'el pulso de lo que cayó late irregular, a tirones, y nadie sabe aún en qué instante se le puede meter mano',
+      mid: 'el pulso se ordena noche a noche y los muertos llegan al bosque cada vez más puntuales a su llamada',
+      ready: 'el pulso se ha estabilizado en un latido regular: ya se puede bajar a apagarlo sin que te arrastre',
+      blocked: 'bajar hoy sería meter las manos en un latido que aún se rompe a tirones: el pulso tiene que estabilizarse, y eso lo hacen las noches de observación, no la prisa' },
+    helicoptero: { concept: 'helicoptero',
+      early: 'el aparato del tejado duerme bajo una lona y la patrulla de la valla aún no ha aprendido a mirar hacia otro lado',
+      mid: 'cada noche el viento limpia un poco más el tejado y los relevos de la valla se vuelven predecibles',
+      ready: 'el viento, el tejado y el relevo de la valla por fin coinciden: despegar ya es un plan y no un suicidio con hélices',
+      blocked: 'despegar hoy sería hacerlo contra el viento y contra el relevo equivocado: el tejado necesita sus noches de viento y de turnos observados' },
+    cerco: { concept: 'cerco',
+      early: 'los turnos de la valla aún son un rumor de soldados que cambian sin patrón que puedas usar',
+      mid: 'los relevos de la valla empiezan a repetirse y el hueco flojo aparece cada noche un poco más claro',
+      ready: 'el relevo flojo de la valla ya tiene hora y costumbre: cruzar es seguir un plan, no rezar',
+      blocked: 'cruzar hoy sería hacerlo contra un relevo que aún no conoces: los turnos de la valla se aprenden noche a noche, observando' },
+    vehiculo: { concept: 'vehiculo',
+      early: 'la ruta de Mateo aún es un dibujo y un motor que tose: nadie ha probado de noche por dónde se sale',
+      mid: 'Mateo prueba el motor en voz baja cada noche y la ruta dibujada gana cruces donde antes solo había esperanza',
+      ready: 'el motor, la ruta probada de noche y la lista de nombres coinciden por fin: la última ruta puede salir',
+      blocked: 'arrancar hoy sería estrellar la lista de nombres contra un motor sin probar y una ruta sin caminar de noche' },
+    refugio: { concept: 'refugio',
+      early: 'la guardia del refugio aún son promesas de vecinos que se duermen en la primera silla',
+      mid: 'los relevos de la guardia se cumplen noche a noche y la barricada aprende dónde la golpean',
+      ready: 'la guardia ha aguantado sus noches de prueba y la casa sabe defenderse: quedarse ya es un final, no una espera',
+      blocked: 'defender hoy la última noche sería hacerlo con una guardia sin probar: los relevos necesitan sus noches para ser de verdad' },
+    militares: { concept: 'militares',
+      early: 'el oficial de la valla aún firma partes que no entiende y no escucha a nadie de dentro',
+      mid: 'la patrulla empieza a deber favores y el oficial pregunta, por fin, qué es exactamente lo que se oye de noche',
+      ready: 'el oficial que puede escucharte está de guardia y su parte ya tiene hueco para tu verdad o tu prueba',
+      blocked: 'el oficial de hoy no puede comprar nada: su relevo, el que escucha, aún no ha tomado la valla, y los partes tardan noches en subir' },
+  };
+  function maturationOf(state, routeId) {
+    return MATURATION[routeId] || null;
+  }
+  function maturationDay(state, routeId) {
+    // Directa: madura el día 5. Tardía: su complicación empuja al día 6.
+    return routeDirect(state, routeId) ? 5 : 6;
+  }
+  function maturationReady(state, routeId) {
+    if (!maturationOf(state, routeId)) return true;
+    return state.day >= maturationDay(state, routeId);
+  }
+  function maturationStage(state, routeId) {
+    var m = maturationOf(state, routeId);
+    if (!m) return null;
+    if (maturationReady(state, routeId)) return m.ready;
+    return state.day <= 2 ? m.early : m.mid;
+  }
+  function maturationReason(state, routeId) {
+    var m = maturationOf(state, routeId);
+    if (!m || maturationReady(state, routeId)) return null;
+    return m.blocked + ' (' + maturationStage(state, routeId) + ').';
+  }
+  // Línea de diario: solo si el personaje ya conoce el concepto; el diario
+  // es memoria, no índice de la solución.
+  function maturationLine(state, routeId) {
+    var m = maturationOf(state, routeId);
+    if (!m || !know(state, m.concept, 1)) return null;
+    return conceal(state, narrate(state, maturationStage(state, routeId)));
   }
   // Oculta los términos de conceptos aún no revelados: el personaje no
   // puede nombrar lo que no sabe que existe.
@@ -224,7 +324,7 @@
   // despierto da acciones extra, pero no devuelve la tarde. Sin esto,
   // actionsLeft 0→4 hacía retroceder la fase a anochecer (17:43).
   function spentActions(state) {
-    return state.actionsPerDay - state.actionsLeft + (state.nightBonus || 0);
+    return state.actionsPerDay - (state.dayDebt || 0) - state.actionsLeft + (state.nightBonus || 0);
   }
   function phaseOf(state) {
     var spent = spentActions(state);
@@ -905,7 +1005,7 @@
         : Object.keys(BONDS)[Math.abs(opts.seed || 1) % Object.keys(BONDS).length],
       reputation: { vecinos: 0, militares: 0 }, pending: [], rumors: [], optionUse: {}, sinceCombat: 0,
       cure: { verdad: false, muestra: false, cuaderno: false, cientifica: false, alternativa: false, laboratorio: false, sintetizada: false },
-      knowledge: {}, routePlan: null, prepared: {}, attempts: {},
+      knowledge: {}, knowledgeDay: {}, routePlan: null, prepared: {}, attempts: {},
       beatsDone: {}, nightPending: false, nightBonus: 0, aftermath: null,
       cluesNarrated: true, trace: [], tracePartial: false, returnStack: [],
     };
@@ -964,7 +1064,7 @@
     else if (k === 'loot') { var lp = state.places[ef[1]]; if (lp) { lp.looted++; addLog(state, 'mech', 'Registro nº ' + lp.looted + ' en ' + placeName(state, ef[1]) + ': ' + (lp.looted >= 3 ? 'ya no queda casi nada útil.' : 'cada vez queda menos.')); } }
     else if (k === 'sleep') sleep(state, ef[1]);
     else if (k === 'actions') { state.actionsLeft += ef[1]; state.nightBonus = (state.nightBonus || 0) + ef[1]; state.flags.nocheRobada = state.day; addLog(state, 'mech', 'Acciones +' + ef[1] + ' → quedan ' + state.actionsLeft + ' (robadas a la noche; sigue siendo de noche).'); }
-    else if (k === 'know') learn(state, ef[1], ef[2] == null ? 2 : ef[2]);
+    else if (k === 'know') learn(state, ef[1], ef[2] == null ? 2 : ef[2], { step: true });
     else if (k === 'rumor') { var r = (state.rumors || [])[ef[1]]; if (r && !r.known) { r.known = true; addLog(state, 'info', 'Rumores que has oído: ' + r.text); } }
     else if (k === 'prepared') { if (!state.prepared) state.prepared = {}; state.prepared[ef[1]] = ef.length > 2 ? ef[2] : true; }
     else if (k === 'attempt') { if (!state.attempts) state.attempts = {}; state.attempts[ef[1]] = (state.attempts[ef[1]] || 0) + 1; addLog(state, 'mech', 'Intento consumido: ' + ef[1] + ' (' + state.attempts[ef[1]] + '). No hay reintento gratis.'); }
@@ -1072,7 +1172,8 @@
   // Opciones repetibles que, repetidas el mismo día, solo dan vueltas:
   // se retiran tras el primer uso del día (descansar, si estás agotado, no).
   var REPEAT_LIMIT = { sopa_bar: 1, observar_fragmento: 1, observar_ciudad: 1,
-    mirar_bosque_cerco: 1, descansar: 1, descansar_caseta: 1, descansar_colegio: 1 };
+    mirar_bosque_cerco: 1, descansar: 1, descansar_caseta: 1, descansar_colegio: 1,
+    atajo_callejon: 1, preguntar_ruiz_precio: 1, ruiz_alternativa: 1 };
   // Primera frase de una descripción: sirve de resumen cuando sigues en
   // el mismo sitio y repetir la escena entera solo arrastraría la anterior.
   function firstSentence(text) {
@@ -1133,7 +1234,11 @@
       // Una persuasión ya conseguida no se repite para farmear confianza.
       if ((state.doneOptions || {})[state.sceneId + '|' + (o.id || '')]) return false;
       // Pedir/negociar/convencer: una vez al día por persona y asunto.
-      if (/^(pedir_|negociar_|convencer_|comprometer_|intercambio_)/.test(o.id || '') &&
+      // También las vías alternativas y preguntas de precio: repetirlas
+      // el mismo día solo daba vueltas con el texto idéntico (log de
+      // Ithmn: ruiz_alternativa dos veces seguidas).
+      if ((/^(pedir_|negociar_|convencer_|comprometer_|intercambio_|preguntar_)/.test(o.id || '') ||
+          /_alternativa$/.test(o.id || '')) &&
           (state.optionUse || {})[state.sceneId + '|' + o.id] === state.day) return false;
       if (!REPEAT_LIMIT[o.id]) return true;
       var used = (state.optionUse || {})[state.sceneId + '|' + o.id];
@@ -1429,7 +1534,7 @@
     // percepción ves las señales; sin ella, la sorpresa es sorpresa.
     var specialGoto = ['noche','encuentro','sintesis','final_cura','final','amanecer_final','__return__','salida_mateo','defensa_refugio','trato_militares','ritual_parcial','ritual_fallido','sintesis_fallida','cura_parcial','datos_sin_cura'];
     if (!opt.combat && state.day >= 1 && state.day < DAWN_DAY && riskBefore.level >= 2 &&
-        specialGoto.indexOf(goto) < 0 && !state.nightPending &&
+        specialGoto.indexOf(goto) < 0 && !state.nightPending && !(state.nightBonus > 0) &&
         rngNext(state) < riskBefore.prob * (weatherOf(state).id === 'lluvia' ? 0.75 : weatherOf(state).id === 'tormenta' ? 1.15 : 1)) {
       pushReturn(state, goto);
       state.sinceCombat = 0;
@@ -1484,6 +1589,7 @@
     }
     var def = originDef(state);
     if (state.day >= 1 && state.day < DAWN_DAY && (state.sinceCombat || 0) >= 14 &&
+        !(state.nightBonus > 0) &&
         def.scenes.encuentro && goto !== 'encuentro' && goto !== 'noche' &&
         ['amanecer_final', 'sintesis', 'final_cura', 'final', 'salida_mateo', 'defensa_refugio', 'trato_militares', 'ritual_parcial', 'ritual_fallido', 'sintesis_fallida', 'cura_parcial', 'datos_sin_cura'].indexOf(goto) < 0) {
       pushReturn(state, goto);
@@ -1527,8 +1633,13 @@
     state.fear = clamp(state.fear + fearDelta, 0, 100);
     state.tired = clamp(state.tired - (quality === 'seguro' ? 70 : quality === 'regular' ? 50 : 30), 0, 100);
     if (quality !== 'intemperie') state.health = clamp(state.health + 6, 0, 100);
+    var nocheRobadaAyer = state.flags.nocheRobada === state.day;
     state.day += 1;
-    state.actionsLeft = state.actionsPerDay;
+    // Robar horas a la noche se paga al amanecer: el día siguiente tiene
+    // menos acciones y las manos tiemblan. Sin deuda, seguir despierto
+    // era farmear acciones y encuentros cada noche.
+    state.dayDebt = nocheRobadaAyer ? 4 : 0;
+    state.actionsLeft = state.actionsPerDay - state.dayDebt;
     state.nightBonus = 0;
     state.nightPending = false;
     state.flags.horaVista = false;
@@ -1545,6 +1656,17 @@
       addLog(state, 'narr', BONDS[state.bond].line);
     }
     if (state.day <= LAST_DAY) addLog(state, 'info', 'Amanece con ' + weatherOf(state).name + '. ' + weatherOf(state).line);
+    if (nocheRobadaAyer) {
+      addLog(state, 'narr', 'Las horas robadas a la noche se cobran al amanecer: hoy el cuerpo va más lento, las manos tiemblan al atar un cordón y el día se te quedará corto antes de que caiga la luz.');
+    }
+    // Maduración al amanecer: solo lo que el personaje ya conoce. El
+    // desenlace se acerca en la ficción, no en una cuenta atrás oculta.
+    routeIdsOf(originDef(state)).forEach(function (id) {
+      var line = maturationLine(state, id);
+      if (line && state.day <= LAST_DAY) {
+        addLog(state, 'info', 'Al amanecer notas que ' + line + '.');
+      }
+    });
     processDelayed(state);
   }
 
@@ -1936,6 +2058,10 @@
       }
       var concept = r.concept || r.id;
       var level = knowLevel(state, concept);
+      var matReason = maturationReason(state, r.id);
+      if (matReason && !(falta || []).some(function (f) { return f.indexOf(matReason) >= 0; })) {
+        falta = (falta || []).concat(['maduración: ' + matReason]);
+      }
       var reached = !!(state.ending && (state.ending.id === r.id ||
         (r.id === 'cerco' && ['huida', 'huida_amarga'].includes(state.ending.id)) ||
         (r.id === 'ritual' && state.ending.id === 'contrahechizo')));
@@ -2275,8 +2401,16 @@
       routes: (Array.isArray(def.routes) ? def.routes : Object.values(def.routes || {}))
         .filter(function (r) { return typeof r !== 'string' && (!r.concept || know(state, r.concept, r.level || 2)); })
         .map(function (r) {
-          return conceal(state, narrate(state, (r.title ? r.title + ': ' : '') + (r.text || '')));
+          var line = maturationLine(state, r.id);
+          return conceal(state, narrate(state, (r.title ? r.title + ': ' : '') + (r.text || ''))) +
+            (line ? ' Ahora mismo, ' + line + '.' : '');
         }),
+      // Lo que ya pusiste en marcha y madura con los amaneceres: memoria
+      // del personaje, nunca objetivos futuros sin descubrir.
+      enMarcha: routeIdsOf(def).map(function (id) {
+        var line = maturationLine(state, id);
+        return line ? line.charAt(0).toUpperCase() + line.slice(1) + '.' : null;
+      }).filter(Boolean),
       relations: relations,
       decisions: (state.stats.decisiones || []).slice(-8).map(function (d) {
         return { day: d.day, label: conceal(state, narrate(state, d.label)) };
@@ -2310,6 +2444,7 @@
       if (s.flags && s.flags.claraConocida) s.knowledge.refugio = 2;
       if (s.flags && s.flags.oficialTeDebe) s.knowledge.militares = 2;
     }
+    if (!s.knowledgeDay) s.knowledgeDay = {};
     if (!s.prepared) s.prepared = {};
     if (!s.attempts) s.attempts = {};
     if (!s.bond) s.bond = Object.keys(BONDS)[Math.abs(s.seed || 1) % Object.keys(BONDS).length];
@@ -2387,6 +2522,8 @@
     LAST_DAY: LAST_DAY, DAWN_DAY: DAWN_DAY, weatherOf: weatherOf, WEATHERS: WEATHERS,
     know: know, knowLevel: knowLevel, learn: learn, conceal: conceal,
     routeMode: routeMode, routeDirect: routeDirect, routeDay: routeDay, generateRoutePlan: generateRoutePlan,
+    maturationDay: maturationDay, maturationReady: maturationReady,
+    maturationReason: maturationReason, maturationLine: maturationLine, maturationStage: maturationStage,
     BUILD: BUILD, exportLog: exportLog, exportSummaryLog: exportSummaryLog,
     auditRoutes: auditRoutes, traceAnomalies: traceAnomalies,
   };

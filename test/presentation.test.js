@@ -261,8 +261,8 @@ for (const origin of ['laboratorio', 'meteorito', 'grimorio']) {
     'modal «Ahora» situado y sin duplicar lugar');
   ok(game.includes('E.sceneHeading(\n      sc.outcome') || game.includes('sceneHeading'),
     'franja resumen con encabezado deduplicado');
-  ok(/v=57/.test(index) && !/v=56/.test(index), 'caché v57');
-  ok(E.BUILD === '4.0-v57-definitiva', 'build definitiva limpia');
+  ok(/v=58/.test(index) && !/v=57/.test(index), 'caché v58');
+  ok(E.BUILD === '4.0-v58-ritmo', 'build de ritmo limpia');
 }
 
 console.log('presentation.test.js OK — ' + n + ' comprobaciones');

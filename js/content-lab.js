@@ -65,6 +65,7 @@
   // es tampoco.
   function cadenaCura(s) {
     return know(s, 'verdad', 3) && labListo(s) &&
+      (!E.maturationReady || E.maturationReady(s, 'cura')) &&
       ((cientificaViva(s) && materialesElena(s)) || (luciaVia(s) && materialesLucia(s)));
   }
   function faltaCura(s) {
@@ -81,6 +82,8 @@
       falta.push('las piezas materiales de una de las dos vías');
     }
     if (!labListo(s)) falta.push('el sótano del hospital preparado, con luz, frío y la puerta defendida');
+    var matC = E.maturationReason && E.maturationReason(s, 'cura');
+    if (matC) falta.push(matC);
     return falta;
   }
   function intentosSintesis(s) { return (s.attempts && s.attempts.sintesis) || 0; }
@@ -90,6 +93,8 @@
     if (!s.flags.conocesCerco && !(s.prepared && s.prepared.cerco) && !s.flags.oficialTeDebe && !s.flags.paseConfirmado) {
       f.push('un hueco en los turnos, un pase confirmado o una deuda del oficial');
     }
+    var matCerco = E.maturationReason && E.maturationReason(s, 'cerco');
+    if (matCerco) f.push(matCerco);
     return f;
   }
   function escenaExiste(id) {
@@ -1028,6 +1033,11 @@
               ['log', 'narr', 'Lucía se recoge el pelo, abre el cuaderno junto a sus frascos y respira hondo antes de tocar nada. «Lo entiendo», dice por fin, y no suena a alivio, sino a sentencia. «Tardaré más y saldrá peor que con ella, pero puede salir, y no pienso hacerlo sola».']]),
             failEffects: costeLuciaVia.concat([['trust', 'lucia', -4],
               ['log', 'narr', 'Lucía mira el cuaderno, mira sus frascos y niega con la cabeza sin dejar de temblar. «Hoy no puedo», dice. «Vuelve cuando el sitio esté preparado y puedas prometerme que te quedarás hasta el final».']]) } });
+      }
+      if (know(s, 'verdad', 2) && !know(s, 'verdad', 3) && s.knowledgeDay && s.knowledgeDay.verdad < s.day) {
+        o.push({ id: 'repasar_protocolo', label: 'Repasar el protocolo con lo que has dormido sobre ello', cost: 1, goto: 'laboratorio',
+          effects: [['know', 'verdad', 3], ['fear', 4],
+            ['log', 'narr', 'Repasas el protocolo en voz baja, paso a paso, y lo que ayer era una lista de horrores hoy encaja como una máquina: qué va primero, qué no puede tocarse y qué pasará si la puerta cede. Comprenderlo no lo hace menos terrible, pero ya no es un rumor con bata blanca.']] });
       }
       if (cadenaCura(s) && !s.cure.sintetizada) {
         o.push({ id: 'sintetizar', label: intentosSintesis(s) > 0

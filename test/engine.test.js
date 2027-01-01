@@ -80,7 +80,7 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   s.items.push('muestra', 'cuaderno');
   s.npcs.elena.met = true; s.npcs.elena.alive = true;
   s.flags.elenaComprometida = true; s.flags.laboratorioPreparado = true; s.prepared.laboratorio = true;
-  s.day = 3; s.sceneId = 'laboratorio'; s.place = 'laboratorio';
+  s.day = 5; s.sceneId = 'laboratorio'; s.place = 'laboratorio';
   s.beatsDone = { furgonetas: true, brote: true, cerco: true, convivencia: true };
   chooseId(s, 'sintetizar');
   chooseId(s, 'defender_lab');

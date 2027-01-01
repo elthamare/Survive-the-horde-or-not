@@ -202,7 +202,7 @@ for (const [origin, know, items] of [
     'la UI copia y tiene cuadro seleccionable de reserva');
   ok(game.includes('qv4-last-log'), 'el log sobrevive al borrado del save final');
   ok(index.includes('btn-last-log'), 'la portada permite recuperar el último log');
-  ok(/v=57/.test(index), 'la build sube la caché a v57');
+  ok(/v=58/.test(index), 'la build sube la caché a v58');
   ok(game.includes('btn-copy-log-summary') && game.includes('exportSummaryLog'),
     'la UI ofrece el log resumido junto al crudo');
 }

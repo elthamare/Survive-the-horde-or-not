@@ -142,6 +142,8 @@
         ? 'falta la pieza que Mateo lleva días buscando para el motor'
         : 'Mateo aún no ha encontrado la pieza que le falta al motor');
     }
+    var matV = E.maturationReason && E.maturationReason(s, 'vehiculo');
+    if (matV) falta.push(matV);
     return falta;
   }
   function faltaRefugio(s) {
@@ -156,6 +158,8 @@
         ? 'faltan vecinos dispuestos a relevar la guardia'
         : 'los vecinos aún no se han organizado para relevar la guardia');
     }
+    var matR = E.maturationReason && E.maturationReason(s, 'refugio');
+    if (matR) falta.push(matR);
     return falta;
   }
   function tienePase(s) {
@@ -178,6 +182,8 @@
         ? 'la patrulla aún te debe un favor antes de escucharte'
         : 'el oficial de guardia aún no es el que podría escucharte');
     }
+    var matM = E.maturationReason && E.maturationReason(s, 'militares');
+    if (matM) falta.push(matM);
     return falta;
   }
   function cadenaLista(s, ruta) {
@@ -263,7 +269,7 @@
         if (s.day >= 2 && !s.flags.oficialConocido) o.push({ id: 'hablar_patrulla', label: 'Hablar con la patrulla que recorre el barrio', cost: 1, goto: 'barrio',
           effects: [['flag', 'oficialConocido'], ['know', 'militares', 1],
             ['log', 'narr', 'El soldado de la patrulla es más joven de lo que su uniforme promete y te escucha con la mano en la correa del fusil. «El oficial solo habla con quien trae algo que valga la pena», te dice en voz baja. «La historia entera, contada por quien la entiende, o la prueba que la sostiene: papeles, datos, lo que sea que sus jefes no puedan desmentir. Rumores no. O un pase firmado por él mismo.»']] });
-        if ((s.day >= 5 || know(s, 'militares', 1)) && s.flags.oficialConocido) {
+        if (know(s, 'militares', 1) && s.flags.oficialConocido) {
           o.push({ id: 'ir_trato_barrio', label: 'Ir a tratar con el oficial de la valla', cost: 1, goto: 'trato_militares',
             blockedWhen: function (st) {
               var f = faltaMilitares(st);
@@ -271,7 +277,7 @@
             },
             effects: [['place', 'barrio']] });
         }
-        if (s.day >= 5 && know(s, 'refugio', 1)) o.push({ id: 'ir_defensa_barrio', label: 'Ir a la residencia a defender el refugio con Clara', cost: 1, goto: 'defensa_refugio',
+        if (know(s, 'refugio', 1)) o.push({ id: 'ir_defensa_barrio', label: 'Ir a la residencia a defender el refugio con Clara', cost: 1, goto: 'defensa_refugio',
           blockedWhen: function (st) {
             var f = faltaRefugio(st);
             return f.length ? 'El refugio aún no aguantaría la última noche, porque ' + f.join(' y ') + '.' : null;
@@ -341,7 +347,7 @@
         if (!s.flags.rumorMercado) o.push({ id: 'rumor_mercado', label: 'Escuchar los rumores sin comprar nada', cost: 1, goto: 'mercado',
           effects: [['flag', 'rumorMercado'], ['rumor', 0], ['rumor', 1], ['rumor', 2],
             ['log', 'narr', 'Escuchas tres versiones del mismo miedo y una cuarta que podría ser verdad, porque en una ciudad cercada los rumores también se contagian y algunos muerden.']] });
-        if (s.day >= 5 && know(s, 'militares', 1)) o.push({ id: 'ir_trato_mercado', label: 'Ir a tratar con el oficial de la valla', cost: 1, goto: 'trato_militares',
+        if (know(s, 'militares', 1)) o.push({ id: 'ir_trato_mercado', label: 'Ir a tratar con el oficial de la valla', cost: 1, goto: 'trato_militares',
           blockedWhen: function (st) {
             var f = faltaMilitares(st);
             return f.length ? 'Todavía no puedes cerrar ese trato, porque ' + f.join(' y ') + '.' : null;
@@ -371,10 +377,10 @@
         if (s.npcs.vera.alive && !s.flags.veraConocida) o.push({ id: 'hablar_vera', label: 'Preguntarle qué mantiene encendido y a quién', cost: 1, goto: 'subestacion',
           effects: [['met', 'vera'], ['flag', 'veraConocida'], ['trust', 'vera', 10], ['know', 'refugio', 1],
             ['log', 'narr', 'Vera te enseña el cuadro de mandos y te lo explica sin adornos: hay energía para el refugio, para el hospital o para esconderos, pero no para todo a la vez. En su voz no hay heroísmo, solo cansancio y una precisión que da más confianza que cualquier discurso.']] });
-        if (s.npcs.vera.alive && s.day >= 2 && !s.flags.veraReparada) o.push({ id: 'ayudar_vera', label: 'Ayudarla a reparar el cuadro principal', cost: 2, goto: 'subestacion',
+        if (s.npcs.vera.alive && s.flags.veraConocida && s.day >= 2 && !s.flags.veraReparada) o.push({ id: 'ayudar_vera', label: 'Ayudarla a reparar el cuadro principal', cost: 2, goto: 'subestacion',
           effects: [['met', 'vera'], ['flag', 'veraReparada'], ['item', 'fusible'], ['trust', 'vera', 18], ['stat', 'ayudaste', 'Vera en la subestación'], ['noise', 'subestacion', 1], ['know', 'refugio', 2],
             ['log', 'narr', 'Trabajáis entre chispas y olor a cable quemado hasta que una fila de luces despierta en el barrio y alguien, a lo lejos, aplaude una sola vez y se calla de golpe, acordándose de lo que escucha en la oscuridad. Vera te entrega un fusible industrial y dice: «Guárdalo, que la última noche siempre pide repuestos».']] });
-        if (s.npcs.vera.alive && s.day >= 5 && s.flags.veraReparada && !s.flags.veraDecision) o.push({ id: 'vera_decision', label: 'Decidir con Vera quién tendrá luz la última noche', cost: 1, goto: 'subestacion',
+        if (s.npcs.vera.alive && s.day >= 3 && s.flags.veraReparada && !s.flags.veraDecision) o.push({ id: 'vera_decision', label: 'Decidir con Vera quién tendrá luz la última noche', cost: 1, goto: 'subestacion',
           effects: [['flag', 'veraDecision'], ['flag', 'energiaPlan'], ['prepared', 'energiaRefugio', true], ['trust', 'vera', 12], ['fear', -8], ['know', 'refugio', 3],
             ['log', 'narr', 'Repartís la energía como quien reparte pan en un asedio: un poco para el refugio, un poco para vuestro plan y oscuridad para las calles por donde la horda suele bajar. No es justo, pero es una decisión tomada por personas y no por el pánico.']] });
         if (s.npcs.vera.alive && !s.companion && s.npcs.vera.trust >= 55 && s.day >= 2) o.push({ id: 'vera_acompana', label: 'Pedirle a Vera que venga contigo', cost: 1, goto: 'subestacion',
@@ -410,7 +416,7 @@
         if (s.npcs.mateo.alive && !s.flags.mateoConocido) o.push({ id: 'hablar_mateo', label: 'Preguntarle por su ruta de evacuación', cost: 1, goto: 'cochera',
           effects: [['met', 'mateo'], ['flag', 'mateoConocido'], ['trust', 'mateo', 10], ['know', 'vehiculo', 1],
             ['log', 'narr', 'Mateo despliega un plano manchado de grasa y marca con el dedo patios, callejones y una salida que el cerco vigila mal a ciertas horas. «No es una puerta», dice. «Es una costumbre de la ciudad. El ejército todavía no ha aprendido a vigilar las costumbres».']] });
-        if (s.npcs.mateo.alive && s.day >= 2 && !s.flags.mateoRuta) o.push({ id: 'ayudar_mateo', label: 'Ayudarle a dejar el vehículo listo para salir', cost: 2, goto: 'cochera',
+        if (s.npcs.mateo.alive && s.flags.mateoConocido && s.day >= 2 && !s.flags.mateoRuta) o.push({ id: 'ayudar_mateo', label: 'Ayudarle a dejar el vehículo listo para salir', cost: 2, goto: 'cochera',
           effects: [['met', 'mateo'], ['flag', 'mateoRuta'], ['prepared', 'vehiculoRuta', true], ['item', 'mapa_ruta'], ['trust', 'mateo', 18], ['stat', 'ayudaste', 'Mateo en la cochera'], ['noise', 'cochera', 2], ['know', 'vehiculo', 2],
             ['log', 'narr', 'El motor tose, se ahoga y por fin ruge con una alegría obscena en mitad del silencio cercado. Mateo apaga enseguida y te entrega la ruta dibujada a mano: «Ahora ya no es solo mi plan, también es el tuyo».']] });
         if (routeTardia(s, 'vehiculo') && s.npcs.mateo.alive && know(s, 'vehiculo', 1) && !prepared(s, 'piezaVehiculo')) {
@@ -422,14 +428,14 @@
             effects: [['prepared', 'piezaVehiculo', true], ['flag', 'piezaVehiculo'], ['trust', 'mateo', 10], ['know', 'vehiculo', 2], ['noise', 'cochera', 1],
               ['log', 'narr', 'La pieza aparece donde Mateo juraba que no podía estar, entre recambios de otro autobús y polvo de años. Al encajarla, el motor suena por fin como un motor y no como una tos, y Mateo sonríe con la barba llena de grasa.']] });
         }
-        if (s.npcs.mateo.alive && s.day >= 5 && s.flags.mateoRuta && !s.flags.mateoDecision) o.push({ id: 'mateo_decision', label: 'Decidir a quién llevará la última ruta', cost: 1, goto: 'cochera',
+        if (s.npcs.mateo.alive && s.day >= 3 && s.flags.mateoRuta && !s.flags.mateoDecision) o.push({ id: 'mateo_decision', label: 'Decidir a quién llevará la última ruta', cost: 1, goto: 'cochera',
           blockedWhen: function (st) {
             return routeTardia(st, 'vehiculo') && !prepared(st, 'piezaVehiculo')
               ? 'No tiene sentido hacer la lista de pasajeros mientras el motor siga sin la pieza que le falta.' : null;
           },
           effects: [['flag', 'mateoDecision'], ['flag', 'vehiculoListo'], ['prepared', 'vehiculoListo', true], ['prepared', 'decisionRuta', true], ['cure', 'vehiculoListo'], ['trust', 'mateo', 12], ['stat', 'ayudaste', 'la última ruta de Mateo'], ['fear', -6], ['know', 'vehiculo', 3],
             ['log', 'narr', 'Hacéis la lista en voz baja, nombre a nombre, mientras fuera un muerto golpea la persiana sin convicción. No caben todos. Decirlo en voz alta duele más que pensarlo, pero Mateo escribe los nombres con letra firme y promete no dejar a nadie en la parada si puede evitarlo.']] });
-        if ((s.day >= 5 || prepared(s, 'vehiculoListo')) && know(s, 'vehiculo', 1) && s.npcs.mateo.alive) {
+        if (know(s, 'vehiculo', 1) && s.npcs.mateo.alive) {
           o.push({ id: 'ir_salida_mateo', label: 'Preparar la salida en el vehículo de Mateo', cost: 1, goto: 'salida_mateo',
             blockedWhen: function (st) {
               var f = faltaVehiculo(st);
@@ -470,10 +476,10 @@
         if (s.npcs.clara.alive && !s.flags.claraConocida) o.push({ id: 'hablar_clara', label: 'Preguntarle qué necesitan de verdad', cost: 1, goto: 'residencia',
           effects: [['met', 'clara'], ['flag', 'claraConocida'], ['trust', 'clara', 12], ['know', 'refugio', 1],
             ['log', 'narr', 'Clara no te pide milagros, porque conoce demasiado bien el precio de pedirlos. Te pide agua, medicinas, mantas y que alguien haga guardia sin dormirse, y mientras lo dice una anciana le aprieta la mano como quien se agarra a la orilla.']] });
-        if (s.npcs.clara.alive && s.day >= 2 && !s.flags.claraAyudada) o.push({ id: 'ayudar_clara', label: 'Ayudarla con la guardia, la cena y las medicinas', cost: 2, goto: 'residencia',
+        if (s.npcs.clara.alive && s.flags.claraConocida && s.day >= 2 && !s.flags.claraAyudada) o.push({ id: 'ayudar_clara', label: 'Ayudarla con la guardia, la cena y las medicinas', cost: 2, goto: 'residencia',
           effects: [['met', 'clara'], ['flag', 'claraAyudada'], ['item', 'manta'], ['trust', 'clara', 18], ['stat', 'ayudaste', 'Clara y la residencia'], ['fear', -10], ['know', 'refugio', 2],
             ['log', 'narr', 'Repartes sopa, cambias vendas y escuchas historias que empiezan en otra guerra y terminan en esta, mientras fuera la horda prueba las persianas con dedos torpes. Clara te entrega una manta gruesa y dice: «Para que duermas como una persona, no como un fugitivo».']] });
-        if (s.npcs.clara.alive && s.day >= 4 && !s.flags.claraCrisis) o.push({ id: 'clara_crisis', label: 'Quedarte a proteger la residencia esta noche', cost: 2, goto: 'residencia',
+        if (s.npcs.clara.alive && s.flags.claraConocida && s.flags.claraAyudada && s.day >= 4 && !s.flags.claraCrisis) o.push({ id: 'clara_crisis', label: 'Quedarte a proteger la residencia esta noche', cost: 2, goto: 'residencia',
           effects: [['flag', 'claraCrisis'], ['flag', 'refugioProtegido'], ['prepared', 'refugioProtegido', true], ['prepared', 'guardiaRefugio', true], ['cure', 'refugioProtegido'], ['trust', 'clara', 16], ['stat', 'ayudaste', 'la residencia en su peor noche'], ['noise', 'residencia', 2], ['fear', 6], ['know', 'refugio', 3],
             ['log', 'narr', 'La noche se llena de arañazos en las persianas y de respiraciones contenidas al otro lado de la barricada. Clara pasa lista en voz baja, nombre a nombre, y cada respuesta, por débil que sea, tarda un segundo de más en llegar. Ese segundo es el que Clara aguanta sin respirar.']] });
         if (s.npcs.clara.alive && know(s, 'refugio', 1) && !prepared(s, 'guardiaRefugio') && s.day >= 3) {
@@ -499,7 +505,7 @@
             effects: [['prepared', 'despensaRefugio', true], ['flag', 'despensaRefugio'], ['trust', 'clara', 8],
               ['log', 'narr', 'Dejas lo reunido en la despensa, contado y apuntado en la libreta de Clara, para que la última noche nadie tenga que elegir entre cenar y hacer guardia. Los mayores lo miran como quien mira una promesa que por fin tiene forma.']] });
         }
-        if ((s.day >= 5 || prepared(s, 'refugioProtegido')) && know(s, 'refugio', 1) && s.npcs.clara.alive) {
+        if (know(s, 'refugio', 1) && s.npcs.clara.alive) {
           o.push({ id: 'ir_defensa_residencia', label: 'Preparar la defensa del refugio con Clara', cost: 1, goto: 'defensa_refugio',
             blockedWhen: function (st) {
               var f = faltaRefugio(st);
@@ -620,7 +626,11 @@
         var falta = faltaMilitares(s);
         var base = 'El oficial te espera junto a la valla, con los focos barriendo la alambrada y un soldado demasiado joven fingiendo no escuchar. No te ofrece compasión, porque de eso la valla va escasa. Te ofrece un trato: paso a cambio de algo que de verdad valga la pena. ';
         if (falta.length) {
-          return base + 'Pero hoy no puedes cerrarlo, porque ' + falta.join(' y ') +
+          return base + (objeto && mot && sabeOrigen(s, 2)
+              ? mot.quiere + ' ' + mot.coste +
+                (sabeOrigen(s, 3) ? '' : ' Tus palabras solas no bastarían, porque aún no lo comprendes del todo; la prueba habla por ti.') + ' '
+              : '') +
+            'Pero hoy no puedes cerrarlo, porque ' + falta.join(' y ') +
             '. El oficial lo sabe antes de que abras la boca y niega despacio: «Sin la historia entera, sin la prueba y sin pase no hay paso. Vuelve cuando traigas una de las tres cosas».';
         }
         if (objeto && mot && sabeOrigen(s, 2)) {
