@@ -84,6 +84,14 @@
     return falta;
   }
   function intentosSintesis(s) { return (s.attempts && s.attempts.sintesis) || 0; }
+  function faltaCerco(s) {
+    var f = [];
+    if (!know(s, 'cerco', 1)) f.push('conocer el cordón y sus turnos');
+    if (!s.flags.conocesCerco && !(s.prepared && s.prepared.cerco) && !s.flags.oficialTeDebe && !s.flags.paseConfirmado) {
+      f.push('un hueco en los turnos, un pase confirmado o una deuda del oficial');
+    }
+    return f;
+  }
   function escenaExiste(id) {
     return !!(E.ORIGINS.laboratorio && E.ORIGINS.laboratorio.scenes[id]);
   }
@@ -1777,7 +1785,7 @@
     npcs: NPCS, places: PLACES, items: ITEMS, scenes: SCENES, director: DIRECTOR,
     concepts: CONCEPTS,
     routeIds: ['cura', 'cerco', 'vehiculo', 'refugio', 'militares'],
-    routes: ROUTES,
+    routes: ROUTES, routeAudit: { cura: faltaCura, cerco: faltaCerco },
     thread: [['verdad', 'Confirmar qué escapó de la planta', 'verdad', 1],
       ['muestra', 'Conseguir el vial de la etiqueta azul', 'verdad', 2],
       ['cuaderno', 'Recuperar el cuaderno de Elena', 'elena', 2],

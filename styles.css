@@ -419,3 +419,10 @@ button{font-family:inherit;cursor:pointer}
 #modal-actions{flex-wrap:wrap}
 #meters{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #combat-result{min-height:0}
+
+/* Log en crudo al final: copiar y pegar para revisar la partida */
+.copy-log-btn{border-left-color:var(--blood)}
+.export-feedback{font-size:14px;font-weight:700;padding:6px 2px}
+.export-log-text{width:100%;min-height:180px;max-height:46dvh;box-sizing:border-box;
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.45;
+  background:#fff;border:3px solid var(--ink);border-radius:4px 11px 5px 12px;padding:10px}

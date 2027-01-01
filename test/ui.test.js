@@ -47,7 +47,8 @@ function makeEl(tag) {
     addEventListener(type, fn) { (el._listeners[type] = el._listeners[type] || []).push(fn); },
     dispatch(type, ev) { (el._listeners[type] || []).forEach(fn => fn(ev || {})); },
     contains(other) { return other === el || el.children.some(c => c.contains && c.contains(other)); },
-    focus() {}, remove() { el._removed = true; },
+    focus() {}, select() { el._selected = true; }, setSelectionRange() {},
+    remove() { el._removed = true; },
     appendChild(child) { el.children.push(child); return child; },
     querySelector(sel) {
       const m = sel.match(/\[data-action="([^"]+)"\]/);
@@ -104,7 +105,7 @@ const sandbox = {
   console, setTimeout, clearTimeout,
   document: documentStub,
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-  navigator: {},
+  navigator: { clipboard: { writeText(t) { sandbox._copied = t; return Promise.resolve(); } } },
   performance: { now: () => nowMs },
   requestAnimationFrame(cb) { rafCb = cb; return 1; },
   cancelAnimationFrame() { rafCb = null; },
@@ -245,4 +246,32 @@ optList.dispatch('scroll');
 if (rafCb) { const cb = rafCb; rafCb = null; cb(0); }
 ok(optMore._classes.has('hidden'), 'al llegar al final de la lista, el indicador se oculta');
 
-console.log('ui.test.js OK — ' + n + ' comprobaciones');
+// Partida hasta el final en el DOM simulado: el botón de copiar el log
+// aparece sea cual sea el desenlace y copia texto plano estructurado.
+(async () => {
+  let copyBtn = null;
+  for (let i = 0; i < 400 && !copyBtn; i++) {
+    copyBtn = findById(optList, 'btn-copy-log');
+    if (copyBtn) break;
+    if (!byId.combat._classes.has('hidden')) {
+      runCombatToEnd();
+      const cont = findById(result, 'combat-continue');
+      if (cont) cont.onclick();
+      continue;
+    }
+    const btns = optList.children.filter(c => c._classes.has('opt-btn') && !c.disabled);
+    if (!btns.length) break;
+    btns[0].onclick();
+  }
+  ok(copyBtn && typeof copyBtn.onclick === 'function',
+    'al terminar aparece «Copiar log de la partida»');
+  if (copyBtn) {
+    copyBtn.onclick();
+    await Promise.resolve(); await Promise.resolve();
+    ok(typeof sandbox._copied === 'string' &&
+       sandbox._copied.includes('LOG DE PARTIDA EN CRUDO') &&
+       sandbox._copied.includes('[AUDITORIA_FINALES]'),
+      'el botón copia el log en crudo al portapapeles');
+  }
+  console.log('ui.test.js OK — ' + n + ' comprobaciones');
+})().catch(e => { console.error(e); process.exit(1); });

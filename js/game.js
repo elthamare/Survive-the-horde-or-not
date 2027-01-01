@@ -9,6 +9,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var state = null, combat = null, combatRaf = null, combatStart = 0, combatLastFrame = 0;
   var practice = false, practiceState = null;
+  var exportFallbackVisible = false, exportFeedback = '';
   var settings = { textSize: 1, wideWindow: false, sound: true, vibrate: true };
   try { Object.assign(settings, JSON.parse(localStorage.getItem('qv4-settings') || '{}')); } catch (e) {}
   if (settings.textBig) settings.textSize = 2;
@@ -31,8 +32,13 @@
     if (!state) return;
     recordEnding();
     try {
-      if (state.finished) localStorage.removeItem(SAVE_KEY);
-      else localStorage.setItem(SAVE_KEY, E.serialize(state));
+      if (state.finished) {
+        // El save se borra al terminar, pero el log en crudo sobrevive en
+        // su propia clave: cerrar en la pantalla final no debe perderlo.
+        try { localStorage.setItem('qv4-last-log', E.exportLog(state, {
+          exportedAt: new Date().toISOString(), settings: settings })); } catch (e2) {}
+        localStorage.removeItem(SAVE_KEY);
+      } else localStorage.setItem(SAVE_KEY, E.serialize(state));
     } catch (e) {}
   }
   function loadSave() {
@@ -103,6 +109,7 @@
 
   function startGame(newState) {
     state = newState;
+    exportFallbackVisible = false; exportFeedback = '';
     $('cover').classList.add('hidden');
     ['hud', 'panel-wrap', 'scene-text', 'options', 'log'].forEach(function (id) { $(id).classList.remove('hidden'); });
     if (Audio) { Audio.start(); Audio.ambience({ daylight: 0.8, inside: true, danger: 0 }); }
@@ -138,6 +145,39 @@
     if (ev.key === 'Escape') closeBlockedTips();
   });
   $('options-list').addEventListener('scroll', updateOptionsMore, { passive: true });
+
+  // ---------- log en crudo para pegar y revisar ----------
+  function copyTextToClipboard(text, done) {
+    function fallback() {
+      exportFallbackVisible = true;
+      exportFeedback = 'Seleccionado abajo: mantén pulsado para copiarlo a mano.';
+      render();
+      var ta = $('export-log-text');
+      if (ta) {
+        ta.focus(); ta.select();
+        try { ta.setSelectionRange(0, ta.value.length); } catch (e) {}
+        try {
+          if (document.execCommand && document.execCommand('copy')) {
+            exportFeedback = 'Copiado ✓ (también queda visible abajo por si acaso)';
+            render();
+          }
+        } catch (e) {}
+      }
+      if (done) done(false);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        exportFeedback = 'Copiado ✓ Pégalo en el chat y cuéntame qué te chirría.';
+        render();
+        if (done) done(true);
+      }).catch(fallback);
+    } else fallback();
+  }
+  function copyRunLog() {
+    if (!state) return;
+    var text = E.exportLog(state, { exportedAt: new Date().toISOString(), settings: settings });
+    copyTextToClipboard(text);
+  }
 
   // ---------- render principal ----------
   function render() {
@@ -188,6 +228,27 @@
         renderCreation();
       };
       opts.appendChild(b);
+      var copyBtn = document.createElement('button');
+      copyBtn.id = 'btn-copy-log';
+      copyBtn.className = 'opt-btn copy-log-btn';
+      copyBtn.innerHTML = '<span class="num">📋</span>Copiar log de la partida';
+      copyBtn.onclick = function () { sfx('recoger'); vibrate(15); copyRunLog(); };
+      opts.appendChild(copyBtn);
+      if (exportFeedback) {
+        var fb = document.createElement('div');
+        fb.className = 'export-feedback';
+        fb.textContent = exportFeedback;
+        opts.appendChild(fb);
+      }
+      if (exportFallbackVisible) {
+        var ta = document.createElement('textarea');
+        ta.id = 'export-log-text';
+        ta.className = 'export-log-text';
+        ta.readOnly = true;
+        ta.value = E.exportLog(state, { exportedAt: new Date().toISOString(), settings: settings });
+        ta.setAttribute('aria-label', 'Log de la partida en crudo, listo para copiar');
+        opts.appendChild(ta);
+      }
     } else {
       sc.options.forEach(function (o) {
         var btn = document.createElement('button');
@@ -831,6 +892,7 @@
       '<div class="set-row"><b>Vibración:</b>' +
       '<button data-set="vibrate" data-val="1" class="' + (settings.vibrate ? 'sel' : '') + '">Sí</button>' +
       '<button data-set="vibrate" data-val="0" class="' + (!settings.vibrate ? 'sel' : '') + '">No</button></div>' +
+      '<p>Al terminar, sea como sea, podrás <b>copiar el log de la partida</b> en crudo para pegarlo y revisarlo: por dónde pasaste, qué se te ofreció, qué elegiste y qué cambió. Si algo te chirría, ese log es la mejor forma de contármelo.</p>' +
       '<p>Lo que no sabes todavía no aparece en ningún sitio: ni en las opciones, ni en el diario, ni aquí.</p>';
   }
   function bindSettings() {
@@ -889,6 +951,28 @@
     }
     beginNewGame();
   };
+  try {
+    var lastLog = localStorage.getItem('qv4-last-log');
+    if (lastLog) {
+      $('btn-last-log').classList.remove('hidden');
+      $('btn-last-log').onclick = function () {
+        var text = localStorage.getItem('qv4-last-log') || '';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            $('btn-last-log').textContent = '📋 Log copiado ✓';
+          }).catch(function () {
+            openModal('Log de la última partida',
+              '<p>Selecciona el texto y cópialo a mano:</p>' +
+              '<textarea class="export-log-text" readonly>' + esc(text) + '</textarea>');
+          });
+        } else {
+          openModal('Log de la última partida',
+            '<p>Selecciona el texto y cópialo a mano:</p>' +
+            '<textarea class="export-log-text" readonly>' + esc(text) + '</textarea>');
+        }
+      };
+    }
+  } catch (e) {}
   var saved = loadSave();
   if (saved && !saved.finished) {
     $('btn-continue').classList.remove('hidden');

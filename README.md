@@ -101,6 +101,7 @@ node test/engine.test.js   # tres orígenes: rutas, garantía de desenlace, muer
 node test/art.test.js      # imágenes generadas, prioridad de ilustración y viñeta en todas las fases
 node test/audio.test.js    # WebAudio simulado: eventos, gemidos presentes, silencio/volumen
 node test/style.test.js    # guía de estilo §17: frases completas, sin patrones robóticos en descripciones
+node test/log.test.js      # log en crudo, traza persistida/migrada y trato con el oficial
 ```
 
 ## Feedback del 1 de enero de 2027 (tras pasarse meteorito/helicóptero)
@@ -153,3 +154,18 @@ node test/style.test.js    # guía de estilo §17: frases completas, sin patrone
   insinúa antes de nombrarse, sin meta-lenguaje de sistema en la ficción,
   imágenes sin repetir entre días, voces propias por personaje y finales
   que respiran. Donde el texto ya funcionaba, no se ha tocado.
+
+## Log en crudo y trato con el oficial (1 de enero de 2027)
+
+- Al terminar cualquier partida, también muriendo, botón **«Copiar log
+  de la partida»**: texto plano con build, semilla, origen real, plan de
+  rutas, cada decisión con opciones ofrecidas (bloqueadas incluidas),
+  conocimiento antes/después, objetos, NPC, combates, auditoría de
+  finales y qué debería o no debería haber podido hacerse. Pensado para
+  pegarlo en el chat y revisar qué chirría. Si el portapapeles falla,
+  queda un cuadro seleccionable; el último log se puede volver a copiar
+  desde la portada.
+- El trato con el oficial ya explica por qué quiere cada prueba (el
+  cuaderno de Elena incluido) y qué pierdes al entregarla. Saberlo a
+  medias sin prueba no basta: hace falta comprenderlo del todo, traer
+  la prueba o llevar un pase firmado.

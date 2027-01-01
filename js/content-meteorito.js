@@ -110,6 +110,14 @@
     return f;
   }
 
+  function faltaCerco(s) {
+    var f = [];
+    if (!know(s, 'cerco', 2)) f.push('conocer los turnos de las vallas');
+    if (!s.flags.conocesCerco && !s.flags.oficialTeDebe && !s.items.includes('mapa') && !s.flags.familiaRefugio) {
+      f.push('turnos conocidos, el mapa de Héctor, una deuda del oficial o el aviso de la familia');
+    }
+    return f;
+  }
   var NPCS = {
     noa: { name: 'Noa, astrónoma aficionada', trust0: 42, look: 'lleva un gorro de lana amarillo y el telescopio colgado al hombro como si fuera un fusil', fear: 'que nadie la crea hasta que la horda ya esté llamando a la puerta', secret: 'calculó la trayectoria de lo que cayó y avisó a Protección Civil, pero allí la trataron como a una exagerada' },
     hector: { name: 'Héctor, guarda forestal', trust0: 40, look: 'viste el uniforme verde de guarda, lleva el hacha al cinturón y la barba se le ha encanecido entre los pinos, a fuerza de inviernos y de mirar', fear: 'que el bosque arda con gente atrapada entre los pinos', secret: 'guarda garrafas de combustible en su caseta y conoce los senderos que nadie vigila' },
@@ -1468,6 +1476,7 @@
       ['sintetizada', 'Aquello ha quedado encerrado y su ritmo se ha apagado', 'fragmento', 3],
     ],
     routeIds: ['fragmento', 'helicoptero', 'cerco', 'vehiculo', 'refugio', 'militares'],
+    routeAudit: { fragmento: faltaFragmento, helicoptero: heliFalta, cerco: faltaCerco },
     routes: [
       { id: 'fragmento', title: 'Lo que cayó en el bosque', concept: 'fragmento', level: 3,
         text: 'Encerrar aquello pide entenderlo —con Noa, o con Héctor y los datos obtenidos—, dar con el punto exacto entre la ceniza, llevar la protección gruesa y el recipiente que cierra, y bajar con una persona viva que sepa hacerlo y se quede cuando la horda gima.' },

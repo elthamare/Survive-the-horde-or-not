@@ -822,3 +822,64 @@ ambiente de tensión que está al 90% conseguido».
   literales entre días; cada personaje habla con su voz y su oficio; los
   finales respiran con frases que se separan en vez de encadenarse con
   «pero»; y donde el texto ya funciona, no se toca por tocar.
+
+## 21. Log en crudo para revisar y trato con el oficial (1 de enero de 2027)
+
+Feedback literal de Ithmn: «Haz que al final salga un log que tú puedas
+entender para ver por dónde he pasado, qué decisiones he tomado y qué
+debería o no poder haber hecho. Acabo de escaparme dándole a un guardia
+el diario de Elena la del hospital, pero no sé por qué quería ese diario
+ni qué interés tiene. Esto en el día 3. Creo que si te puedo pegar un
+log en crudo que revises y te planteo el problema que encuentro podrás
+entender qué hay que mejorar».
+
+### Log de partida en crudo
+
+- La traza se registra **durante** la partida, no se reconstruye al
+  final: cada decisión guarda día, fase, escena, lugar, texto ofrecido,
+  opciones ofrecidas (incluidas bloqueadas con motivo y conocimiento
+  exigido), conocimiento y objetos antes, opción elegida, chequeo,
+  cambios (conocimiento antes→después, objetos ganados/perdidos, NPC,
+  flags, preparación, relojes, lugares, azar) y consecuencia; cada
+  combate guarda enemigo, círculos, medidores y resultado.
+- La traza viaja en el save v4. Las partidas anteriores migran marcadas
+  como **traza parcial**: conservan registro interno y decisiones
+  previas, y el log avisa de que el detalle completo empieza al cargar
+  esta build.
+- Al terminar, sea cual sea el final incluida la muerte, botón
+  **«Copiar log de la partida»**: texto plano estructurado (cabecera con
+  build, semilla, origen real y final; personaje; reparto; plan de rutas
+  directas/tardías y por qué; traza acción a acción; cierre; auditoría
+  de finales disponibles/bloqueados y por qué; y qué debería o no
+  debería haber podido hacer). Si el portapapeles falla, el log aparece
+  en un cuadro seleccionable para copiarlo a mano. El log del último
+  final sobrevive en su propia clave aunque se cierre la pantalla final,
+  y la portada permite volver a copiarlo.
+- El log es herramienta de revisión, no parte de la ficción: revela
+  origen, plan de rutas y auditoría porque se genera al terminar, cuando
+  ya no puede estropear el descubrimiento.
+
+### El diario de Elena: opaco, no fuga
+
+La ruta era legítima en conocimiento (para tener el cuaderno ya se ha
+descubierto quién es Elena y qué escapó), pero **opaca en motivación y
+coste**: la escena decía que el oficial deseaba «algo que valga la
+pena» sin explicar por qué quería el cuaderno, y entregar el
+conocimiento a secas con nivel confirmado daba el mismo final sin
+soltar el objeto, así que la prueba era redundante. Corrección, igual
+en los tres orígenes:
+
+- El oficial compra tres cosas: **la historia entera** contada por quien
+  la comprende del todo (nivel 3), **la prueba** que la sostiene con
+  conocimiento confirmado (nivel 2 + objeto que prueba algo), o **su
+  firma** en un pase. Saberlo a medias y sin prueba queda bloqueado con
+  motivo: las palabras sin papeles no abren una valla.
+- Cada prueba tiene motivación narrada en escena antes de la opción:
+  el cuaderno de Elena (órdenes de recuperar los papeles de la planta;
+  horas, nombres y firmas que fuerzan un corredor o entierran la
+  culpa), el vial de la etiqueta azul, la libreta de Noa, lo que cayó,
+  el grimorio y su transcripción (órdenes de incautarlos). Y coste
+  comprensible en la escena y en la etiqueta de la opción: renunciar a
+  la cura, a apagar lo que cayó o al contrahechizo.
+- Lo que no prueba nada ya no compra paso: los frascos de Lucía y el
+  recipiente vacío salen de la lista de pruebas.

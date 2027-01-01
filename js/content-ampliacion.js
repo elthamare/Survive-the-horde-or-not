@@ -72,14 +72,51 @@
     for (var i = 0; i < cs.length; i++) if (know(s, cs[i], 2)) return cs[i];
     return cs[0];
   }
+  // Solo vale como prueba lo que prueba algo: los frascos de Lucía o un
+  // recipiente vacío no le dicen nada a un oficial, así que no están aquí.
   function objetoClave(s) {
-    var candidatos = s.origin === 'laboratorio' ? ['muestra', 'cuaderno', 'reactivos']
-      : s.origin === 'meteorito' ? ['fragmento', 'contenedor', 'datos']
+    var candidatos = s.origin === 'laboratorio' ? ['cuaderno', 'muestra']
+      : s.origin === 'meteorito' ? ['datos', 'fragmento']
       : ['grimorio', 'transcripcion'];
     for (var i = 0; i < candidatos.length; i++) {
       if (s.items.includes(candidatos[i])) return candidatos[i];
     }
     return null;
+  }
+  function motivacionObjeto(s, objeto) {
+    var tabla = {
+      cuaderno: {
+        quiere: 'El oficial no mira tu cara: mira el cuaderno de Elena. Tiene órdenes de recuperar los papeles de la planta antes de que el convoy se mueva, porque en esas páginas hay horas, nombres y firmas que prueban qué escapó y quién lo dejó escapar. Con esa prueba puede obligar a sus superiores a abrir un corredor de evacuación o, si le conviene más, enterrarla y que la culpa muera dentro de la ciudad cerrada. En los dos casos, el cuaderno vale una puerta.',
+        coste: 'Pero si se lo entregas, Elena y Lucía se quedan sin los datos que necesitan para intentar la cura: sales tú, y la ciudad se queda sin esa salida.',
+        costeCorto: 'y renunciar a la cura',
+        final: 'Entregaste el cuaderno de Elena y el oficial lo guardó contra el pecho como quien guarda una granada con la anilla floja: con esas horas, nombres y firmas podía forzar un corredor o enterrar la culpa, y en los dos casos le convenía que cruzaras y callaras. La valla se abrió para ti. Detrás quedó una ciudad sin los datos de su cura, y ese fue el precio exacto de tu puerta.' },
+      muestra: {
+        quiere: 'El oficial reconoce la etiqueta azul del vial antes de que digas nada. Tiene órdenes de recuperar cualquier muestra de la planta: es la prueba física de lo que escapó, lo único que sus superiores no pueden desmentir en un parte. Con el vial en la mano puede exigir un corredor de evacuación o esconder la evidencia; en los dos casos, le conviene que cruces.',
+        coste: 'Pero si se lo entregas, Elena se queda sin la muestra que necesita para intentar la cura: sales tú, y la ciudad se queda sin esa salida.',
+        costeCorto: 'y renunciar a la cura',
+        final: 'Entregaste el vial de la etiqueta azul y el oficial lo envolvió con un cuidado que no había tenido con nadie en la valla: era la prueba física de lo que escapó, y con ella podía forzar un corredor o enterrar la evidencia. La valla se abrió para ti. Detrás quedó una ciudad sin la muestra de su cura, y ese fue el precio exacto de tu puerta.' },
+      datos: {
+        quiere: 'El oficial hojea la libreta de Noa y se detiene en las horas y las flechas. Sus órdenes hablan de «material de observación» y de un pulso que sus radios también captan: con esos datos puede justificar ante sus superiores mover a sus hombres o evacuar un sector, y sin ellos solo tiene miedo y órdenes contradictorias. La libreta vale una puerta porque convierte su miedo en un parte que alguien tendrá que firmar.',
+        coste: 'Pero si se la entregas, Noa y Héctor pierden los datos que necesitan para apagar lo que cayó: sales tú, y el bosque sigue llamando a los muertos.',
+        costeCorto: 'y renunciar a apagar lo que cayó',
+        final: 'Entregaste la libreta de Noa y el oficial la guardó junto a sus partes como quien guarda la única frase que puede salvarle el mando: con esas horas y flechas podía mover a sus hombres o evacuar un sector. La valla se abrió para ti. Detrás, el bosque siguió llamando a los muertos sin los datos que podían apagarlo, y ese fue el precio exacto de tu puerta.' },
+      fragmento: {
+        quiere: 'El oficial oye el pulso a través del recipiente antes de verlo, y da un paso atrás que sus soldados fingen no haber visto. Tiene órdenes de incautar cualquier resto de lo que cayó: sus superiores quieren estudiarlo, enterrarlo o culpar a alguien con él, pero sobre todo quieren que deje de estar en manos de un civil dentro de la ciudad cerrada. Entregárselo es quitarse de encima lo que atrae a la horda, y él lo sabe.',
+        coste: 'Pero si se lo entregas, ya no podrás encerrarlo ni apagarlo tú: sales tú, y lo que cayó queda en manos de quienes cerraron la ciudad.',
+        costeCorto: 'y dejarlo en sus manos',
+        final: 'Entregaste lo que cayó, encerrado en su recipiente, y el oficial lo recibió con las dos manos y la cara de quien sostiene algo que respira. Sus órdenes decían incautarlo, y a cambio la valla se abrió para ti. Detrás quedó el bosque, la horda y un pulso que ahora latía en manos militares, y ese fue el precio exacto de tu puerta.' },
+      grimorio: {
+        quiere: 'El oficial no quiere tocar el grimorio, y aun así no puede dejar de mirarlo. Sus órdenes, escritas por alguien que no se atrevió a nombrar el libro, mandan incautar «el volumen» y quemarlo lejos de la ciudad: ha oído a sus propios soldados recitar dormidos y sabe que mientras ese libro siga dentro, la llamada seguirá teniendo una puerta. Quitarlo de la ciudad le vale más que tu paso.',
+        coste: 'Pero si se lo entregas, nadie podrá leer el contrahechizo: sales tú, y la llamada se queda con la ciudad entera.',
+        costeCorto: 'y renunciar al contrahechizo',
+        final: 'Entregaste el grimorio y el oficial lo envolvió en una manta sin tocar la piel de la cubierta, como quien transporta un animal dormido. Sus órdenes mandaban incautarlo y quemarlo lejos de la ciudad, y a cambio la valla se abrió para ti. Detrás quedaron las campanas, la llamada y una ciudad sin contrahechizo, y ese fue el precio exacto de tu puerta.' },
+      transcripcion: {
+        quiere: 'El oficial lee la primera línea de la transcripción y la aparta de sí como si quemara. No entiende las palabras, pero ha oído a sus soldados recitar dormidos y sus órdenes mandan incautar cualquier copia de «la última página»: con ella puede quemar la prueba o entregarla a quien sepa leerla, y en los dos casos le conviene que salgas de su valla.',
+        coste: 'Pero si se la entregas, la voz que iba a leer el contrahechizo se queda sin página: sales tú, y la llamada se queda con la ciudad entera.',
+        costeCorto: 'y renunciar al contrahechizo',
+        final: 'Entregaste la transcripción y el oficial la guardó en un sobre de partes sin volver a mirarla, como quien sella algo que respira. Sus órdenes mandaban incautar cualquier copia de la última página, y a cambio la valla se abrió para ti. Detrás quedaron las campanas, la llamada y una ciudad sin contrahechizo, y ese fue el precio exacto de tu puerta.' },
+    };
+    return tabla[objeto] || null;
   }
   function nombreObjeto(s, id) {
     var def = E.ORIGINS[s.origin];
@@ -119,10 +156,16 @@
     return s.items.includes('pase_convoy') || s.items.includes('pase_militares') ||
       !!s.flags.oficialTeDebe || !!s.flags.convoyAcordado;
   }
+  // El trato exige una de tres cosas: comprenderlo todo (nivel 3) para
+  // contarlo entero, saberlo confirmado (nivel 2) y traer la prueba, o un
+  // pase que el oficial deba. Saberlo a medias y sin prueba no basta: las
+  // palabras sin papeles no abren una valla.
   function faltaMilitares(s) {
     var falta = [];
-    if (!sabeOrigen(s, 2) && !tienePase(s)) {
-      falta.push('no sabes nada que el oficial quiera comprar ni llevas un pase que te deba');
+    if (!tienePase(s) && !sabeOrigen(s, 3) && !(sabeOrigen(s, 2) && objetoClave(s))) {
+      falta.push(sabeOrigen(s, 2)
+        ? 'sabes lo bastante para nombrarlo, pero no para sostenerlo ante un parte: sin la prueba en la mochila o sin comprenderlo del todo, el oficial no puede comprar tus palabras'
+        : 'no sabes nada que el oficial quiera comprar ni llevas un pase que te deba');
     }
     if (routeTardia(s, 'militares') && !prepared(s, 'favorPatrulla')) {
       falta.push(routeAbierta(s, 'militares')
@@ -184,7 +227,7 @@
     { id: 'refugio', title: 'Quedarse y defender el refugio', concept: 'refugio', level: 1,
       text: 'Si Clara te conoce, el refugio queda protegido con barricadas, guardia organizada y comida o mantas para la noche, quedarse no es rendirse: es sostener una puerta con nombres dentro hasta que el cerco tenga que abrirse o explicarse.' },
     { id: 'militares', title: 'Tratar con los militares', concept: 'militares', level: 1,
-      text: 'Si de verdad sabes lo que está pasando, o llevas un pase que el oficial te debe, puedes entregar ese conocimiento a cambio de paso por la valla. Sin saber nada no hay trato que valga, porque los de la valla ya tienen miedo de sobra.' },
+      text: 'El oficial compra tres cosas: la historia entera contada por quien la comprende, la prueba que la sostiene, o su propia firma en un pase. Saberlo a medias y sin prueba no abre la valla, porque los de la valla ya tienen miedo de sobra.' },
   ];
   var THREAD = [
     ['vehiculoListo', 'El vehículo de Mateo está listo y la última ruta tiene nombres', 'vehiculo', 1],
@@ -213,7 +256,7 @@
         var o = [];
         if (s.day >= 2 && !s.flags.oficialConocido) o.push({ id: 'hablar_patrulla', label: 'Hablar con la patrulla que recorre el barrio', cost: 1, goto: 'barrio',
           effects: [['flag', 'oficialConocido'], ['know', 'militares', 1],
-            ['log', 'narr', 'El soldado de la patrulla es más joven de lo que su uniforme promete y te escucha con la mano en la correa del fusil. «El oficial solo habla con quien trae algo que valga la pena», te dice en voz baja. «Información de verdad, no rumores. O un pase firmado por él mismo.»']] });
+            ['log', 'narr', 'El soldado de la patrulla es más joven de lo que su uniforme promete y te escucha con la mano en la correa del fusil. «El oficial solo habla con quien trae algo que valga la pena», te dice en voz baja. «La historia entera, contada por quien la entiende, o la prueba que la sostiene: papeles, datos, lo que sea que sus jefes no puedan desmentir. Rumores no. O un pase firmado por él mismo.»']] });
         if ((s.day >= 5 || know(s, 'militares', 1)) && s.flags.oficialConocido) {
           o.push({ id: 'ir_trato_barrio', label: 'Ir a tratar con el oficial de la valla', cost: 1, goto: 'trato_militares',
             blockedWhen: function (st) {
@@ -566,22 +609,24 @@
       title: 'El trato con el oficial', place: 'barrio',
       art: function (s) { return { priority: 'peligro', actors: [], image: 'cerco', ono: '¡ALTO!', bubble: 'Habla. Y que valga la pena.' }; },
       text: function (s) {
-        var sabe = sabeOrigen(s, 2);
         var objeto = objetoClave(s);
+        var mot = objeto ? motivacionObjeto(s, objeto) : null;
         var falta = faltaMilitares(s);
         var base = 'El oficial te espera junto a la valla, con los focos barriendo la alambrada y un soldado demasiado joven fingiendo no escuchar. No te ofrece compasión, porque de eso la valla va escasa. Te ofrece un trato: paso a cambio de algo que de verdad valga la pena. ';
         if (falta.length) {
           return base + 'Pero hoy no puedes cerrarlo, porque ' + falta.join(' y ') +
-            '. El oficial lo sabe antes de que abras la boca y niega despacio: «Sin saber nada no hay trato, y sin pase no hay paso. Vuelve cuando traigas una de las dos cosas».';
+            '. El oficial lo sabe antes de que abras la boca y niega despacio: «Sin la historia entera, sin la prueba y sin pase no hay paso. Vuelve cuando traigas una de las tres cosas».';
         }
-        if (sabe && objeto) {
-          return base + 'Tú traes las dos cosas que un oficial cercado puede desear: sabes lo que está pasando de verdad y llevas ' +
-            nombreObjeto(s, objeto).toLowerCase() + ' en la mochila. Su mirada se detiene ahí un segundo de más. Ese segundo es toda la negociación que necesitas.';
+        if (objeto && mot && sabeOrigen(s, 2)) {
+          return base + mot.quiere + ' ' + mot.coste +
+            (sabeOrigen(s, 3)
+              ? ' También podrías contárselo entero sin soltar la prueba, porque ya lo comprendes del todo; pero una historia contada deja la ciudad como estaba, y una prueba entregada la cambia de manos.'
+              : ' Tus palabras solas no bastarían, porque aún no lo comprendes del todo; la prueba habla por ti.');
         }
-        if (sabe) {
-          return base + 'Tú sabes lo que está pasando de verdad, con nombres, causas y consecuencias, y eso, en una ciudad cercada, vale más que cualquier soborno. El oficial baja la voz: «Cuéntamelo entero. Si es verdad, cruzas».';
+        if (sabeOrigen(s, 3)) {
+          return base + 'Tú ya lo comprendes del todo, con nombres, causas y consecuencias, y eso es lo que el oficial necesita para firmar un parte que sus superiores no puedan desmentir: mover a sus hombres, abrir un corredor o enterrar la culpa con conocimiento de causa. Baja la voz: «Cuéntamelo entero, sin adornarlo. Si es verdad, cruzas». Contarlo no te quita ningún objeto, pero pone la verdad en manos de quienes cerraron la ciudad.';
         }
-        return base + 'No traes la verdad entera, pero llevas un pase que él mismo firmó, y un oficial que no honra su firma ante sus soldados deja de ser oficial antes del amanecer. «Una vez», dice, apartando la mirada. «Cruzas una vez».';
+        return base + 'No traes la verdad entera ni la prueba, pero llevas un pase que él mismo firmó, y un oficial que no honra su firma ante sus soldados deja de ser oficial antes del amanecer. «Una vez», dice, apartando la mirada. «Cruzas una vez».';
       },
       options: function (s) {
         var o = [];
@@ -589,25 +634,27 @@
         var objeto = objetoClave(s);
         var falta = faltaMilitares(s);
         var tardiaPendiente = routeTardia(s, 'militares') && !prepared(s, 'favorPatrulla');
-        if (sabeOrigen(s, 2)) {
-          var req = {}; req[concepto] = 2;
-          o.push({ id: 'entregar_conocimiento', label: 'Entregarle lo que sabes, entero y sin adornarlo', cost: 0, goto: 'final',
+        if (sabeOrigen(s, 3)) {
+          var req = {}; req[concepto] = 3;
+          o.push({ id: 'entregar_conocimiento', label: 'Contarle todo lo que has comprendido, entero y sin adornarlo', cost: 0, goto: 'final',
             requiresKnowledge: req,
             blockedWhen: function (st) {
               return routeTardia(st, 'militares') && !prepared(st, 'favorPatrulla')
                 ? 'El oficial aún no te escucha: antes la patrulla tiene que deberte un favor.' : null;
             },
             effects: [['attempt', 'militares'], ['prepared', 'tratoMilitar', true], ['flag', 'tratoMilitar'], ['cure', 'tratoMilitar'], ['know', 'militares', 3],
-              ['finish', { id: 'militares', title: 'Paso a cambio de la verdad', cause: 'Entregaste al oficial lo que de verdad sabías, entero y sin adornarlo, y la valla se abrió para ti mientras sus soldados miraban a otra parte. No cruzaste por suerte ni por lástima: cruzaste porque tu verdad valía una puerta.' }]] });
+              ['finish', { id: 'militares', title: 'Paso a cambio de la verdad', cause: 'Contaste al oficial todo lo que habías comprendido, entero y sin adornarlo, y con esa historia pudo firmar el parte que sus superiores no podían desmentir. La valla se abrió para ti mientras sus soldados miraban a otra parte. No cruzaste por suerte ni por lástima: cruzaste porque tu verdad valía una puerta, y ahora esa verdad estaba en manos de quienes cerraron la ciudad.' }]] });
         }
         if (objeto && sabeOrigen(s, 2)) {
-          o.push({ id: 'entregar_objeto', label: 'Entregarle ' + nombreObjeto(s, objeto).toLowerCase() + ' a cambio de paso', cost: 0, goto: 'final',
+          var motO = motivacionObjeto(s, objeto);
+          o.push({ id: 'entregar_objeto', label: 'Entregarle ' + nombreObjeto(s, objeto).charAt(0).toLowerCase() + nombreObjeto(s, objeto).slice(1) +
+            ' a cambio de paso' + (motO ? ' ' + motO.costeCorto : ''), cost: 0, goto: 'final',
             blockedWhen: function (st) {
               return routeTardia(st, 'militares') && !prepared(st, 'favorPatrulla')
                 ? 'El oficial aún no te escucha: antes la patrulla tiene que deberte un favor.' : null;
             },
             effects: [['attempt', 'militares'], ['removeItem', objeto], ['prepared', 'tratoMilitar', true], ['flag', 'tratoMilitar'], ['cure', 'tratoMilitar'], ['know', 'militares', 3],
-              ['finish', { id: 'militares', title: 'Paso a cambio de la prueba', cause: 'Entregaste la prueba que llevabas en la mochila y el oficial, al verla, dejó de negociar. La valla se abrió para ti y para la verdad que acababas de poner en sus manos, aunque doliera soltarla.' }]] });
+              ['finish', { id: 'militares', title: 'Paso a cambio de la prueba', cause: motO ? motO.final : 'Entregaste la prueba que llevabas en la mochila y el oficial, al verla, dejó de negociar. La valla se abrió para ti, aunque doliera soltarla.' }]] });
         }
         if (tienePase(s)) {
           o.push({ id: 'usar_pase', label: 'Enseñar el pase y cobrar la deuda del oficial', cost: 0, goto: 'final',
@@ -618,11 +665,16 @@
             effects: [['attempt', 'militares'], ['prepared', 'tratoMilitar', true], ['flag', 'tratoMilitar'], ['cure', 'tratoMilitar'], ['know', 'militares', 3],
               ['finish', { id: 'militares', title: 'La firma honrada', cause: 'Enseñaste el pase y el oficial honró su firma ante la valla entera, apartando la mirada mientras cruzabas. Una deuda cobrada a tiempo también es una forma de ganarle al cerco.' }]] });
         }
-        if (!sabeOrigen(s, 2) && !tienePase(s)) {
+        if (!tienePase(s) && !sabeOrigen(s, 3) && !(sabeOrigen(s, 2) && objeto)) {
           // Conocido pero incompleto: visible y bloqueado con motivo honesto.
           // Sin conocer siquiera a la patrulla, esta escena ni se ofrece.
-          o.push({ id: 'trato_sin_nada', label: 'Ofrecerle rumores a cambio de paso', cost: 0, goto: 'trato_militares',
-            blocked: 'No sabes nada que el oficial quiera comprar ni llevas un pase que te deba, y los rumores en la valla valen menos que el alambre.' });
+          o.push({ id: 'trato_sin_nada',
+            label: sabeOrigen(s, 2) ? 'Contarle lo que sabes, aunque aún no lo comprendas del todo'
+              : 'Ofrecerle rumores a cambio de paso',
+            cost: 0, goto: 'trato_militares',
+            blocked: sabeOrigen(s, 2)
+              ? 'Sabes lo bastante para nombrarlo, pero no para sostenerlo ante un parte: sin la prueba en la mochila o sin comprenderlo del todo, el oficial no puede comprar tus palabras.'
+              : 'No sabes nada que el oficial quiera comprar ni llevas un pase que te deba, y los rumores en la valla valen menos que el alambre.' });
         }
         if (tardiaPendiente && s.day < 7) {
           o.push({ id: 'volver_mercado_favor', label: 'Volver al mercado y ganarte el favor de la patrulla', cost: 1, goto: 'mercado',
@@ -667,6 +719,10 @@
     ['vehiculo', 'refugio', 'militares'].forEach(function (id) {
       if (!def.routeIds.includes(id)) def.routeIds.push(id);
     });
+    def.routeAudit = def.routeAudit || {};
+    def.routeAudit.vehiculo = faltaVehiculo;
+    def.routeAudit.refugio = faltaRefugio;
+    def.routeAudit.militares = faltaMilitares;
     def.thread = def.thread || [];
     THREAD.forEach(function (t) {
       if (!def.thread.some(function (x) { return x[0] === t[0]; })) def.thread.push(t.slice());
@@ -714,7 +770,7 @@
             effects: [['place', 'residencia']] });
         }
         if (know(s, 'militares', 1)) {
-          comunes.push({ id: 'amanecer_militares', label: 'Tratar con el oficial: paso a cambio de lo que sabes', cost: 0, goto: 'trato_militares',
+          comunes.push({ id: 'amanecer_militares', label: 'Tratar con el oficial: paso a cambio de la historia entera o de la prueba', cost: 0, goto: 'trato_militares',
             blockedWhen: function (st) {
               var f = faltaMilitares(st);
               return f.length ? 'Ese trato no se puede cerrar, porque ' + f.join(' y ') + '.' : null;

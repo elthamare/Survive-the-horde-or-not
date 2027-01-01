@@ -172,6 +172,12 @@
     return !!(s.flags.tunelPreparado || s.items.includes('pase_convoy') ||
       s.flags.convoyAcordado || (s.flags.distraccionPreparada && s.flags.conocesCerco));
   }
+  function faltaCerco(s) {
+    var f = [];
+    if (!know(s, 'cerco', 1)) f.push('conocer el cerco y por dónde respira');
+    if (!huidaPreparada(s)) f.push('túnel despejado, pase del convoy o distracción con turnos conocidos');
+    return f;
+  }
 
   var NPCS = {
     ines: { name: 'Inés, la bibliotecaria', trust0: 42, look: 'Lleva gafas de media luna y un lápiz clavado en el moño, como si siempre estuviera a punto de catalogar el fin del mundo.', fear: 'Teme que el grimorio acabe leyéndola a ella, página a página, hasta dejarla vacía.', secret: 'Catalogó el grimorio como «fondo antiguo» y no avisó a nadie, porque avisar habría sido admitir que el libro le daba miedo.' },
@@ -1644,6 +1650,7 @@
       ] },
     },
     routeIds: ['ritual', 'cerco', 'vehiculo', 'refugio', 'militares'],
+    routeAudit: { ritual: function (s) { return faltaRitual(s, null); }, cerco: faltaCerco },
     // Etiquetas del diario: solo aparecen cuando conoces el concepto.
     thread: [
       ['verdad', 'Ya sabes la verdad: Darío leyó el hechizo en voz alta', 'ritual', 2],
@@ -1667,7 +1674,7 @@
       { id: 'refugio', title: 'Quedarse y defender el refugio', concept: 'refugio', level: 1,
         text: 'Si Clara te conoce, el refugio queda protegido con barricadas, guardia organizada y comida o mantas para la noche, quedarse no es rendirse: es sostener una puerta con nombres dentro.' },
       { id: 'militares', title: 'Tratar con los militares', concept: 'militares', level: 1,
-        text: 'Si de verdad sabes lo que está pasando, o llevas un pase que el oficial te debe, puedes entregar ese conocimiento a cambio de paso por la valla.' },
+        text: 'El oficial compra la historia entera contada por quien la comprende, la prueba que la sostiene —el grimorio o su transcripción, que sus órdenes mandan incautar— o su propia firma en un pase. Saberlo a medias y sin prueba no abre la valla.' },
     ],
   });
 })(typeof window !== 'undefined' ? window : globalThis);

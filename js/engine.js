@@ -5,6 +5,7 @@
 (function (root) {
   'use strict';
 
+  var BUILD = '4.0-v54-log-partida';
   var ORIGINS = {};
   function registerOrigin(def) { ORIGINS[def.id] = def; return def; }
   function originDef(state) { return ORIGINS[state.origin]; }
@@ -92,6 +93,130 @@
     if (!o) return null;
     if (typeof o.blockedWhen === 'function') return o.blockedWhen(state) || null;
     return o.blocked || null;
+  }
+
+  // ---- Traza de partida para revisión (log en crudo, 1 ene 2027) ----
+  // Ithmn pidió poder pegar un log que Muse entienda: por dónde pasó, qué
+  // opciones se le ofrecieron (incluidas las bloqueadas y su motivo), qué
+  // eligió, qué sabía antes y qué cambió después. La traza se registra
+  // durante la partida y viaja con el guardado; generarla solo al final
+  // perdería justo lo que hay que diagnosticar (una opción que apareció
+  // sin conocimiento previo o sin motivación narrada en la escena).
+  function traceClone(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
+  function traceEnsure(state, migrated) {
+    if (!Array.isArray(state.trace)) state.trace = [];
+    if (migrated && !state.trace.length) {
+      state.tracePartial = true;
+      state.trace.push({ seq: 1, t: 'inicio_migrado', day: state.day,
+        note: 'Partida anterior al log en crudo: la traza empieza al cargar esta build; antes solo quedan el registro interno y las decisiones guardadas.',
+        snapshot: traceSnapshot(state),
+        decisionesPrevias: traceClone((state.stats && state.stats.decisiones) || []),
+        registroPrevio: traceClone(state.log || []) });
+    }
+    return state.trace;
+  }
+  function traceSnapshot(state) {
+    var npcs = {};
+    Object.keys(state.npcs || {}).forEach(function (id) {
+      var n = state.npcs[id];
+      npcs[id] = { met: !!n.met, alive: n.alive !== false, infected: !!n.infected,
+        trust: n.trust, stage: n.stage || 0, companion: state.companion === id };
+    });
+    return { day: state.day, actionsLeft: state.actionsLeft, phase: phaseOf(state),
+      health: state.health, fear: state.fear, tired: state.tired,
+      place: state.place, sceneId: state.sceneId, items: (state.items || []).slice(),
+      knowledge: traceClone(state.knowledge || {}), flags: traceClone(state.flags || {}),
+      prepared: traceClone(state.prepared || {}), cure: traceClone(state.cure || {}),
+      attempts: traceClone(state.attempts || {}), clocks: traceClone(state.clocks || {}),
+      clues: (state.clues || []).slice(), companion: state.companion || null,
+      beatsDone: Object.keys(state.beatsDone || {}).filter(function (k) { return state.beatsDone[k]; }),
+      rng: state.rng, places: traceClone(state.places || {}),
+      npcs: npcs, ending: state.ending ? traceClone(state.ending) : null,
+      dead: !!state.dead, finished: !!state.finished };
+  }
+  function traceDiff(before, after) {
+    var d = {};
+    ['day', 'actionsLeft', 'health', 'fear', 'tired', 'place', 'sceneId', 'companion', 'dead', 'finished', 'rng']
+      .forEach(function (k) { if (before[k] !== after[k]) d[k] = [before[k], after[k]]; });
+    var gained = after.items.filter(function (i) { return !before.items.includes(i); });
+    var lost = before.items.filter(function (i) { return !after.items.includes(i); });
+    if (gained.length) d.itemsGained = gained;
+    if (lost.length) d.itemsLost = lost;
+    ['knowledge', 'flags', 'prepared', 'cure', 'attempts', 'clocks'].forEach(function (k) {
+      var changes = {};
+      var keys = {};
+      Object.keys(before[k] || {}).forEach(function (x) { keys[x] = true; });
+      Object.keys(after[k] || {}).forEach(function (x) { keys[x] = true; });
+      Object.keys(keys).forEach(function (x) {
+        var a = before[k] ? before[k][x] : undefined;
+        var b = after[k] ? after[k][x] : undefined;
+        if (JSON.stringify(a) !== JSON.stringify(b)) {
+          changes[x] = [a === undefined ? null : a, b === undefined ? null : b];
+        }
+      });
+      if (Object.keys(changes).length) d[k] = changes;
+    });
+    var cluesNew = after.clues.filter(function (c) { return !before.clues.includes(c); });
+    if (cluesNew.length) d.cluesGained = cluesNew;
+    var beatsNew = after.beatsDone.filter(function (c) { return !before.beatsDone.includes(c); });
+    if (beatsNew.length) d.beatsDone = beatsNew;
+    var placeChanges = {};
+    Object.keys(after.places || {}).forEach(function (id) {
+      var a = (before.places || {})[id] || {}, b = after.places[id], ch = {};
+      ['visits', 'noise', 'looted', 'known', 'danger'].forEach(function (k) {
+        if (a[k] !== b[k]) ch[k] = [a[k] === undefined ? null : a[k], b[k]];
+      });
+      if (Object.keys(ch).length) placeChanges[id] = ch;
+    });
+    if (Object.keys(placeChanges).length) d.places = placeChanges;
+    var npcChanges = {};
+    Object.keys(after.npcs).forEach(function (id) {
+      var a = before.npcs[id] || {}, b = after.npcs[id], ch = {};
+      ['met', 'alive', 'infected', 'trust', 'stage', 'companion'].forEach(function (k) {
+        if (a[k] !== b[k]) ch[k] = [a[k] === undefined ? null : a[k], b[k]];
+      });
+      if (Object.keys(ch).length) npcChanges[id] = ch;
+    });
+    if (Object.keys(npcChanges).length) d.npcs = npcChanges;
+    if (JSON.stringify(before.ending) !== JSON.stringify(after.ending)) d.ending = after.ending;
+    return d;
+  }
+  function tracePush(state, event) {
+    var trace = traceEnsure(state);
+    event.seq = trace.length + 1;
+    trace.push(event);
+    return event;
+  }
+  function traceLogAdded(state, beforeSet) {
+    // Las líneas narrativas duplican la consecuencia; se quedan las
+    // mecánicas y de peligro, que son las que diagnostican.
+    return state.log.filter(function (e) { return !beforeSet.has(e) && e.type !== 'narr'; })
+      .slice(0, 8)
+      .map(function (e) { return { type: e.type, text: String(e.text || '').slice(0, 260) }; });
+  }
+  function traceFinish(state, event, beforeSnap, beforeSet, extra) {
+    var after = traceSnapshot(state);
+    event.diff = traceDiff(beforeSnap, after);
+    event.logAdded = traceLogAdded(state, beforeSet);
+    event.outcome = state.outcome ? String(state.outcome).slice(0, 800) : null;
+    event.sceneAfter = { id: state.sceneId, place: state.place, day: state.day,
+      phase: phaseOf(state), actionsLeft: state.actionsLeft };
+    event.ending = state.ending ? traceClone(state.ending) : null;
+    if (extra) Object.keys(extra).forEach(function (k) { event[k] = extra[k]; });
+    return tracePush(state, event);
+  }
+  function traceOption(state, rendered, raw) {
+    return { index: rendered.index, id: rendered.id, label: rendered.label,
+      cost: rendered.cost, goto: raw && raw.goto ? raw.goto : null,
+      blocked: rendered.blocked || null,
+      requiresKnowledge: raw && raw.requiresKnowledge ? traceClone(raw.requiresKnowledge) : null,
+      icon: rendered.icon || null,
+      risk: rendered.risk ? { level: rendered.risk.level, shown: rendered.risk.shown,
+        exact: !!rendered.risk.exact } : null,
+      check: raw && raw.check ? { label: raw.check.label || 'Persuasión',
+        npc: raw.check.npc || null, threshold: raw.check.threshold } : null,
+      combat: raw && raw.combat ? { enemy: raw.combat.enemy || null,
+        actions: (raw.combat.actions || []).map(function (a) { return a.id; }) } : null };
   }
 
   var PHASES = ['mañana', 'mediodía', 'tarde', 'anochecer', 'noche'];
@@ -775,7 +900,7 @@
       reputation: { vecinos: 0, militares: 0 }, pending: [], rumors: [], optionUse: {}, sinceCombat: 0,
       cure: { verdad: false, muestra: false, cuaderno: false, cientifica: false, alternativa: false, laboratorio: false, sintetizada: false },
       knowledge: {}, routePlan: null, prepared: {}, attempts: {},
-      beatsDone: {}, nightPending: false,
+      beatsDone: {}, nightPending: false, trace: [], tracePartial: false,
     };
     Object.keys(def.npcs).forEach(function (id) {
       var n = def.npcs[id];
@@ -786,6 +911,10 @@
     });
     assignCast(state);
     generateRoutePlan(state);
+    tracePush(state, { t: 'inicio', day: 0, build: BUILD, seed: state.seed,
+      origin: origin, profession: profession, traits: traits.slice(), bond: state.bond,
+      routePlan: traceClone(state.routePlan), cast: traceClone(state.cast),
+      snapshot: traceSnapshot(state) });
     addLog(state, 'info', 'Día 0. Origen desconocido. Profesión: ' + PROFESSIONS[profession].name +
       '; rasgos: ' + traits.map(function (t) { return TRAITS[t].name; }).join(', ') + '.');
     state.rumors = makeRumors(state);
@@ -1005,7 +1134,8 @@
         return { index: i, id: o.id || ('opt' + i), label: conceal(state, narrate(state, o.label)),
           cost: optionCost(state, o), hint: o.hint ? conceal(state, narrate(state, o.hint)) : null,
           blocked: blocked ? conceal(state, narrate(state, blocked)) : null,
-          icon: blocked ? null : optionIcon(state, o), risk: optionRisk(state, o) };
+          icon: blocked ? null : optionIcon(state, o), risk: optionRisk(state, o),
+          requiresKnowledge: o.requiresKnowledge ? Object.assign({}, o.requiresKnowledge) : null };
       }),
       _raw: opts,
     };
@@ -1111,6 +1241,18 @@
     var beforeSceneId = state.sceneId;
     rememberScene(state, cur);
     var beforeSet = new Set(state.log);
+    var beforeSnap = traceSnapshot(state);
+    var traceEvent = { t: 'decision', day: state.day, phase: phaseOf(state),
+      actionsLeftBefore: state.actionsLeft,
+      scene: { id: cur.id, title: cur.title, place: state.place,
+        text: String(cur.sceneText || cur.text || '').slice(0, state.sceneId === 'trato_militares' ? 1400 : 420) },
+      knowledgeBefore: traceClone(state.knowledge || {}),
+      itemsBefore: (state.items || []).slice(),
+      offered: cur.options.map(function (o, i) { return traceOption(state, o, cur._raw[i]); }),
+      chosen: { index: optionIndex, id: opt.id || null,
+        label: cur.options[optionIndex] ? cur.options[optionIndex].label : opt.label,
+        blocked: cur.options[optionIndex] ? cur.options[optionIndex].blocked : null,
+        requiresKnowledge: opt.requiresKnowledge ? traceClone(opt.requiresKnowledge) : null } };
     state.prevOutcome = state.outcome;
     state.outcome = null; state.pendingOutcome = null;
     addLog(state, 'narr', '▸ ' + opt.label);
@@ -1126,15 +1268,18 @@
         state.doneOptions[beforeSceneId + '|' + (opt.id || '')] = true; }
       applyEffects(state, ok ? opt.check.successEffects : opt.check.failEffects);
       goto = ok ? opt.check.successGoto : opt.check.failGoto;
+      traceEvent.checkResult = ok ? 'exito' : 'fallo';
     }
     applyEffects(state, opt.effects);
-    if (state.dead) { setOutcome(state, beforeSet, null); return { scene: currentScene(state) }; }
+    if (state.dead) { setOutcome(state, beforeSet, null); traceFinish(state, traceEvent, beforeSnap, beforeSet, { result: 'muerte' }); return { scene: currentScene(state) }; }
     var helpLine = companionIntervene(state, opt);
     advanceTime(state, cost);
     if (opt.combat) {
       var combat = createCombat(state, opt.combat, opts);
       state.pendingCombat = { spec: opt.combat, returnGoto: goto };
       state.pendingOutcome = outcomeLines(state, beforeSet);
+      traceFinish(state, traceEvent, beforeSnap, beforeSet, { result: 'combate_pendiente',
+        combatEnemy: combat.enemy || null });
       return { combat: combat };
     }
     // Riesgo real de encuentro: el indicador 🧟 no es decoración. Con
@@ -1152,6 +1297,8 @@
       if (warned) state.fear = clamp(state.fear - 4, 0, 100);
       enterScene(state, 'encuentro');
       setOutcome(state, beforeSet, null, helpLine ? [helpLine] : []);
+      traceFinish(state, traceEvent, beforeSnap, beforeSet, { result: 'encuentro_riesgo',
+        risk: { level: riskBefore.level, prob: riskBefore.prob, exact: !!riskBefore.exact } });
       return { scene: currentScene(state) };
     }
     var moved = moveTo(state, goto);
@@ -1161,6 +1308,8 @@
     setOutcome(state, beforeSet,
       state.sceneId === beforeSceneId ? outcomeFallback(opt) : null,
       helpLine ? [helpLine] : []);
+    traceFinish(state, traceEvent, beforeSnap, beforeSet,
+      { result: state.finished ? 'final' : 'escena', goto: goto || null });
     return { scene: currentScene(state) };
   }
 
@@ -1460,6 +1609,10 @@
   }
   function resolveCombat(state, combat) {
     var beforeSet = new Set(state.log);
+    var beforeSnap = traceSnapshot(state);
+    var traceEvent = { t: 'combate', day: state.day, phase: phaseOf(state),
+      scene: { id: state.sceneId, place: state.place }, enemy: combat.enemy || null,
+      knowledgeBefore: traceClone(state.knowledge || {}), itemsBefore: (state.items || []).slice() };
     var pending = state.pendingOutcome || [];
     state.pendingOutcome = null;
     combat.circles.forEach(function (c) {
@@ -1493,6 +1646,12 @@
     state.pendingCombat = null;
     if (state.dead || state.finished) {
       setOutcome(state, beforeSet, null, pending);
+      traceFinish(state, traceEvent, beforeSnap, beforeSet, { result: outcome.result,
+        meters: traceClone(combat.meters), threat: combat.threat,
+        threatThreshold: combat.threatThreshold,
+        main: outcome.main ? { id: outcome.main.id, value: outcome.main.value, level: outcome.main.level } : null,
+        second: outcome.second ? { id: outcome.second.id, value: outcome.second.value, level: outcome.second.level } : null,
+        history: (combat.history || []).slice() });
       return { outcome: outcome, scene: currentScene(state) };
     }
     var moved = moveTo(state, goto);
@@ -1500,6 +1659,12 @@
       outcome.result === 'victoria' ? 'Sales del encuentro entero. El corazón, en cambio, tarda un buen rato en enterarse de que el peligro ya ha pasado y sigue golpeando como si el muerto siguiera delante.' :
       outcome.result === 'parcial' ? 'Sales de esta tocado y sin aliento, porque no ha sido una victoria, sino una prórroga que la horda te ha concedido sin querer.' :
       'El muerto te alcanza. Sales como puedes, arañado y temblando, que en esta ciudad ya es decir mucho, y su gemido te sigue media calle más de lo que debería.', pending);
+    traceFinish(state, traceEvent, beforeSnap, beforeSet, { result: outcome.result,
+      meters: traceClone(combat.meters), threat: combat.threat,
+      threatThreshold: combat.threatThreshold,
+      main: outcome.main ? { id: outcome.main.id, value: outcome.main.value, level: outcome.main.level } : null,
+      second: outcome.second ? { id: outcome.second.id, value: outcome.second.value, level: outcome.second.level } : null,
+      history: (combat.history || []).slice(), goto: goto || null });
     return { outcome: outcome, scene: currentScene(state) };
   }
 
@@ -1556,6 +1721,257 @@
           : npcName(state, id) + ' seguía en pie al final, con la mirada cansada de quien ha visto a la horda pasar demasiado cerca y aun así se quedó a mirar.');
     });
     return lines.map(function (l) { return narrate(state, l); });
+  }
+
+  // ---- Auditoría de finales y exportación del log en crudo ----
+  var ROUTE_REASONS = {
+    cura: 'la técnica tarda en aparecer o su cuaderno cambia de sitio',
+    fragmento: 'la persona que entiende lo que cayó tarda en aparecer o los datos llegan dañados',
+    helicoptero: 'una pieza del aparato está rota o el piloto tarda en comprometerse',
+    ritual: 'la voz que puede leerlo tarda en aparecer o una página está dañada',
+    cerco: 'los turnos de la valla cambian o el hueco se cierra unos días',
+    vehiculo: 'falta una pieza del motor que hay que buscar',
+    refugio: 'faltan vecinos para relevar la guardia',
+    militares: 'el oficial que podría escucharte tarda en tomar el mando o la patrulla aún no te debe un favor',
+  };
+  function routeReason(state, id) {
+    var plan = state.routePlan && state.routePlan[id];
+    if (!plan) return 'sin plan registrado';
+    return plan.mode === 'directa'
+      ? 'directa en esta partida: la vía se abre sin paso extra'
+      : 'tardía en esta partida (se abre del todo el día ' + plan.day + '): ' +
+        (ROUTE_REASONS[id] || 'un personaje o evento tarda en llegar');
+  }
+  function auditRoutes(state) {
+    var def = originDef(state);
+    var routes = (Array.isArray(def.routes) ? def.routes : [])
+      .filter(function (r) { return r && r.id; });
+    var seen = {};
+    routes.forEach(function (r) { seen[r.id] = true; });
+    routeIdsOf(def).forEach(function (id) {
+      if (!seen[id]) routes.push({ id: id, title: id, concept: id, level: 1 });
+    });
+    return routes.map(function (r) {
+      var falta = null;
+      var fn = def.routeAudit && def.routeAudit[r.id];
+      if (typeof fn === 'function') {
+        try { falta = fn(state) || []; } catch (e) { falta = ['auditoría no disponible: ' + e.message]; }
+      }
+      var concept = r.concept || r.id;
+      var level = knowLevel(state, concept);
+      var reached = !!(state.ending && (state.ending.id === r.id ||
+        (r.id === 'cerco' && ['huida', 'huida_amarga'].includes(state.ending.id)) ||
+        (r.id === 'ritual' && state.ending.id === 'contrahechizo')));
+      var status;
+      if (reached) status = 'alcanzada';
+      else if (falta && falta.length === 0) status = 'disponible_al_cierre';
+      else if (level < (r.level || 1) && !(state.flags && state.flags.oficialTeDebe && r.id === 'militares')) {
+        status = 'no_conocida';
+      } else status = 'bloqueada';
+      return { id: r.id, title: r.title || r.id, status: status,
+        concept: concept, knowledge: level, knowledgeNeeded: r.level || 1,
+        plan: state.routePlan && state.routePlan[r.id]
+          ? traceClone(state.routePlan[r.id]) : null,
+        reason: routeReason(state, r.id),
+        falta: falta,
+        attempts: (state.attempts && state.attempts[r.id]) || 0 };
+    });
+  }
+  function traceAnomalies(state) {
+    var out = [];
+    (state.trace || []).forEach(function (ev) {
+      if (ev.t !== 'decision' || !ev.chosen) return;
+      var tag = '#' + ev.seq + ' día ' + ev.day + ' escena ' +
+        (ev.scene && ev.scene.id) + ' opción ' + ev.chosen.id;
+      if (ev.chosen.blocked) {
+        out.push(tag + ': NO debería haber podido elegirse, estaba bloqueada («' +
+          ev.chosen.blocked + '»).');
+      }
+      var req = ev.chosen.requiresKnowledge || {};
+      Object.keys(req).forEach(function (c) {
+        var had = (ev.knowledgeBefore && ev.knowledgeBefore[c]) || 0;
+        if (had < req[c]) {
+          out.push(tag + ': NO debería haber aparecido; exigía conocimiento «' + c +
+            '» nivel ' + req[c] + ' y el personaje tenía nivel ' + had + '.');
+        }
+      });
+      (ev.offered || []).forEach(function (o) {
+        var r = o.requiresKnowledge || {};
+        Object.keys(r).forEach(function (c) {
+          var had = (ev.knowledgeBefore && ev.knowledgeBefore[c]) || 0;
+          if (had < r[c]) {
+            out.push(tag + ': la opción ofrecida «' + o.id + '» exigía «' + c +
+              '» nivel ' + r[c] + ' con nivel ' + had + ' del personaje; no debería haberse ofrecido.');
+          }
+        });
+      });
+      if (ev.chosen.id === 'entregar_objeto' || ev.chosen.id === 'entregar_conocimiento') {
+        var text = (ev.scene && ev.scene.text) || '';
+        if (!/oficial|valla|prueba|papeles|cuaderno|grimorio|fragmento|libreta|datos|muestra|vial/i.test(text)) {
+          out.push(tag + ': entrega a militares sin motivación visible en el texto de la escena; revisar si la escena explica por qué el oficial quiere eso y qué pierde el jugador.');
+        } else {
+          out.push(tag + ': entrega a militares; comprobar en el TEXTO de la escena si la motivación del oficial y el coste para el jugador se entienden antes de elegir.');
+        }
+      }
+      var kd = ev.diff && ev.diff.knowledge;
+      if (kd) Object.keys(kd).forEach(function (c) {
+        if (kd[c][1] - kd[c][0] > 1) {
+          out.push(tag + ': conocimiento «' + c + '» salta de ' + kd[c][0] + ' a ' +
+            kd[c][1] + ' en una decisión; revisar si se saltó un paso de descubrimiento.');
+        }
+      });
+    });
+    if (state.finished && state.day < 3 && state.ending &&
+        ['cura', 'ritual', 'contrahechizo', 'fragmento', 'helicoptero', 'militares', 'vehiculo'].includes(state.ending.id)) {
+      out.push('Final «' + state.ending.id + '» alcanzado el día ' + state.day +
+        ': revisar si la cadena completa y el azar de rutas justifican cerrar tan pronto.');
+    }
+    return out;
+  }
+  function exportLog(state, meta) {
+    meta = meta || {};
+    traceEnsure(state);
+    var def = originDef(state);
+    var L = [];
+    function line(s) { L.push(s == null ? '' : String(s)); }
+    function json(x) { return JSON.stringify(x == null ? null : x); }
+    line('QUE VIENEN - LOG DE PARTIDA EN CRUDO v1');
+    line('build=' + BUILD + ' | semilla=' + state.seed + ' | origen_real=' + state.origin +
+      ' | final=' + (state.ending ? state.ending.id + ' («' + state.ending.title + '»)' : 'sin_final') +
+      ' | dia_final=' + state.day + ' | muerto=' + !!state.dead +
+      ' | traza_parcial=' + !!state.tracePartial);
+    if (meta.exportedAt) line('exportado=' + meta.exportedAt);
+    if (meta.settings) line('ajustes=' + json(meta.settings));
+    line('');
+    line('[PERSONAJE]');
+    line('profesion=' + state.profession + ' (' + (PROFESSIONS[state.profession] || {}).name + ')' +
+      ' | rasgos=' + state.traits.map(function (t) {
+        return t + ' (' + (TRAITS[t] || {}).name + ')';
+      }).join(', ') +
+      ' | vinculo=' + state.bond + ' (' + ((BONDS[state.bond] || {}).name || '') + ')' +
+      ' | acompanante_final=' + (state.companion || 'ninguno'));
+    line('');
+    line('[REPARTO]');
+    Object.keys(def.npcs).forEach(function (id) {
+      var c = castOf(state, id) || {};
+      var n = state.npcs[id] || {};
+      line(id + ' = ' + npcName(state, id) +
+        (c.variant ? ' | variante=' + c.variant : '') +
+        ' | conocido=' + !!n.met + ' vivo=' + (n.alive !== false) +
+        ' infectado=' + !!n.infected + ' confianza=' + n.trust);
+    });
+    line('');
+    line('[PLAN_DE_RUTAS]');
+    routeIdsOf(def).forEach(function (id) {
+      var p = state.routePlan && state.routePlan[id];
+      line(id + ': modo=' + (p ? p.mode : '?') + ' abre_dia=' + (p ? p.day : '?') +
+        ' | ' + routeReason(state, id));
+    });
+    line('');
+    line('[TRAZA]');
+    if (state.tracePartial) {
+      line('AVISO: partida migrada; la traza completa empieza cuando se cargó esta build. Antes solo hay registro interno y decisiones guardadas.');
+    }
+    var seenText = {}, seenLabel = {}, lastKnowledge = null, lastItems = null;
+    (state.trace || []).forEach(function (ev) {
+      if (ev.t === 'inicio') {
+        line('#' + ev.seq + ' INICIO dia=0 escena=' + (ev.snapshot && ev.snapshot.sceneId) +
+          ' lugar=' + (ev.snapshot && ev.snapshot.place));
+        return;
+      }
+      if (ev.t === 'inicio_migrado') {
+        line('#' + ev.seq + ' INICIO_MIGRADO dia=' + ev.day + ' | ' + ev.note);
+        line('  DECISIONES_PREVIAS: ' + json(ev.decisionesPrevias));
+        line('  REGISTRO_PREVIO:');
+        (ev.registroPrevio || []).forEach(function (e) {
+          line('    [dia ' + e.day + ' ' + e.phase + ' ' + e.type + '] ' + e.text);
+        });
+        return;
+      }
+      if (ev.t === 'combate') {
+        line('#' + ev.seq + ' COMBATE dia=' + ev.day + ' ' + ev.phase +
+          ' escena=' + (ev.scene && ev.scene.id) + ' lugar=' + (ev.scene && ev.scene.place) +
+          ' enemigo=' + json(ev.enemy) + ' resultado=' + ev.result);
+        if (json(ev.knowledgeBefore) !== lastKnowledge) {
+          line('  CONOCIMIENTO_ANTES: ' + json(ev.knowledgeBefore));
+          lastKnowledge = json(ev.knowledgeBefore);
+        }
+        if (json(ev.itemsBefore) !== lastItems) {
+          line('  OBJETOS_ANTES: ' + json(ev.itemsBefore));
+          lastItems = json(ev.itemsBefore);
+        }
+        line('  MEDIDORES: ' + json(ev.meters) + ' | amenaza=' + ev.threat + '/' + ev.threatThreshold +
+          ' | principal=' + json(ev.main) + ' | secundaria=' + json(ev.second));
+        (ev.history || []).forEach(function (h) { line('  CIRCULO: ' + h); });
+      } else {
+        line('#' + ev.seq + ' DECISION dia=' + ev.day + ' ' + ev.phase +
+          ' acciones_antes=' + ev.actionsLeftBefore +
+          ' escena=' + (ev.scene && ev.scene.id) + ' («' + (ev.scene && ev.scene.title) + '»)' +
+          ' lugar=' + (ev.scene && ev.scene.place) + ' resultado=' + (ev.result || ''));
+        var sceneText = String((ev.scene && ev.scene.text) || '').replace(/\s+/g, ' ');
+        if (seenText[sceneText]) line('  TEXTO: (igual que en #' + seenText[sceneText] + ')');
+        else { seenText[sceneText] = ev.seq; line('  TEXTO: ' + sceneText); }
+        line('  CONOCIMIENTO_ANTES: ' + json(ev.knowledgeBefore));
+        line('  OBJETOS_ANTES: ' + json(ev.itemsBefore));
+        line('  OPCIONES_OFRECIDAS:');
+        (ev.offered || []).forEach(function (o) {
+          var labelKey = o.id + '|' + o.label;
+          var labelPart = seenLabel[labelKey] ? '' : ' "' + o.label + '"';
+          seenLabel[labelKey] = true;
+          line('    ' + (o.index + 1) + ') id=' + o.id + labelPart +
+            ' coste=' + o.cost + ' goto=' + o.goto +
+            (o.blocked ? ' BLOQUEADA="' + o.blocked + '"' : '') +
+            (o.requiresKnowledge ? ' requiere_conocimiento=' + json(o.requiresKnowledge) : '') +
+            (o.risk && o.risk.shown ? ' riesgo_nivel=' + o.risk.level + ' mostrado=' + o.risk.shown +
+              ' exacto=' + o.risk.exact : '') +
+            (o.check ? ' chequeo=' + json(o.check) : '') +
+            (o.combat ? ' combate=' + json(o.combat) : ''));
+        });
+        line('  ELEGIDA: id=' + (ev.chosen && ev.chosen.id) + ' "' +
+          (ev.chosen && ev.chosen.label) + '"' +
+          (ev.checkResult ? ' chequeo=' + ev.checkResult : ''));
+      }
+      line('  CAMBIOS: ' + json(ev.diff || {}));
+      if (ev.outcome) line('  CONSECUENCIA: ' + String(ev.outcome).replace(/\s+/g, ' '));
+      (ev.logAdded || []).forEach(function (e) {
+        line('  REGISTRO [' + e.type + ']: ' + String(e.text).replace(/\s+/g, ' '));
+      });
+      line('  ESCENA_DESPUES: ' + json(ev.sceneAfter) +
+        (ev.ending ? ' | FINAL=' + json(ev.ending) : ''));
+    });
+    line('');
+    line('[CIERRE]');
+    var snap = traceSnapshot(state);
+    line('dia=' + snap.day + ' salud=' + snap.health + ' miedo=' + snap.fear +
+      ' cansancio=' + snap.tired + ' lugar=' + snap.place + ' escena=' + snap.sceneId);
+    line('objetos_finales=' + json(snap.items));
+    line('conocimiento_final=' + json(snap.knowledge));
+    line('flags=' + json(snap.flags));
+    line('preparado=' + json(snap.prepared) + ' | hilo_cure=' + json(snap.cure) +
+      ' | intentos=' + json(snap.attempts));
+    line('relojes=' + json(snap.clocks) + ' | indicios=' + json(snap.clues));
+    line('npcs_final=' + json(snap.npcs));
+    if (state.ending) line('final_detalle=' + json(state.ending));
+    line('');
+    line('[AUDITORIA_FINALES]');
+    auditRoutes(state).forEach(function (r) {
+      line(r.id + ' («' + r.title + '»): estado=' + r.status +
+        ' | concepto=' + r.concept + ' conocimiento=' + r.knowledge + '/' + r.knowledgeNeeded +
+        ' | plan=' + json(r.plan) + ' | intentos=' + r.attempts +
+        ' | falta=' + (r.falta == null ? 'sin_auditoria_especifica' : json(r.falta)) +
+        ' | ' + r.reason);
+    });
+    line('');
+    line('[QUE_DEBERIA_O_NO_HABER_PODIDO_HACER]');
+    var anomalies = traceAnomalies(state);
+    if (!anomalies.length) {
+      line('Sin anomalías automáticas: ninguna opción elegida estaba bloqueada ni exigía conocimiento que el personaje no tuviera, y ningún conocimiento saltó más de un nivel en una decisión. La motivación narrada se revisa en el TEXTO de cada decisión.');
+    } else {
+      anomalies.forEach(function (a) { line('- ' + a); });
+    }
+    line('');
+    line('[FIN_DEL_LOG]');
+    return L.join('\n');
   }
 
   // Diario de indicios e hilos + relaciones, para la interfaz.
@@ -1664,6 +2080,7 @@
         s.stats.lastHelp = narrate(s, s.stats.lastHelp);
       }
     }
+    traceEnsure(s, true);
     return s;
   }
 
@@ -1687,6 +2104,7 @@
     LAST_DAY: LAST_DAY, DAWN_DAY: DAWN_DAY, weatherOf: weatherOf, WEATHERS: WEATHERS,
     know: know, knowLevel: knowLevel, learn: learn, conceal: conceal,
     routeMode: routeMode, routeDirect: routeDirect, routeDay: routeDay, generateRoutePlan: generateRoutePlan,
+    BUILD: BUILD, exportLog: exportLog, auditRoutes: auditRoutes, traceAnomalies: traceAnomalies,
   };
   root.QueVienen4 = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
