@@ -102,33 +102,63 @@
     else if (im) { im.onload = paint; finish(); }
     else finish();
   }
+  // Geometría del bocadillo: se mide el texto real (no se parte por número
+  // de caracteres) y todo —elipse, cola y letras— queda dentro de la viñeta
+  // con margen, en cualquier tamaño. La elipse se estrecha en los extremos,
+  // así que el texto solo puede ocupar su franja central segura (~76 %).
+  function bubbleLayout(ctx, W, H, text) {
+    var margin = Math.max(14, Math.min(30, W * 0.035, H * 0.07));
+    var tailH = Math.max(16, Math.min(34, H * 0.11));
+    var maxW = Math.max(80, W - margin * 2);
+    var maxH = Math.max(48, H - margin * 2 - tailH);
+    var size = Math.max(14, Math.min(30, W * 0.04, H * 0.095));
+    var layout = null;
+    while (size >= 11) {
+      ctx.font = '700 ' + size + 'px "Comic Sans MS", "Segoe Print", cursive';
+      var maxTextW = Math.min(maxW * 0.76, Math.max(130, W * 0.52));
+      var words = String(text).split(/\s+/).filter(Boolean), lines = [], line = '';
+      words.forEach(function (w) {
+        var next = line ? line + ' ' + w : w;
+        if (line && ctx.measureText(next).width > maxTextW) { lines.push(line); line = w; }
+        else line = next;
+      });
+      if (line) lines.push(line);
+      var textW = Math.max.apply(null, lines.map(function (l) { return ctx.measureText(l).width; }));
+      var bw = Math.min(maxW, textW / 0.76 + size * 0.8);
+      var lineH = size * 1.22;
+      var bh = lines.length * lineH + size * 1.05;
+      layout = { x: margin, y: margin, width: bw, height: bh, tailH: tailH,
+        tailY: margin + bh + tailH, lines: lines, size: size, lineH: lineH,
+        margin: margin, textW: textW };
+      if (bh <= maxH && textW <= bw * 0.8) break;
+      size -= 1.5;
+    }
+    // Último recurso en viñetas diminutas: encoge la caja a lo disponible.
+    layout.height = Math.min(layout.height, maxH);
+    layout.tailY = layout.y + layout.height + tailH;
+    return layout;
+  }
   function drawBubble(ctx, W, H, text) {
-    var size = Math.max(15, Math.min(W * 0.034, 24));
-    ctx.font = '700 ' + size + 'px "Comic Sans MS", "Segoe Print", cursive';
-    var words = String(text).split(' '), lines = [], line = '';
-    words.forEach(function (w) {
-      if ((line + ' ' + w).trim().length > 26 && line) { lines.push(line); line = w; }
-      else line = (line + ' ' + w).trim();
-    });
-    if (line) lines.push(line);
-    lines = lines.slice(0, 3);
-    var bw = Math.min(W * 0.62, Math.max.apply(null, lines.map(function (l) { return ctx.measureText(l).width; })) + size * 1.6);
-    var bh = lines.length * size * 1.25 + size * 0.9;
-    var bx = W * 0.05, by = H * 0.06;
+    var b = bubbleLayout(ctx, W, H, text);
     ctx.save();
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#050505'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.ellipse(bx + bw / 2, by + bh / 2, bw / 2, bh / 2, -0.03, 0, Math.PI * 2);
+    ctx.font = '700 ' + b.size + 'px "Comic Sans MS", "Segoe Print", cursive';
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#050505';
+    ctx.lineWidth = Math.max(3, b.size / 6);
+    ctx.beginPath();
+    ctx.ellipse(b.x + b.width / 2, b.y + b.height / 2, b.width / 2, b.height / 2, -0.02, 0, Math.PI * 2);
     ctx.fill(); ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(bx + bw * 0.72, by + bh * 0.92);
-    ctx.lineTo(bx + bw * 0.92, by + bh * 1.45);
-    ctx.lineTo(bx + bw * 0.55, by + bh * 0.98);
+    ctx.moveTo(b.x + b.width * 0.70, b.y + b.height * 0.90);
+    ctx.lineTo(b.x + b.width * 0.90, b.tailY);
+    ctx.lineTo(b.x + b.width * 0.54, b.y + b.height * 0.97);
     ctx.closePath(); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#0a0a0a'; ctx.textAlign = 'center';
-    lines.forEach(function (l, i) { ctx.fillText(l, bx + bw / 2, by + size * 1.15 + i * size * 1.25); });
+    ctx.fillStyle = '#0a0a0a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    var firstY = b.y + b.height / 2 - (b.lines.length - 1) * b.lineH / 2;
+    b.lines.forEach(function (l, i) { ctx.fillText(l, b.x + b.width / 2, firstY + i * b.lineH); });
     ctx.restore();
   }
-  var api = { drawPanel: drawPanel, pickImage: pickImage, ACTOR_IMG: ACTOR_IMG, PLACE_IMG: PLACE_IMG };
+  var api = { drawPanel: drawPanel, pickImage: pickImage, bubbleLayout: bubbleLayout,
+    ACTOR_IMG: ACTOR_IMG, PLACE_IMG: PLACE_IMG };
   root.QueVienenArt = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

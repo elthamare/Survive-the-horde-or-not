@@ -94,12 +94,6 @@
       (state.companion ? ' · 🤝 ' + esc(E.npcName(state, state.companion).split(',')[0]) : '') +
       ' · 🎒 ' + state.items.length + '</span>';
     $('scene-title').textContent = sc.title;
-    var canvas = $('panel');
-    var wrap = $('panel-wrap');
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.round(wrap.clientWidth * dpr);
-    canvas.height = Math.round(wrap.clientHeight * dpr);
-    Art.drawPanel(canvas, sc.art, { phase: phase, seedKey: sc.id + state.day });
     var txt = $('scene-text');
     var sceneKey = sc.id + '|' + state.day + '|' + (sc.outcome || '');
     if (sceneKey !== render._sceneKey) { render._sceneKey = sceneKey; render._textOpen = true; }
@@ -134,6 +128,18 @@
       });
     }
     renderLog();
+    // La viñeta se dibuja tras aplicar texto/opciones: su altura depende de
+    // cuánto ocupe el evento (ampliado ajustado al contenido o encogido),
+    // y medirla antes la dejaba estirada o con el bocadillo recortado.
+    if (render._panelRaf) cancelAnimationFrame(render._panelRaf);
+    render._panelRaf = requestAnimationFrame(function () {
+      render._panelRaf = null;
+      var canvas = $('panel'), wrap = $('panel-wrap');
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.max(1, Math.round(wrap.clientWidth * dpr));
+      canvas.height = Math.max(1, Math.round(wrap.clientHeight * dpr));
+      Art.drawPanel(canvas, sc.art, { phase: phase, seedKey: sc.id + state.day });
+    });
     if (Audio) Audio.ambience({
       daylight: phase === 'noche' ? 0 : phase === 'anochecer' ? 0.25 : 0.8,
       inside: state.place !== 'calle' && state.place !== 'cerco' && state.place !== 'poligono',

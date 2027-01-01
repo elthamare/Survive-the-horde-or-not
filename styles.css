@@ -23,14 +23,17 @@ button{font-family:inherit;cursor:pointer}
 #hudbtns button:active{transform:translate(2px,2px);box-shadow:0 0 0 var(--ink)}
 
 /* Viñeta */
-#panel-wrap{position:relative;flex:0 0 30dvh;min-height:170px}
+/* La viñeta absorbe el espacio sobrante: si el texto del evento es corto
+   (o está encogido), crece ella en vez de dejar hueco muerto en la caja. */
+#panel-wrap{position:relative;flex:1 1 auto;min-height:clamp(120px,24dvh,190px)}
 #panel{width:100%;height:100%;display:block}
 #scene-title{position:absolute;left:10px;bottom:8px;background:var(--blood);color:#fff;
   font-family:"Arial Black",Impact,sans-serif;letter-spacing:.3px;font-weight:bold;font-size:14px;
   padding:3px 10px;transform:rotate(-1.2deg);border:2px solid var(--paper2);max-width:86%}
 
 /* Texto de escena: caja de narración */
-#scene-text{flex:1 1 auto;min-height:64px;overflow-y:auto;margin-top:8px;
+/* Altura ajustada al contenido, con máximo y scroll interno si es largo. */
+#scene-text{flex:0 1 auto;min-height:64px;max-height:min(36dvh,340px);overflow:hidden;margin-top:8px;
   background:var(--paper2);border:3px solid var(--ink);border-radius:3px 12px 4px 14px;
   box-shadow:3px 3px 0 rgba(20,16,12,.85);padding:10px 13px;
   font-size:var(--text-size);line-height:1.5;white-space:pre-wrap}
@@ -185,9 +188,9 @@ button{font-family:inherit;cursor:pointer}
   font-size:12px;letter-spacing:.4px;color:var(--accent);margin-bottom:5px;text-transform:uppercase}
 #scene-text-head .chev{color:var(--blood);white-space:nowrap}
 #scene-text-body{overflow-y:auto;white-space:pre-wrap;flex:1 1 auto;min-height:0}
-#scene-text.compact{flex:0 0 auto}
+#scene-text.compact{flex:0 0 auto;max-height:none}
 #scene-text.compact #scene-text-body{max-height:3.1em;overflow:hidden}
-#app.text-compact #panel-wrap{flex-basis:42dvh}
+/* Encogido el texto, la viñeta (flex:1) crece sola hasta llenar el hueco. */
 #scene-text.fs0{font-size:calc(var(--text-size) - 2px)}
 #scene-text.fs2{font-size:calc(var(--text-size) + 3px)}
 #combat-feedback{min-height:1.5em;text-align:center;font-family:"Arial Black",Impact,sans-serif;

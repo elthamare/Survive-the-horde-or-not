@@ -336,6 +336,14 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   const cssSrc = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
   const indexSrc = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   ok(gameSrc.includes("scene-text').addEventListener('click'"), 'toggle del texto de evento');
+  // evento ampliado ajustado al contenido (sin hueco muerto) y viñeta que
+  // absorbe el sobrante; el canvas se mide tras aplicar el layout
+  ok(/#scene-text\{flex:0 1 auto;[^}]*max-height:min\(36dvh,340px\)/.test(cssSrc),
+    'texto de evento con altura al contenido y máximo');
+  ok(/#panel-wrap\{[^}]*flex:1 1 auto/.test(cssSrc), 'la viñeta crece con el sobrante');
+  ok(!cssSrc.includes('text-compact #panel-wrap{flex-basis:42dvh}'), 'sin altura fija al encoger');
+  ok(gameSrc.includes('requestAnimationFrame') && gameSrc.indexOf('renderLog();') <
+     gameSrc.indexOf('Art.drawPanel(canvas, sc.art'), 'viñeta dibujada tras el layout');
   ok(gameSrc.includes('btn-diary') && indexSrc.includes('btn-diary'), 'diario en la interfaz');
   ok(gameSrc.includes('cuanto más cerca del centro, más sube su medidor'), 'combate explicado en pantalla');
   ok(gameSrc.includes('showFeedback'), 'feedback inmediato de combate');

@@ -58,4 +58,23 @@ function fakeCanvas(w, h) {
   ok(c.calls.texts.some(t => t.includes('CLANC')), 'onomatopeya dibujada');
   ok(c.calls.texts.some(t => t.includes('Eres')), 'bocadillo dibujado');
 }
+// Bocadillo entero dentro de la viñeta, con margen, en todos los tamaños:
+// ni la elipse ni la cola ni las letras pueden tocar el borde.
+{
+  const measureCtx = { font: '', measureText: t => ({ width: String(t).length * 11 }) };
+  const bubbles = ['¿Tú también con lo de las furgonetas?',
+    'Aquí se duerme por turnos. Y se calla por turnos.',
+    'Las campanas son cosa del viento. Del viento.',
+    '…repetimos: eviten la zona del polígono…', '¿Eres tú?'];
+  [[320, 170], [360, 220], [390, 300], [540, 320], [720, 460], [1080, 640], [280, 140]].forEach(([w, h]) => {
+    bubbles.forEach(text => {
+      const b = Art.bubbleLayout(measureCtx, w, h, text);
+      ok(b.x >= b.margin && b.y >= b.margin, `bocadillo con margen sup/izq ${w}x${h}: ${text}`);
+      ok(b.x + b.width <= w - b.margin + 0.01, `bocadillo sin recorte derecho ${w}x${h}: ${text}`);
+      ok(b.tailY <= h - b.margin + 0.01, `cola del bocadillo dentro ${w}x${h}: ${text}`);
+      ok(b.textW <= b.width * 0.8 + 0.01, `letras dentro de la elipse ${w}x${h}: ${text}`);
+      ok(b.lines.join(' ') === text, 'bocadillo sin perder palabras: ' + text);
+    });
+  });
+}
 console.log('art.test.js OK — ' + n + ' comprobaciones');
