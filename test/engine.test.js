@@ -549,6 +549,21 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   ok(!indexSrc2.includes('ring-svg'), 'fuera el anillo único secuencial');
   ok(cssSrc2.includes('.ring-move') && cssSrc2.includes('#meters{display:grid'),
     'arena de círculos por acción');
+  // Modal de combate entero sin desplazamiento: altura completa en flex,
+  // ilustración encogible, medidores horizontales y estado de resultado
+  // compacto (sin explicación, círculos pequeños) con el botón visible.
+  ok(/#combat\{overflow:hidden/.test(cssSrc2), 'combate sin desplazamiento interno');
+  ok(/\.combat-card\{height:100%;display:flex;flex-direction:column;overflow:hidden/.test(cssSrc2),
+    'tarjeta de combate a altura completa en flex');
+  ok(/#combat-panel\{flex:0 1 13dvh;min-height:44px/.test(cssSrc2),
+    'ilustración de combate encogible si falta sitio');
+  ok(/\.meter-btn\{display:grid;grid-template-columns:54px 1fr/.test(cssSrc2),
+    'medidores horizontales compactos');
+  ok(cssSrc2.includes('#combat.combat-done #combat-hint{display:none}'),
+    'al terminar se retira la explicación para que quepa el resultado');
+  ok(gameSrc2.includes("classList.add('combat-done')") &&
+     gameSrc2.includes("classList.remove('hidden', 'combat-done')"),
+    'estado compacto de resultado al acabar el combate');
   ok(!gameSrc2.includes("' acciones</span>'"), 'coste de opción sin cifras');
 }
 

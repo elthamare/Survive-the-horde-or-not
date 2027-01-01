@@ -229,21 +229,20 @@
   function startCombat(c, isPractice) {
     combat = c;
     practice = !!isPractice;
-    $('combat').classList.remove('hidden');
+    $('combat').classList.remove('hidden', 'combat-done');
     $('combat-result').classList.add('hidden');
     $('combat-title').textContent = (practice ? '🥊 Práctica: ' : '🧟 ') + c.enemy;
     var first = practice || !state || !state.flags.combateVisto;
     if (state && !practice) { state.flags.combateVisto = true; save(); }
     $('combat-hint').innerHTML = (first
-      ? '<b>Así funciona:</b> aparecen <b>varios círculos cerrándose a la vez</b>, cada uno en una acción ' +
-        '(empujón, cuerpo a cuerpo, esquiva, huida…). Salen uno tras otro con poca diferencia, así que ' +
-        'tendrás que pulsar repetidamente y elegir a cuál atender. Toca una acción cuando su círculo llegue ' +
-        'al centro: <b>perfecto</b> sube más su medidor, <b>acierto</b> sube, <b>tarde</b> sube un poco, y si un ' +
-        'círculo se cierra sin tocarlo, la amenaza crece. No hace falta atenderlos todos. ' +
-        'Cuando se acaben los círculos se resuelve el combate.'
-      : 'Varios círculos a la vez, cada uno en su acción. Toca la acción cuando su círculo llegue al centro; no hace falta atenderlos todos.');
+      ? '<b>Así funciona:</b> <b>varios círculos cerrándose a la vez</b>, cada uno en su acción. ' +
+        'Tócala cuando llegue al centro: <b>perfecto</b> sube más, <b>tarde</b> un poco; ' +
+        'si se cierra sin tocar, crece la amenaza. No atiendas todos: elige.'
+      : 'Varios círculos a la vez. Toca cada acción cuando su círculo llegue al centro; no hace falta atenderlos todos.');
     $('combat-feedback').textContent = 'Prepárate…';
     $('combat-feedback').className = '';
+    buildMeters();
+    updateMeters();
     var canvas = $('combat-panel');
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(canvas.clientWidth * dpr) || 640;
@@ -251,8 +250,6 @@
     Art.drawPanel(canvas, { place: practice ? 'calle' : state.place, priority: 'peligro', actors: ['zombi'], ono: '¡GRRR!' },
       { phase: practice ? 'noche' : E.phaseOf(state), seedKey: 'combat' + (practice ? 'practice' : state.stats.combates) });
     if (Audio && settings.sound) Audio.groan(0, 0);
-    buildMeters();
-    updateMeters();
     combatStart = performance.now();
     combatLastFrame = combatStart;
     cancelAnimationFrame(combatRaf);
@@ -288,8 +285,7 @@
       if (!b) return;
       b.querySelector('.val').textContent = m.value;
       b.querySelector('.thresholds').textContent =
-        'marca parcial ' + m.partial + ' · total ' + m.total +
-        ' · perfecto +' + m.perPerfect + ', acierto +' + m.perHit + ', tarde +1';
+        'parcial ' + m.partial + ' · total ' + m.total + '\nperfecto +' + m.perPerfect + ' · acierto +' + m.perHit + ' · tarde +1';
       b.querySelector('.fill').style.width = Math.min(100, m.value / m.total * 100) + '%';
       b.querySelector('.mark').style.left = (m.partial / m.total * 100) + '%';
       b.classList.toggle('reached-partial', m.value >= m.partial && m.value < m.total);
@@ -399,6 +395,7 @@
   }
   function finishCombat() {
     cancelAnimationFrame(combatRaf);
+    $('combat').classList.add('combat-done');
     var box = $('combat-result');
     if (practice) {
       var outcomeP = E.combatOutcome(combat);
