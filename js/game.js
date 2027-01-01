@@ -236,9 +236,9 @@
     if (state && !practice) { state.flags.combateVisto = true; save(); }
     $('combat-hint').innerHTML = (first
       ? '<b>Así funciona:</b> <b>varios círculos cerrándose a la vez</b>, cada uno en su acción. ' +
-        'Tócala cuando llegue al centro: <b>perfecto</b> sube más, <b>tarde</b> un poco; ' +
-        'si se cierra sin tocar, crece la amenaza. No atiendas todos: elige.'
-      : 'Varios círculos a la vez. Toca cada acción cuando su círculo llegue al centro; no hace falta atenderlos todos.');
+        'Cuando un círculo entra en la <b>zona verde</b> ya suma: cuanto más cerca del centro, más puntos (hasta +4). ' +
+        'No hace falta ser ultra preciso ni atenderlos todos: elige y suma.'
+      : 'Varios círculos a la vez. En la zona verde ya suma; cerca del centro, más puntos. No hace falta atenderlos todos.');
     $('combat-feedback').textContent = 'Prepárate…';
     $('combat-feedback').className = '';
     buildMeters();
@@ -263,7 +263,7 @@
       b.className = 'meter-btn'; b.dataset.action = id;
       b.setAttribute('aria-label', E.COMBAT_ACTIONS[id].name);
       b.innerHTML =
-        '<span class="ring-zone" aria-hidden="true"><span class="ring-target"></span></span>' +
+        '<span class="ring-zone" aria-hidden="true"><span class="ring-score"></span><span class="ring-target"></span></span>' +
         '<span class="meter-name">' + esc(E.COMBAT_ACTIONS[id].name) + '<span class="val">0</span></span>' +
         '<span class="thresholds"></span>' +
         '<span class="bar"><span class="fill"></span>' +
@@ -285,7 +285,8 @@
       if (!b) return;
       b.querySelector('.val').textContent = m.value;
       b.querySelector('.thresholds').textContent =
-        'parcial ' + m.partial + ' · total ' + m.total + '\nperfecto +' + m.perPerfect + ' · acierto +' + m.perHit + ' · tarde +1';
+        'parcial ' + m.partial + ' · total ' + m.total + '\nhasta +' + combat.timing.maxGain +
+        ' por círculo · cerca ya suma' + (m.bonus ? ' · bonus +' + m.bonus : '');
       b.querySelector('.fill').style.width = Math.min(100, m.value / m.total * 100) + '%';
       b.querySelector('.mark').style.left = (m.partial / m.total * 100) + '%';
       b.classList.toggle('reached-partial', m.value >= m.partial && m.value < m.total);
@@ -337,7 +338,7 @@
       // encogiéndose un poco en la ventana de «tarde».
       var scale = 2.6 - 1.6 * progress;
       ring.style.transform = 'translate(-50%,-50%) scale(' + Math.max(0.55, scale) + ')';
-      ring.classList.toggle('in-window', at - c.targetAt >= -combat.timing.goodWin * 0.75 && at - c.targetAt <= combat.timing.goodWin);
+      ring.classList.toggle('in-window', at - c.targetAt >= -combat.timing.scoreWin && at - c.targetAt <= combat.timing.lateWin);
       ring.classList.toggle('perfect-window', Math.abs(at - c.targetAt) <= combat.timing.perfectWin);
     });
     if (E.combatDone(combat)) { finishCombat(); return; }
@@ -354,7 +355,8 @@
     if (!btn) return;
     btn.classList.remove('flash-perfect', 'flash-good', 'flash-late', 'flash-miss');
     void btn.offsetWidth;
-    btn.classList.add('flash-' + (quality === 'expired' ? 'miss' : quality));
+    btn.classList.add('flash-' + (quality === 'expired' || quality === 'miss' ? 'miss'
+      : quality === 'great' ? 'good' : quality === 'close' ? 'late' : quality));
     setTimeout(function () { btn.classList.remove('flash-perfect', 'flash-good', 'flash-late', 'flash-miss'); }, 260);
   }
   function pressAction(id, btn) {
@@ -384,11 +386,12 @@
       fb.textContent = 'Se cerró el círculo de ' + name.toLowerCase() + ' sin tocarlo: amenaza +1' + tail;
       fb.className = 'miss';
     } else if (quality === 'miss') {
-      fb.textContent = '¡Demasiado pronto! ' + name + ': amenaza +2, miedo +4' + tail;
+      fb.textContent = 'Demasiado pronto, aún no sumaba: ' + name + ' · amenaza +1' + tail;
       fb.className = 'miss';
     } else {
       var m = combat.meters[id];
-      fb.textContent = (quality === 'perfect' ? '¡PERFECTO! ' : quality === 'late' ? 'Tarde, pero entra: ' : '¡Bien! ') +
+      fb.textContent = (quality === 'perfect' ? '¡PERFECTO! ' : quality === 'great' ? '¡Muy bien! '
+          : quality === 'close' ? 'Raspando, pero suma: ' : '¡Bien! ') +
         name + ' +' + gain + ' → ' + m.value + ' (parcial ' + m.partial + ' · total ' + m.total + ')' + tail;
       fb.className = quality === 'perfect' ? 'perfect' : 'good';
     }
@@ -575,8 +578,9 @@
       '<p><b>La gente es gente.</b> Con el dueño dentro no se registra su casa: llama, pide, negocia… o fuerza y asume el precio. ' +
       'Registrar hace ruido y agota los lugares; dar vueltas en círculo mata.</p>' +
       '<p><b>Combate de círculos.</b> Aparecen varios círculos cerrándose a la vez, cada uno en una acción, ' +
-      'saliendo con poca diferencia entre ellos. Toca la acción cuando su círculo llegue al centro: perfecto sube más, ' +
-      'tarde sube un poco y si se cierra sin tocarlo, la amenaza crece. No hace falta atenderlos todos. ' +
+      'saliendo con poca diferencia entre ellos. Cuando un círculo entra en la zona verde ya suma puntos, ' +
+      'y cuantos más cerca del centro lo toques, más suma (hasta +4): no hace falta ser ultra preciso. ' +
+      'Si se cierra sin tocarlo, la amenaza crece un poco. No hace falta atenderlos todos. ' +
       'Cada medidor tiene marca parcial y total; al acabarse los círculos se resuelve la acción principal y, si da, una segunda combinada. ' +
       'Puedes practicarlo desde la portada, sin consecuencias.</p>' +
       '<p><b>Final garantizado.</b> Cinco días y desenlace al amanecer del sexto. El origen es secreto: laboratorio, meteorito o grimorio, cada uno con sus indicios el día 0 y sus vías de final (cura, helicóptero, cruzar el cerco, ritual inverso). Si alguien clave muere, costará más, pero seguirá habiendo salida. El diario 📓 guarda indicios, hilos y relaciones.</p>' +

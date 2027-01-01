@@ -47,9 +47,11 @@ descripciones no salen mecánicas: los números viven en el registro. El **regis
   cerrándose a la vez**, cada uno en una acción (disparo, empujón, cuerpo a
   cuerpo, esquiva, huida…), saliendo con una diferencia pequeña entre ellos
   para tener que pulsar repetidamente y elegir a cuál atender. Cuanto más
-  duro el enemigo, más círculos y más rápido se cierran. Tocar en el centro
-  es perfecto, cerca es acierto, tarde sube un poco y dejar que se cierre
-  sin tocarlo sube la amenaza. No hace falta atenderlos todos: cada medidor
+  duro el enemigo, más círculos y más rápido se cierran. La puntuación es
+  **gradual**: cuando un círculo entra en la zona verde ya suma, y cuanto
+  más cerca del centro lo toques, más puntos (hasta +4); no hace falta ser
+  ultra preciso. Dejar que se cierre sin tocarlo sube un poco la amenaza.
+  No hace falta atenderlos todos: cada medidor
   tiene marca parcial y total, y al acabarse los círculos se resuelve la
   acción principal y, si da, una segunda combinada. En la portada hay un
   botón **«Probar el combate»** para practicar sin consecuencias.

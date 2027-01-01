@@ -234,7 +234,12 @@ button{font-family:inherit;cursor:pointer}
   border:5px solid var(--blood);border-radius:50%;background:radial-gradient(circle,#fff 0 55%,#ffd6d9 56% 100%)}
 .ring-move{position:absolute;left:50%;top:50%;width:44px;height:44px;border:5px dashed var(--ink);
   border-radius:50%;pointer-events:none;will-change:transform}
-.ring-move.in-window{border-color:var(--accent);border-style:solid}
+/* Zona de puntuación: cuando el círculo que se cierra entra en este
+   anillo verde ya suma puntos; hacia el centro, cada vez más. */
+.ring-score{position:absolute;left:50%;top:50%;width:97%;height:97%;transform:translate(-50%,-50%);
+  border:3px dashed var(--sick);border-radius:50%;background:radial-gradient(circle,transparent 58%,rgba(46,204,113,.18) 59%,rgba(46,204,113,.30) 100%);
+  pointer-events:none}
+.ring-move.in-window{border-color:var(--sick);border-style:solid}
 .ring-move.perfect-window{border-color:var(--sick);border-width:7px}
 .meter-name{font-size:16.5px}
 .meter-btn .val{float:right;font-family:"Comic Sans MS",cursive}

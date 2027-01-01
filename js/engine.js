@@ -433,22 +433,49 @@
     // Diferencia pequeña entre círculos: se solapan 3-4 a la vez y hay
     // que pulsar repetidamente, eligiendo a cuál atender.
     var interval = Math.round(clamp(duration * 0.25, 420, 720));
-    var perfectWin = (opts.wideWindow ? 210 : 150) + (hasTag(state, 'ritmo') ? 45 : 0);
-    var goodWin = (opts.wideWindow ? 520 : 380) + (hasTag(state, 'ritmo') ? 60 : 0);
+    // Margen gradual (feedback de Ithmn, 1 ene 2027): no hace falta ser
+    // ultra preciso. Cada círculo suma según lo cerca que esté del momento
+    // exacto al tocarlo, con una curva gaussiana generosa: desde ~0,8 s
+    // antes ya suma algo, razonablemente cerca suma puntos útiles y el
+    // centro da el máximo (+4). Solo tocar muchísimo antes castiga.
+  // Curva calibrada por simulación de perfiles (preciso/normal/torpe):
+  // el jugador normal consigue acción positiva casi siempre y total a
+  // menudo; el torpe rasca parciales; pulsar a lo loco no gana.
+    var ritmo = hasTag(state, 'ritmo');
+    var perfectWin = (opts.wideWindow ? 180 : 140) + (ritmo ? 40 : 0);
+    var sigma = (opts.wideWindow ? 600 : 500) + (ritmo ? 45 : 0);
+    var scoreWin = (opts.wideWindow ? 980 : 820) + (ritmo ? 60 : 0);
+    var lateWin = (opts.wideWindow ? 680 : 540) + (ritmo ? 60 : 0);
     return { count: count, duration: duration, interval: interval,
-      perfectWin: perfectWin, goodWin: goodWin, leadIn: 850 };
+      perfectWin: perfectWin, goodWin: 560, sigma: sigma, scoreWin: scoreWin,
+      lateWin: lateWin, maxGain: 4, leadIn: 850 };
+  }
+  // Puntos de un círculo tocado a distMs del momento exacto (negativo =
+  // antes de que se cierre). Curva gradual y monótona al acercarse:
+  // centro +4, ~250 ms +4, ~450 ms +3, ~600 ms +2, ~800 ms +1.
+  function combatGain(distMs, timing) {
+    if (distMs < -timing.scoreWin) return { gain: 0, quality: 'miss' };
+    if (distMs > timing.lateWin) return { gain: 0, quality: 'expired' };
+    var raw = timing.maxGain * Math.exp(-0.5 * Math.pow(distMs / timing.sigma, 2));
+    var gain = Math.max(1, Math.round(raw));
+    var ad = Math.abs(distMs);
+    var quality = ad <= timing.perfectWin ? 'perfect'
+      : ad <= 320 ? 'great' : ad <= 560 ? 'good' : 'close';
+    return { gain: gain, quality: quality };
   }
   function createCombat(state, spec, opts) {
     var meters = {};
     spec.actions.forEach(function (a) {
-      var perHit = a.perHit || 2, perPerfect = a.perPerfect || 3;
+      // Bonus de objeto/rasgo/compañante: +1 extra cuando el círculo ya
+      // suma bien (≥3), para que ayude sin sustituir al ritmo.
+      var bonus = 0;
       var notes = [];
-      if (a.id === 'cuerpo' && state.items.includes('sarten')) { perHit += 1; notes.push('sartén +1/círculo'); }
-      if (a.id === 'cuerpo' && hasTag(state, 'fuerza')) { perHit += 1; notes.push('fuerza +1/círculo'); }
-      if ((a.id === 'huida' || a.id === 'esquiva') && hasTag(state, 'huida')) { perHit += 1; notes.push('piernas/barrio +1/círculo'); }
-      if (a.id === 'disparo' && hasTag(state, 'ritmo')) { perPerfect += 1; notes.push('ritmo: perfecto +1'); }
-      if (state.companion && (a.id === 'esquiva' || a.id === 'huida')) { perHit += 1; notes.push('acompañante cubre +1/círculo'); }
-      meters[a.id] = { value: 0, partial: a.partial, total: a.total, perHit: perHit, perPerfect: perPerfect, notes: notes };
+      if (a.id === 'cuerpo' && state.items.includes('sarten')) { bonus += 1; notes.push('sartén +1 si sumas bien'); }
+      if (a.id === 'cuerpo' && hasTag(state, 'fuerza')) { bonus += 1; notes.push('fuerza +1 si sumas bien'); }
+      if ((a.id === 'huida' || a.id === 'esquiva') && hasTag(state, 'huida')) { bonus += 1; notes.push('piernas/barrio +1 si sumas bien'); }
+      if (a.id === 'disparo' && hasTag(state, 'ritmo')) { bonus += 1; notes.push('ritmo +1 si sumas bien'); }
+      if (state.companion && (a.id === 'esquiva' || a.id === 'huida')) { bonus += 1; notes.push('acompañante cubre +1 si sumas bien'); }
+      meters[a.id] = { value: 0, partial: a.partial, total: a.total, bonus: bonus, notes: notes };
     });
     var threatThreshold = spec.threatThreshold || 6;
     if (state.fear >= 60) threatThreshold -= 1;
@@ -473,7 +500,7 @@
       var startAt = timing.leadIn + idx * timing.interval;
       return { id: idx, action: action, startAt: startAt,
         targetAt: startAt + timing.duration,
-        expiresAt: startAt + timing.duration + timing.goodWin,
+        expiresAt: startAt + timing.duration + timing.lateWin,
         duration: timing.duration, state: 'pending', quality: null, gain: 0 };
     });
     var combat = {
@@ -489,7 +516,7 @@
       spec.actions.map(function (a) {
         var m = meters[a.id];
         return COMBAT_ACTIONS[a.id].name + ' parcial ' + m.partial + '/total ' + m.total +
-          ' (+' + m.perHit + ' acierto, +' + m.perPerfect + ' perfecto, +1 tarde' +
+          ' (hasta +' + timing.maxGain + ' por círculo según cercanía al centro' +
           (m.notes.length ? '; ' + m.notes.join(', ') : '') + ')';
       }).join(' · ') + '. Amenaza enemiga: umbral ' + threatThreshold + '. Miedo ' + state.fear + '.');
     return combat;
@@ -502,7 +529,8 @@
       return c.state === 'pending' && atMs >= c.startAt && atMs <= c.expiresAt;
     });
   }
-  function applyCircleResult(state, combat, circle, quality) {
+  var QUALITY_LABEL = { perfect: '¡perfecto!', great: 'muy bien', good: 'bien', close: 'raspando, pero suma' };
+  function applyCircleResult(state, combat, circle, quality, baseGain) {
     circle.state = quality === 'expired' ? 'expired' : quality === 'miss' ? 'missed' : 'hit';
     circle.quality = quality;
     combat.pulse++;
@@ -514,16 +542,24 @@
       circle.gain = 0;
       line += 'se cierra sin tocarlo. Amenaza +1 → ' + combat.threat + ', miedo +2 → ' + state.fear + '.';
     } else if (quality === 'miss') {
-      combat.threat += 2;
-      state.fear = clamp(state.fear + 4, 0, 100);
+      // Tocar muchísimo antes ya no es un castigo duro: pierdes el círculo
+      // y la amenaza sube un poco, igual que si lo dejaras pasar.
+      combat.threat += 1;
+      state.fear = clamp(state.fear + 2, 0, 100);
       circle.gain = 0;
-      line += 'demasiado pronto. Amenaza +2 → ' + combat.threat + ', miedo +4 → ' + state.fear + '.';
+      line += 'demasiado pronto, aún no sumaba. Amenaza +1 → ' + combat.threat + ', miedo +2 → ' + state.fear + '.';
     } else {
       var m = combat.meters[circle.action];
-      var gain = quality === 'perfect' ? m.perPerfect : quality === 'good' ? m.perHit : 1;
+      if (baseGain === undefined) {
+        baseGain = quality === 'perfect' ? combat.timing.maxGain
+          : quality === 'great' || quality === 'good' ? 4 : 2;
+      }
+      var gain = baseGain + (baseGain >= 3 ? m.bonus : 0);
       m.value += gain;
       circle.gain = gain;
-      line += (quality === 'perfect' ? '¡perfecto!' : quality === 'good' ? 'acierto' : 'tarde, pero entra') +
+      line += (circle.dist !== undefined && circle.dist !== null
+          ? 'a ' + Math.abs(Math.round(circle.dist)) + ' ms del centro: ' : '') +
+        (QUALITY_LABEL[quality] || quality) +
         ' +' + gain + ' → ' + m.value + ' (parcial ' + m.partial + ', total ' + m.total + ').';
     }
     combat.lastFeedback = { action: circle.action, quality: quality, line: line, gain: circle.gain, circle: circle.id };
@@ -537,11 +573,9 @@
     if (!circle || circle.state !== 'pending') return null;
     if (atMs < circle.startAt) return null;
     var dist = atMs - circle.targetAt;
-    var quality = Math.abs(dist) <= combat.timing.perfectWin ? 'perfect'
-      : Math.abs(dist) <= combat.timing.goodWin * 0.75 ? 'good'
-      : dist > 0 && dist <= combat.timing.goodWin ? 'late'
-      : dist > combat.timing.goodWin ? 'expired' : 'miss';
-    return applyCircleResult(state, combat, circle, quality);
+    circle.dist = dist;
+    var scored = combatGain(dist, combat.timing);
+    return applyCircleResult(state, combat, circle, scored.quality, scored.gain);
   }
   // Tocar una acción: atiende su círculo activo más urgente (el que antes
   // se cierra). Si no hay ninguno activo, no pasa nada.
@@ -569,7 +603,7 @@
     if (!circle) throw new Error('Combate ya resuelto');
     if (actionId && combat.meters[actionId]) circle.action = actionId;
     applyCircleResult(state, combat, circle,
-      !actionId || quality === 'pass' ? 'expired' : quality);
+      !actionId || quality === 'pass' ? 'expired' : quality === 'late' ? 'close' : quality);
     return combat;
   }
   function combatOutcome(combat) {
@@ -704,7 +738,7 @@
     createCombat: createCombat, combatPulse: combatPulse, resolveCombat: resolveCombat,
     combatPressCircle: combatPressCircle, combatPressAction: combatPressAction,
     combatTick: combatTick, combatDone: combatDone, combatActiveAt: combatActiveAt,
-    combatOutcome: combatOutcome, combatTiming: combatTiming,
+    combatOutcome: combatOutcome, combatTiming: combatTiming, combatGain: combatGain,
     CREATION_COUNTS: CREATION_COUNTS, sampleCreation: sampleCreation,
     sleep: sleep, die: die, finish: finish, summary: summary,
     serialize: serialize, deserialize: deserialize, addLog: addLog,

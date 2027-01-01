@@ -204,17 +204,17 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
     winGoto: 'calle', partialGoto: 'calle', loseGoto: 'casa',
   };
   const c = E.createCombat(s, spec);
-  E.combatPulse(s, c, 'empujon', 'good');    // +2
-  E.combatPulse(s, c, 'empujon', 'perfect'); // +3
+  E.combatPulse(s, c, 'empujon', 'good');    // +4 (margen gradual)
+  E.combatPulse(s, c, 'empujon', 'perfect'); // +4
   E.combatPulse(s, c, null, 'pass');         // amenaza +1
-  E.combatPulse(s, c, 'cuerpo', 'good');     // +3 (sartén)
+  E.combatPulse(s, c, 'cuerpo', 'good');     // +4 +1 sartén
   const fear0 = s.fear;
-  E.combatPulse(s, c, 'cuerpo', 'miss');     // amenaza +2, miedo +4
+  E.combatPulse(s, c, 'cuerpo', 'miss');     // amenaza +1, miedo +2
   ok(s.fear > fear0, 'fallar sube el miedo');
-  E.combatPulse(s, c, 'huida', 'good');      // +2
-  E.combatPulse(s, c, 'empujon', 'good');    // 7 total
-  E.combatPulse(s, c, 'huida', 'perfect');   // 5 parcial
-  eq(c.meters.empujon.value, 7, 'empujón llega a total');
+  E.combatPulse(s, c, 'huida', 'good');      // +4
+  E.combatPulse(s, c, 'empujon', 'good');    // total de sobra
+  E.combatPulse(s, c, 'huida', 'perfect');   // +4
+  ok(c.meters.empujon.value >= c.meters.empujon.total, 'empujón llega a total');
   const res = E.resolveCombat(s, c);
   eq(res.outcome.result, 'victoria', 'resolución victoria');
   eq(res.outcome.main.id, 'empujon', 'acción principal empujón');
@@ -468,12 +468,11 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   eq(hit0.quality, 'perfect', 'tocar en el centro es perfecto');
   ok(c.meters[c0.action].value >= 3, 'perfecto sube el medidor de su acción');
   const c1 = c.circles[1];
-  eq(E.combatPressCircle(s, c, c1.id, c1.targetAt + c.timing.perfectWin + 60).quality, 'good',
-    'cerca del centro es acierto');
+  const hit1 = E.combatPressCircle(s, c, c1.id, c1.targetAt + 200);
+  ok(hit1.quality === 'great' && hit1.gain >= 4, 'cerca del centro suma mucho: +' + hit1.gain);
   const c2 = c.circles[2];
-  eq(E.combatPressCircle(s, c, c2.id, c2.targetAt + c.timing.goodWin - 30).quality, 'late',
-    'pasado el centro pero dentro de ventana es tarde');
-  eq(c2.gain, 1, 'tarde sube un poco');
+  const hit2 = E.combatPressCircle(s, c, c2.id, c2.targetAt + 480);
+  ok(hit2.gain >= 2, 'pasado el centro pero dentro del margen suma: +' + hit2.gain);
   const c3 = c.circles[3];
   const threat0 = c.threat;
   eq(E.combatPressCircle(s, c, c3.id, c3.startAt + 10).quality, 'miss', 'demasiado pronto es fallo');
@@ -565,6 +564,53 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
      gameSrc2.includes("classList.remove('hidden', 'combat-done')"),
     'estado compacto de resultado al acabar el combate');
   ok(!gameSrc2.includes("' acciones</span>'"), 'coste de opción sin cifras');
+}
+
+// --- margen gradual de combate (feedback 1 ene 2027: demasiado estricto) ---
+{
+  const s = newState(83);
+  const timing = E.combatTiming(s, { pulses: 8 }, {});
+  // Curva gradual y monótona al acercarse al momento exacto, por ambos lados.
+  const dists = [0, 120, 250, 350, 450, 600, 750];
+  const gains = dists.map(d => E.combatGain(d, timing).gain);
+  ok(gains.every((g, i) => i === 0 || g <= gains[i - 1]), 'puntos monótonos al alejarse: ' + gains.join(','));
+  ok([0, 120, 250, 350, 450].every(d => E.combatGain(-d, timing).gain === E.combatGain(d, timing).gain),
+    'el margen vale antes y después del centro');
+  eq(E.combatGain(0, timing).gain, 4, 'centro exacto: +4');
+  ok(E.combatGain(250, timing).gain >= 4, 'error típico de móvil (250 ms) suma puntos útiles');
+  ok(E.combatGain(450, timing).gain >= 3, 'a 450 ms sigue sumando bien');
+  ok(E.combatGain(-750, timing).gain >= 1, 'raspando el margen por delante suma algo');
+  eq(E.combatGain(-timing.scoreWin - 200, timing).gain, 0, 'muchísimo antes no suma');
+  eq(E.combatGain(-timing.scoreWin - 200, timing).quality, 'miss', 'muchísimo antes es fallo suave');
+  // Jugador normal: atiende los círculos con error típico de móvil
+  // (±200 ms) y consigue acción positiva, con total en su favorita.
+  const spec = { enemy: 'Zombi normal', pulses: 8, noisePlace: 'calle', noise: 2,
+    actions: [{ id: 'empujon', partial: 4, total: 7 }, { id: 'cuerpo', partial: 5, total: 9 },
+      { id: 'esquiva', partial: 4, total: 8 }, { id: 'huida', partial: 4, total: 8 }],
+    winGoto: 'calle', partialGoto: 'calle', loseGoto: 'casa' };
+  const cN = E.createCombat(s, spec);
+  cN.circles.forEach((x, i) => E.combatPressCircle(s, cN, x.id, x.targetAt + (i % 2 ? 200 : -200)));
+  const outN = E.combatOutcome(cN);
+  ok(outN.main && outN.result !== 'derrota', 'jugador normal consigue acción positiva');
+  ok(outN.main.level === 'total', 'jugador normal llega a total en su acción favorita: ' +
+    outN.main.id + ' ' + outN.main.value);
+  eq(cN.threat, 0, 'atender los círculos no genera amenaza');
+  // Jugador torpe: error grande (±520 ms) aún rasca un parcial.
+  const cT = E.createCombat(s, spec);
+  cT.circles.forEach((x, i) => E.combatPressCircle(s, cT, x.id, x.targetAt + (i % 2 ? 520 : -520)));
+  ok(E.combatOutcome(cT).main, 'jugador torpe aún consigue un parcial');
+  // Pulsar a lo loco al salir cada círculo no gana: todo demasiado pronto.
+  const cS = E.createCombat(s, spec);
+  cS.circles.forEach(x => E.combatPressCircle(s, cS, x.id, x.startAt + 30));
+  eq(E.combatOutcome(cS).result, 'derrota', 'pulsar a lo loco desde el primer instante no gana');
+  // La práctica usa la misma curva y la zona de puntuación se ve en pantalla.
+  const gameSrc3 = fs.readFileSync(path.join(__dirname, '..', 'js', 'game.js'), 'utf8');
+  const cssSrc3 = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
+  ok(gameSrc3.includes('ring-score') && cssSrc3.includes('.ring-score'),
+    'zona de puntuación visible alrededor del objetivo');
+  ok(gameSrc3.includes('zona verde') && gameSrc3.includes('No hace falta ser ultra preciso'),
+    'el margen gradual se explica en pantalla');
+  ok(gameSrc3.includes('Raspando, pero suma'), 'feedback con calidad en lenguaje claro');
 }
 
 console.log('engine.test.js OK — ' + n + ' comprobaciones');
