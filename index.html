@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#14100c">
+<meta name="theme-color" content="#0b0e1a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>¡Que vienen! — elige tu propia aventura zombi</title>
-<meta name="description" content="Elige tu propia aventura de supervivencia zombi en cómic de horror: 5 días, un origen secreto, una cura por encontrar y combate por ritmo con medidores.">
+<meta name="description" content="Elige tu propia aventura de supervivencia zombi en cómic de horror: 5 días, un origen secreto (laboratorio, meteorito o grimorio), tres finales y combate por ritmo con medidores.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=41"></head>
+<link rel="stylesheet" href="styles.css?v=42"></head>
 <body>
 <main id="app">
   <header id="hud" class="hidden">
@@ -16,6 +16,7 @@
     <div id="hudbtns">
       <button id="btn-map" aria-label="Mapa de memoria">🗺️</button>
       <button id="btn-inv" aria-label="Mochila">🎒</button>
+      <button id="btn-diary" aria-label="Diario de indicios e hilos">📓</button>
       <button id="btn-sound" aria-label="Sonido">🔊</button>
       <button id="btn-help" aria-label="Ayuda y ajustes">?</button>
     </div>
@@ -26,7 +27,11 @@
     <div id="scene-title"></div>
   </section>
 
-  <section id="scene-text" class="hidden" aria-live="polite"></section>
+  <section id="scene-text" class="hidden" role="button" tabindex="0" aria-expanded="true"
+    aria-label="Texto del evento. Toca para ampliar o encoger">
+    <div id="scene-text-head"><span id="scene-text-kicker">Evento</span><span class="chev" id="scene-text-chev">▾ encoger</span></div>
+    <div id="scene-text-body" aria-live="polite"></div>
+  </section>
   <section id="options" class="hidden"></section>
 
   <section id="log" class="hidden" role="button" tabindex="0" aria-expanded="false"
@@ -47,8 +52,8 @@
     <div class="combat-card">
       <div id="combat-title">🧟 ¡QUE VIENEN!</div>
       <canvas id="combat-panel" aria-label="Viñeta del combate"></canvas>
-      <div id="combat-hint">Pulsa un pulsador cuando el anillo toque el círculo.
-        No hace falta pulsarlos todos: elige dónde gastas tus aciertos.</div>
+      <div id="combat-hint">Pulsa cada acción al ritmo: cuanto más cerca del centro, más sube su medidor. No hace falta pulsarlas todas.</div>
+      <div id="combat-feedback" aria-live="polite"></div>
       <div id="ring-wrap">
         <svg id="ring-svg" viewBox="0 0 200 200" aria-hidden="true">
           <circle id="ring-target" cx="100" cy="100" r="36"></circle>
@@ -62,17 +67,18 @@
   </div>
 
   <div id="cover">
+    <img id="cover-img" alt="">
     <div class="cover-card">
       <div class="cover-kicker">Elige tu propia aventura · Cómic de horror zombi · 5 días</div>
       <h1>¡QUE VIENEN!</h1>
       <div class="story">
-        <p>Es el <b>día 0</b>. La radio se corta a mitad de frase, las furgonetas
-        sin rotular pasan despacio y tu vecino riega plantas ya regadas.
-        Algo ha escapado de la planta de biotecnología. Nadie lo cree todavía.</p>
+        <p>Es el <b>día 0</b>. La radio se corta a mitad de frase, tu vecino riega
+        plantas ya regadas y algo —una fuga, una luz en el cielo, un libro que
+        nadie debió abrir— ha empezado a pudrir la ciudad. Nadie lo cree todavía.</p>
         <p>Tienes <b>cinco días</b>: indicios, brote, cerco militar, fractura y
         cuenta atrás. Al amanecer del sexto, desenlace, lo hayas preparado o no.
-        Hay una <b>cura</b> posible —muestra, datos y alguien que sepa— y siempre
-        habrá una vía para llegar a un final, aunque muera quien no debía.</p>
+        El origen es <b>secreto</b> en cada partida y siempre habrá una vía para
+        llegar a un final: la cura, el helicóptero o cruzar el cerco.</p>
         <p>Lee la escena, elige como una persona y asume las consecuencias:
         con el dueño dentro no se registra su casa; el ruido atrae; la gente
         recuerda. Si un zombi te alcanza, <b>combate por ritmo con medidores</b>:
@@ -95,9 +101,12 @@
     </div>
   </div>
 </main>
-<script src="js/engine.js?v=41"></script>
-<script src="js/content-lab.js?v=41"></script>
-<script src="js/art.js?v=41"></script>
-<script src="js/audio.js?v=41"></script>
-<script src="js/game.js?v=41"></script>
+<script src="js/engine.js?v=42"></script>
+<script src="js/content-lab.js?v=42"></script>
+<script src="js/content-meteorito.js?v=42"></script>
+<script src="js/content-grimorio.js?v=42"></script>
+<script src="js/images.js?v=42"></script>
+<script src="js/art.js?v=42"></script>
+<script src="js/audio.js?v=42"></script>
+<script src="js/game.js?v=42"></script>
 </body></html>

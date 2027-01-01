@@ -2,27 +2,29 @@
 
 **Elige tu propia aventura de supervivencia zombi** en cómic de horror, para web
 (móvil en vertical y PC). Es el **día 0**: la radio se corta a mitad de frase,
-las furgonetas sin rotular pasan despacio y algo ha escapado de la planta de
-biotecnología. Nadie lo cree todavía. Tienes **cinco días** —indicios, brote,
+algo —una fuga de laboratorio, una luz en el cielo o un libro que nadie debió
+abrir— ha empezado a pudrir la ciudad. Nadie lo cree todavía. Tienes **cinco días** —indicios, brote,
 cerco militar, fractura y cuenta atrás— y un desenlace garantizado al amanecer
 del sexto.
 
-**Estado: primera versión jugable del diseño 4.0** (aprobado por Ithmn el 31 de
-diciembre de 2026; sustituye al 3.0 de plano por zonas en la misma URL).
-Diseño completo en [DISENO-4.0.md](DISENO-4.0.md); los diseños 1.0–3.0 quedan
-como historia. Esta versión incluye **un origen completo (laboratorio) y un
-final completo (la cura)** para probar el tono antes de abrir los otros
-orígenes (meteorito y grimorio); el motor ya está preparado para añadirlos
-como archivos de contenido sin reescribir.
+**Estado: diseño 4.0 completo** (aprobado por Ithmn el 31 de diciembre de
+2026; ampliado el 1 de enero de 2027 tras su primera prueba en el móvil).
+Diseño en [DISENO-4.0.md](DISENO-4.0.md); los diseños 1.0–3.0 quedan como
+historia. Incluye los **tres orígenes** —laboratorio, meteorito y grimorio
+maldito—, elegidos en secreto en cada partida, con finales de **cura,
+helicóptero, cruzar el cerco y ritual inverso**, dos vías viables por
+partida y desenlace siempre alcanzable.
 
 ## Cómo jugar
 
 Abre `index.html` servido por HTTP (GitHub Pages o `python3 -m http.server`).
 En móvil se juega **en vertical, a una mano**: arriba, la **viñeta cómic de
-horror** de la escena (tinta, tramado, onomatopeyas, bocadillos; peligro >
-NPC > descubrimiento > estancia); debajo, el **texto**; y **3-5 decisiones**
-como opciones. El **registro 📜** se despliega con un toque y explica las
-mecánicas con números: persuasión y su umbral, miedo, ruido, relojes e hilos.
+horror** de la escena con **ilustraciones generadas** de personajes y lugares
+(tinta gruesa, colores saturados, semitono, onomatopeyas y bocadillos;
+peligro > NPC > descubrimiento > estancia); debajo, el **texto del evento**,
+que se **amplía y encoge con un toque** como el registro; y **3-5
+decisiones**. El **registro 📜** explica las mecánicas con números y el
+**diario 📓** guarda indicios, hilos, vías de final y relaciones con los NPC.
 
 - **Protagonista**: una profesión y dos rasgos con efecto real en opciones,
   persuasión, percepción y combate.
@@ -43,26 +45,29 @@ mecánicas con números: persuasión y su umbral, miedo, ruido, relojes e hilos.
   huida…) cuando el anillo toque el círculo. No hace falta pulsarlos todos:
   cada medidor tiene umbral parcial y total, y al final se resuelve la acción
   principal y, si da, una segunda combinada. Fallar sube miedo y amenaza.
-- **Final garantizado**: la cura necesita muestra o cuaderno, alguien que sepa
-  (Elena, o Lucía por la vía alternativa más cara si Elena muere) y el
-  laboratorio. Si te entretienes, el cerco y la horda fuerzan el desenlace.
-  **Permadeath** con resumen final de tu historia. Guardado local v4
-  (el guardado del 3.0 se retira sin migración).
+- **Final garantizado**: cada origen tiene dos vías viables y alternativa
+  más cara si muere el personaje clave. Si te entretienes, el cerco y la
+  horda fuerzan el desenlace. Tras el brote, llevar demasiado tiempo sin
+  combatir también tiene precio: algo te huele. **Permadeath** con epílogo
+  de decisiones y destino de los NPC. Guardado local v4.
 
-- **PC**: clic o teclas 1-5. Ajustes de texto grande y ventana de ritmo
-  amplia en «?».
+- **PC**: clic o teclas 1-5. Ajustes de tamaño de texto (tres niveles) y
+  ventana de ritmo amplia en «?».
 
 ## Arquitectura
 
 - `js/engine.js` — motor narrativo genérico: estado, banderas, relojes,
   director de escenas-carta, chequeos sociales con números, presión, combate
   por medidores, guardado v4. No sabe nada del laboratorio.
-- `js/content-lab.js` — origen laboratorio como **datos**: NPC, lugares,
-  objetos, escenas y cartas del director. Meteorito y grimorio serán archivos
-  hermanos con la misma forma.
-- `js/art.js` — viñeta cómic horror en canvas por capas: fondo de lugar,
-  personajes entintados con rasgos fijos, luz por fase, tramado/semitono,
-  onomatopeyas, bocadillos y marco irregular.
+- `js/content-lab.js`, `js/content-meteorito.js`, `js/content-grimorio.js` —
+  los tres orígenes como **datos**: NPC, lugares, objetos, escenas y cartas
+  del director, cada uno con su hilo y sus finales.
+- `js/images.js` + `assets/img/*.webp` — 24 paneles cómic generados
+  (personajes con personalidad, zombis, fondos identificables), recortados
+  de cuatro láminas y comprimidos a WebP; embebidos para publicar por
+  snapshot sin binarios sueltos.
+- `js/art.js` — viñeta sobre la ilustración generada: luz por fase,
+  semitono, onomatopeyas, bocadillos y marco irregular de tinta.
 - `js/game.js` — interfaz móvil vertical y combate.
 - `js/audio.js` — WebAudio procedural + gemidos de zombi grabados libres
   (CC0/dominio público, `assets/audio/`, créditos en [CREDITOS.md](CREDITOS.md)).
@@ -72,8 +77,8 @@ mecánicas con números: persuasión y su umbral, miedo, ruido, relojes e hilos.
 ## Tests
 
 ```bash
-node --check js/engine.js && node --check js/content-lab.js && node --check js/art.js && node --check js/audio.js && node --check js/game.js
-node test/engine.test.js   # partida completa hasta la cura por varias rutas, garantía de desenlace si muere Elena, jugador que ignora todo, presión anti-bucle, propiedad social, combate por medidores, fuzz de rutas sin callejones, guardado v4
-node test/art.test.js      # viñeta con canvas simulado: todos los lugares/prioridades/fases dibujan sin explotar
+for f in js/*.js; do node --check "$f"; done
+node test/engine.test.js   # tres orígenes: rutas, garantía de desenlace, muerte de personaje clave, presión, propiedad social, combate, diario, fuzz por origen
+node test/art.test.js      # 24 imágenes generadas, prioridad de ilustración y viñeta en todas las fases
 node test/audio.test.js    # WebAudio simulado: eventos, gemidos presentes, silencio/volumen
 ```

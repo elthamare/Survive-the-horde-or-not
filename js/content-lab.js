@@ -113,6 +113,14 @@
       var o = [];
       var r = registrar(s, 'casa', ['sarten', 'comida', 'vendas'], 'Registrar la cocina y los cajones');
       if (r) o.push(r);
+      if (s.items.includes('radio')) o.push({ id: 'escuchar_radio', label: 'Escuchar la radio: ¿dice algo nuevo?', cost: 1, goto: 'casa',
+        effects: [['log', 'narr', dia(s, [
+          '«…incidente contenido en la planta de biotecnología. No hay riesgo para la población…» La frase se repite grabada. La segunda vez, ni siquiera fingen que es en directo.',
+          '«…permanezcan en sus casas. Repito: permanezcan…» Al fondo de la locución se oye algo que no es una sirena. Cortan la emisión a mitad de palabra.',
+          'Un militar lee un comunicado: cerco sanitario, nadie entra, nadie sale, «por su seguridad». Detrás, alguien grita una pregunta que no se entiende. Fin de la emisión.',
+          'Solo queda una emisora pirata: Sara, leyendo nombres de calles seguras y de gente buscada. Tu barrio sale en las dos listas.',
+          'La radio pirata repite una sola frase: «Mañana al amanecer se decide. Traed lo que tengáis.» Luego, música. Alguien ha puesto música.',
+        ])]] });
       if (s.items.includes('comida')) o.push({ id: 'comer', label: 'Comer algo caliente, como una persona', cost: 1, goto: 'casa',
         effects: [['removeItem', 'comida'], ['tired', -18], ['fear', -8], ['log', 'info', 'Comes despacio. El mundo, un rato, casi parece normal.']] });
       if (s.items.includes('tablones') && !s.flags.casaBarricada) o.push({ id: 'barricar', label: 'Barricar la puerta con tablones', cost: 2, goto: 'casa',
@@ -456,7 +464,7 @@
               ['log', 'narr', '«Pruebas. Claro. Vuelve cuando muerdan a alguien que quieras.» Se va hacia el hospital.']] } },
         { id: 'dejar_elena', label: 'Alejarte: esto te queda grande', cost: 1, goto: 'calle',
           effects: [['flag', 'hablasteElena'], ['place', 'calle'], ['fear', 5],
-            ['log', 'narr', 'Su gorra roja se pierde entre las furgonetas. El hilo de la cura sigue sin ti… de momento. El director de esta historia no te dejará ignorarlo para siempre.']] },
+            ['log', 'narr', 'Su gorra roja se pierde entre las furgonetas. El hilo de la cura sigue sin ti… de momento. Algo te dice que volverá a cruzarse en tu camino, quieras o no.']] },
       ];
     },
   };
@@ -813,6 +821,29 @@
     options: [],
   };
 
+  SCENES.encuentro = {
+    title: '¡Que vienen!', place: 'calle',
+    art: { priority: 'peligro', actors: ['zombi'], ono: '¡GRRR!', bubble: null },
+    text: 'El silencio se rompe por el sitio equivocado: entre dos coches, una figura se incorpora con la lentitud de quien ya no tiene prisa porque ya no tiene nada. Te ha olido. No hay negociación posible con eso; hay medidores, ritmo y piernas.',
+    options: [
+      combatOpt('pelea_encuentro', 'Plantarte: empujar, golpear, esquivar, huir', 0, {
+        enemy: 'Un zombi que te ha olido', pulses: 8, noisePlace: 'calle', noise: 2,
+        actions: [{ id: 'empujon', partial: 4, total: 7 }, { id: 'cuerpo', partial: 5, total: 9 },
+          { id: 'esquiva', partial: 4, total: 7 }, { id: 'huida', partial: 4, total: 8 }],
+        winGoto: '__return__', partialGoto: '__return__', loseGoto: '__return__',
+        winEffects: [['fear', -4], ['log', 'narr', 'Lo dejas atrás, entre los coches, mirando al cielo como si buscara algo. Sigues tu camino.']],
+        partialEffects: [['health', -8], ['fear', 10]],
+        loseEffects: [['health', -16, 'Te alcanzó en la calle.'], ['fear', 14]],
+      }),
+      { id: 'huir_encuentro', label: 'Echar a correr sin mirar atrás', cost: 1, goto: '__return__',
+        check: { label: 'Huida (encuentro)', base: 40, threshold: 56,
+          bonuses: [{ tag: 'huida', value: 16, label: 'piernas/barrio' }, { tag: 'calma', value: 8, label: 'sangre fría' }],
+          successGoto: '__return__', failGoto: '__return__',
+          successEffects: [['fear', 8], ['tired', 10], ['log', 'narr', 'Corres hasta que el gruñido se queda en otra calle. Las piernas, hoy, han hecho su trabajo.']],
+          failEffects: [['health', -12, 'Te agarró de la mochila.'], ['fear', 14], ['log', 'danger', 'Te sueltas dejando media mochila en sus manos. Duele todo menos el orgullo: eso también.']] } },
+    ],
+  };
+
   // ================= DIRECTOR =================
   var DIRECTOR = [
     { id: 'furgonetas', kind: 'por_lo_tanto', once: true, scene: 'beat_furgonetas',
@@ -836,8 +867,13 @@
   ];
 
   E.registerOrigin({
-    id: 'laboratorio', name: 'Laboratorio', accent: '#3fa7ff',
+    id: 'laboratorio', name: 'Laboratorio', accent: '#2470ff',
     startScene: 'inicio', startPlace: 'casa',
     npcs: NPCS, places: PLACES, items: ITEMS, scenes: SCENES, director: DIRECTOR,
+    thread: [['verdad', 'Saber la verdad de la planta'], ['muestra', 'La muestra del patógeno'],
+      ['cuaderno', 'El cuaderno de Elena'], ['cientifica', 'Elena comprometida'],
+      ['alternativa', 'Vía alternativa: Lucía con reactivos'], ['sintetizada', 'Cura sintetizada']],
+    routes: ['La cura: muestra o cuaderno, Elena (o Lucía por la vía cara) y el laboratorio del hospital.',
+      'Cruzar el cerco al amanecer del día 5: posible, amargo y sin cura para los que quedan.'],
   });
 })(typeof window !== 'undefined' ? window : globalThis);

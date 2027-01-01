@@ -60,7 +60,8 @@
 
   function newGame(opts) {
     opts = opts || {};
-    var origin = opts.origin || 'laboratorio';
+    // Origen aleatorio y secreto si no se fuerza (tests): se deduce de la semilla.
+    var origin = opts.origin || Object.keys(ORIGINS)[Math.abs(opts.seed || 1) % Object.keys(ORIGINS).length];
     var def = ORIGINS[origin];
     if (!def) throw new Error('Origen no registrado: ' + origin);
     var profession = opts.profession || 'repartidor';
@@ -79,7 +80,7 @@
       npcs: {}, places: {}, clocks: { infeccion: 0, cerco: 0, horda: 0 },
       companion: null, place: def.startPlace, sceneId: def.startScene, outcome: null, pendingOutcome: null, prevOutcome: null,
       returnTo: null, ending: null, dead: false, finished: false,
-      stats: { ayudaste: [], robaste: [], promesas: [], combates: 0, escenas: 0 },
+      stats: { ayudaste: [], robaste: [], promesas: [], combates: 0, escenas: 0, decisiones: [] }, sinceCombat: 0,
       cure: { verdad: false, muestra: false, cuaderno: false, cientifica: false, alternativa: false, laboratorio: false, sintetizada: false },
       beatsDone: {}, nightPending: false,
     };
@@ -120,7 +121,9 @@
     else if (k === 'npcInfected') { if (state.npcs[ef[1]]) state.npcs[ef[1]].infected = !!ef[2]; }
     else if (k === 'met') { if (state.npcs[ef[1]]) state.npcs[ef[1]].met = true; }
     else if (k === 'companion') setCompanion(state, ef[1]);
-    else if (k === 'cure') { state.cure[ef[1]] = ef.length > 2 ? ef[2] : true; addLog(state, 'mech', 'Hilo de la cura: «' + ef[1] + '» conseguido.'); }
+    else if (k === 'cure') { state.cure[ef[1]] = ef.length > 2 ? ef[2] : true;
+      var th = (originDef(state).thread || []).find(function (x) { return x[0] === ef[1]; });
+      addLog(state, 'mech', 'Hilo principal: «' + (th ? th[1] : ef[1]) + '» conseguido.'); }
     else if (k === 'stat') { var arr = state.stats[ef[1]]; if (Array.isArray(arr) && !arr.includes(ef[2])) arr.push(ef[2]); }
     else if (k === 'log') addLog(state, ef[1], ef[2]);
     else if (k === 'place') { state.place = ef[1]; if (state.places[ef[1]]) state.places[ef[1]].known = true; }
@@ -235,6 +238,7 @@
     state.actionsLeft = Math.max(0, state.actionsLeft - cost);
     state.tired = clamp(state.tired + cost * 3, 0, 100);
     state.clocks.infeccion += cost;
+    state.sinceCombat = (state.sinceCombat || 0) + cost;
     if (state.day >= 2) state.clocks.cerco += cost;
     if (state.actionsLeft <= 0 && !state.finished) state.nightPending = true;
     addLog(state, 'mech', 'Tiempo: −' + cost + ' acción(es); quedan ' + state.actionsLeft + ' hoy. Fase: ' + phaseOf(state) +
@@ -281,6 +285,8 @@
     state.prevOutcome = state.outcome;
     state.outcome = null; state.pendingOutcome = null;
     addLog(state, 'narr', '▸ ' + opt.label);
+    if (!state.stats.decisiones) state.stats.decisiones = [];
+    state.stats.decisiones.push({ day: state.day, label: opt.label });
     var goto = opt.goto;
     if (opt.check) {
       var ok = runCheck(state, opt.check);
@@ -314,6 +320,16 @@
       state.returnTo = goto || state.sceneId;
       state.nightPending = false;
       enterScene(state, 'noche');
+      return { scene: currentScene(state) };
+    }
+    var def = originDef(state);
+    if (state.day >= 1 && state.day < 5 && (state.sinceCombat || 0) >= 12 &&
+        def.scenes.encuentro && goto !== 'encuentro' && goto !== 'noche' &&
+        ['amanecer_final', 'sintesis', 'final_cura', 'final'].indexOf(goto) < 0) {
+      state.returnTo = goto || state.sceneId;
+      state.sinceCombat = 0; // huir también cuenta: sin bucle de encuentros
+      addLog(state, 'danger', 'La calle lleva demasiado rato en silencio. Algo te ha olido: combate.');
+      enterScene(state, 'encuentro');
       return { scene: currentScene(state) };
     }
     var beat = directorIntercept(state);
@@ -377,6 +393,7 @@
       spec: spec, history: [],
     };
     state.stats.combates++;
+    state.sinceCombat = 0;
     addLog(state, 'danger', 'Combate: ' + spec.enemy + ' — ' + spec.pulses + ' pulsos de ritmo. Medidores: ' +
       spec.actions.map(function (a) {
         var m = meters[a.id];
@@ -404,6 +421,8 @@
       line += COMBAT_ACTIONS[actionId].name + ' ' + (quality === 'perfect' ? '¡perfecto!' : 'acierto') +
         ' +' + gain + ' → ' + m.value + ' (parcial ' + m.partial + ', total ' + m.total + ').';
     }
+    combat.lastFeedback = { action: actionId, quality: quality, line: line,
+      gain: actionId && quality !== 'miss' && quality !== 'pass' ? combat.meters[actionId].value : null };
     combat.history.push(line);
     addLog(state, 'mech', line);
     return combat;
@@ -482,6 +501,10 @@
     if (state.stats.robaste.length) lines.push('Robaste o forzaste: ' + state.stats.robaste.join(', ') + '. El barrio lo recuerda.');
     if (state.companion) lines.push('A tu lado, hasta el final: ' + npcName(state, state.companion) + '.');
     lines.push('Indicios del origen que reuniste: ' + state.clues.length + '. Combates: ' + state.stats.combates + '.');
+    lines.push('El origen era: ' + (def.name || state.origin) + '.');
+    var dec = state.stats.decisiones || [];
+    if (dec.length) lines.push('Decisiones que te trajeron aquí: ' +
+      dec.slice(-5).map(function (d) { return 'día ' + d.day + ', «' + d.label + '»'; }).join('; ') + '.');
     Object.keys(def.npcs).forEach(function (id) {
       var n = state.npcs[id];
       if (n.met) lines.push(npcName(state, id) + ': ' + (!n.alive ? 'murió' : n.infected ? 'quedó infectado/a' : 'seguía en pie') +
@@ -490,6 +513,27 @@
     return lines;
   }
 
+  // Diario de indicios e hilos + relaciones, para la interfaz.
+  function diary(state) {
+    var def = originDef(state);
+    var thread = (def.thread || [['verdad','Saber la verdad'],['muestra','La pieza clave'],
+      ['cuaderno','Los datos'],['cientifica','Aliada comprometida'],['alternativa','Vía alternativa'],
+      ['sintetizada','Desenlace preparado']]).map(function (x) {
+        return { key: x[0], label: x[1], done: !!state.cure[x[0]] };
+      });
+    var relations = Object.keys(def.npcs).filter(function (id) { return state.npcs[id].met; })
+      .map(function (id) {
+        var n = state.npcs[id];
+        return { id: id, name: npcName(state, id), trust: n.trust, alive: n.alive,
+          infected: n.infected, companion: state.companion === id,
+          look: def.npcs[id].look || '', fear: def.npcs[id].fear || '' };
+      });
+    return { clues: state.clues.slice(), thread: thread,
+      routes: (Array.isArray(def.routes) ? def.routes : Object.values(def.routes || {})).map(function (r) {
+        return typeof r === 'string' ? r : (r.title ? r.title + ': ' : '') + (r.text || '');
+      }),
+      relations: relations, decisions: (state.stats.decisiones || []).slice(-8) };
+  }
   function serialize(state) { return JSON.stringify(state); }
   function deserialize(json) {
     var s = JSON.parse(json);
@@ -497,6 +541,8 @@
     if (s.outcome === undefined) s.outcome = null;
     if (s.pendingOutcome === undefined) s.pendingOutcome = null;
     if (s.prevOutcome === undefined) s.prevOutcome = null;
+    if (s.sinceCombat === undefined) s.sinceCombat = 0;
+    if (s.stats && !s.stats.decisiones) s.stats.decisiones = [];
     return s;
   }
 
@@ -509,7 +555,7 @@
     sleep: sleep, die: die, finish: finish, summary: summary,
     serialize: serialize, deserialize: deserialize, addLog: addLog,
     applyEffects: applyEffects, hasTag: hasTag, rngNext: rngNext, pick: pick,
-    npcName: npcName, placeName: placeName, itemName: itemName,
+    npcName: npcName, placeName: placeName, itemName: itemName, diary: diary,
   };
   root.QueVienen4 = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

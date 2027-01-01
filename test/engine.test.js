@@ -4,12 +4,14 @@ const fs = require('fs');
 const path = require('path');
 const E = require('../js/engine.js');
 require('../js/content-lab.js');
+require('../js/content-meteorito.js');
+require('../js/content-grimorio.js');
 let n = 0;
 function ok(c, m) { assert(c, m); n++; }
 function eq(a, b, m) { assert.strictEqual(a, b, m + ' (' + a + ' !== ' + b + ')'); n++; }
 
 function newState(seed) {
-  return E.newGame({ seed: seed || 7, profession: 'enfermera', traits: ['negociadora', 'oido_fino'] });
+  return E.newGame({ seed: seed || 7, origin: 'laboratorio', profession: 'enfermera', traits: ['negociadora', 'oido_fino'] });
 }
 function resolveCombatWin(s, combat) {
   const ids = Object.keys(combat.meters);
@@ -20,7 +22,7 @@ function resolveCombatWin(s, combat) {
   }
   return E.resolveCombat(s, combat);
 }
-const SAFE_BEAT = ['dormir', 'ignorar_furgonetas', 'mirar_brote', 'organizar_beat', 'buscar_falta', 'aceptar_sara'];
+const SAFE_BEAT = ['dormir', 'ignorar_furgonetas', 'mirar_brote', 'organizar_beat', 'buscar_falta', 'aceptar_sara', 'pelea_encuentro'];
 function chooseId(s, id) {
   for (let step = 0; step < 12; step++) {
     if (s.finished) throw new Error('partida terminada buscando ' + id);
@@ -293,13 +295,64 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
   ok(sceneIds.size >= 25, 'escenas suficientes: ' + sceneIds.size);
 }
 
+// --- tres orígenes: integridad, diario, encuentro y origen secreto ---
+{
+  ok(Object.keys(E.ORIGINS).sort().join(',') === 'grimorio,laboratorio,meteorito', 'tres orígenes registrados');
+  const seen = new Set();
+  for (let seed = 1; seed <= 30; seed++) {
+    seen.add(E.newGame({ seed, profession: 'enfermera', traits: ['negociadora', 'oido_fino'] }).origin);
+  }
+  ok(seen.size === 3, 'origen aleatorio según semilla: ' + [...seen].join(','));
+  for (const origin of ['laboratorio', 'meteorito', 'grimorio']) {
+    const def = E.ORIGINS[origin];
+    ok(def.thread && def.thread.length >= 5, origin + ' hilo del diario');
+    ok(def.routes && Object.keys(def.routes).length >= 2, origin + ' dos vías de final');
+    ok(def.scenes.encuentro && def.scenes.amanecer_final && def.scenes.final && def.scenes.noche && def.scenes.sintesis,
+      origin + ' escenas obligatorias');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'content-' +
+      (origin === 'laboratorio' ? 'lab' : origin) + '.js'), 'utf8');
+    const sceneIds = new Set([...src.matchAll(/SCENES\.(\w+)\s*=/g)].map(m => m[1]));
+    const gotos = [...src.matchAll(/(?:goto|successGoto|failGoto|winGoto|partialGoto|loseGoto):\s*'(\w+|__return__)'/g)].map(m => m[1]);
+    gotos.forEach(g => ok(g === '__return__' || sceneIds.has(g), origin + ' goto existe: ' + g));
+    ok(!/\b(a|de) el\b/.test(src.replace(/'Ir a ' \+ x\[1\]/g, '')), origin + ' sin contracciones mal hechas');
+    const s = E.newGame({ seed: 5, origin, profession: 'profesora', traits: ['negociadora', 'sangre_fria'] });
+    const d = E.diary(s);
+    ok(d.thread.length >= 5 && d.routes.length >= 2, origin + ' diario con hilo y vías');
+    // encuentro por presión: tras el brote, ~9 acciones sin combate fuerzan uno
+    s.day = 2; s.sinceCombat = 12;
+    const r = E.moveTo(s, def.startPlace === 'casa' ? 'calle' : def.startPlace);
+    ok(s.sceneId === 'encuentro', origin + ' encuentro forzado por presión (escena ' + s.sceneId + ')');
+  }
+  // feedback de combate pulso a pulso
+  const s = newState(21);
+  const combat = E.createCombat(s, { enemy: 'Zombi de prueba', pulses: 3,
+    actions: [{ id: 'empujon', partial: 4, total: 7 }, { id: 'huida', partial: 4, total: 8 }],
+    winGoto: 'calle', loseGoto: 'casa' });
+  E.combatPulse(s, combat, 'empujon', 'perfect');
+  ok(combat.lastFeedback && combat.lastFeedback.quality === 'perfect', 'feedback perfecto registrado');
+  ok(combat.meters.empujon.value >= 3, 'perfecto sube más que acierto');
+  // interfaz: toggle de texto, diario, sin beige
+  const gameSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'game.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
+  const indexSrc = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  ok(gameSrc.includes("scene-text').addEventListener('click'"), 'toggle del texto de evento');
+  ok(gameSrc.includes('btn-diary') && indexSrc.includes('btn-diary'), 'diario en la interfaz');
+  ok(gameSrc.includes('cuanto más cerca del centro, más sube su medidor'), 'combate explicado en pantalla');
+  ok(gameSrc.includes('showFeedback'), 'feedback inmediato de combate');
+  ok(!/#e8dcc0|#f4ecd8|#fff8e6/.test(cssSrc), 'fuera beige años 20');
+  ok(cssSrc.includes('--blood:#e01e26') && cssSrc.includes('--gold:#ffd21f'), 'paleta cómic saturada');
+  ok(indexSrc.includes('content-meteorito.js') && indexSrc.includes('content-grimorio.js') &&
+     indexSrc.includes('images.js'), 'index carga orígenes e imágenes');
+}
+
 // --- fuzz: ninguna ruta se queda sin opciones ni sin final ---
 {
   const profs = Object.keys(E.PROFESSIONS), traits = Object.keys(E.TRAITS);
   let endings = {};
-  for (let seed = 1; seed <= 60; seed++) {
+  for (const origin of ['laboratorio', 'meteorito', 'grimorio'])
+  for (let seed = 1; seed <= 40; seed++) {
     const s = E.newGame({
-      seed: seed * 977 + 13,
+      seed: seed * 977 + 13, origin,
       profession: profs[seed % profs.length],
       traits: [traits[seed % traits.length], traits[(seed + 2) % traits.length]],
     });
@@ -307,7 +360,7 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
     while (!s.finished && guard++ < 400) {
       const sc = E.currentScene(s);
       assert(sc.options.length >= 1 && sc.options.length <= 5,
-        'opciones fuera de rango en ' + sc.id + ' semilla ' + seed + ': ' + sc.options.length);
+        'opciones fuera de rango en ' + origin + '/' + sc.id + ' semilla ' + seed + ': ' + sc.options.length);
       assert(sc.text && sc.text.length > 20, 'texto de escena en ' + sc.id);
       const idx = Math.floor(E.rngNext(s) * sc.options.length);
       const r = E.choose(s, idx);
@@ -321,8 +374,8 @@ assert.throws(() => E.newGame({ profession: 'astronauta', traits: ['negociadora'
         E.resolveCombat(s, r.combat);
       }
     }
-    assert(s.finished && s.ending, 'la semilla ' + seed + ' llega a un final (día ' + s.day + ', escena ' + s.sceneId + ')');
-    endings[s.ending.id] = (endings[s.ending.id] || 0) + 1;
+    assert(s.finished && s.ending, origin + ' semilla ' + seed + ' llega a un final (día ' + s.day + ', escena ' + s.sceneId + ')');
+    endings[origin + ':' + s.ending.id] = (endings[origin + ':' + s.ending.id] || 0) + 1;
     n++;
   }
   console.log('  finales del fuzz:', JSON.stringify(endings));

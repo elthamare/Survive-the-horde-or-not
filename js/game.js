@@ -8,8 +8,9 @@
   var SAVE_KEY = 'que-vienen-4-save';
   var $ = function (id) { return document.getElementById(id); };
   var state = null, combat = null, combatTimer = null, pulseStart = 0, pulseDur = 1500;
-  var settings = { textBig: false, wideWindow: false };
+  var settings = { textSize: 1, wideWindow: false };
   try { Object.assign(settings, JSON.parse(localStorage.getItem('qv4-settings') || '{}')); } catch (e) {}
+  if (settings.textBig) settings.textSize = 2;
   // El guardado 3.0 se retira sin migración.
   try { localStorage.removeItem('que-vienen-3-save'); } catch (e) {}
 
@@ -100,9 +101,16 @@
     canvas.height = Math.round(wrap.clientHeight * dpr);
     Art.drawPanel(canvas, sc.art, { phase: phase, seedKey: sc.id + state.day });
     var txt = $('scene-text');
-    txt.textContent = sc.text;
-    txt.classList.toggle('big', settings.textBig);
-    txt.scrollTop = 0;
+    var sceneKey = sc.id + '|' + state.day + '|' + (sc.outcome || '');
+    if (sceneKey !== render._sceneKey) { render._sceneKey = sceneKey; render._textOpen = true; }
+    $('scene-text-body').textContent = sc.text;
+    $('scene-text-body').scrollTop = 0;
+    $('scene-text-kicker').textContent = 'Evento · ' + sc.title;
+    $('scene-text-chev').textContent = render._textOpen ? '▾ encoger' : '▸ ampliar';
+    txt.classList.toggle('compact', !render._textOpen);
+    txt.setAttribute('aria-expanded', render._textOpen ? 'true' : 'false');
+    txt.className = txt.className.replace(/\bfs[0-2]\b/g, '').trim() + ' fs' + settings.textSize;
+    $('app').classList.toggle('text-compact', !render._textOpen);
     var opts = $('options'); opts.innerHTML = '';
     if (state.finished) {
       var b = document.createElement('button');
@@ -143,6 +151,9 @@
     }).join('');
     if (open) $('log-body').scrollTop = $('log-body').scrollHeight;
   }
+  $('scene-text').addEventListener('click', function () {
+    render._textOpen = !render._textOpen; sfx('puerta'); render();
+  });
   $('log').addEventListener('click', function () {
     $('log').classList.toggle('open'); sfx('puerta'); renderLog();
   });
@@ -157,7 +168,7 @@
     save();
     if (result.combat) startCombat(result.combat);
     else {
-      if (state.finished) sfx(state.ending && state.ending.id === 'cura' ? 'amanecer' : 'muerte');
+      if (state.finished) sfx(state.ending && ['cura','ritual','helicoptero','cerco'].includes(state.ending.id) ? 'amanecer' : 'muerte');
       render();
     }
   }
@@ -177,6 +188,17 @@
     $('combat').classList.remove('hidden');
     $('combat-result').classList.add('hidden');
     $('combat-title').textContent = '🧟 ' + c.enemy;
+    var first = !state.flags.combateVisto;
+    state.flags.combateVisto = true; save();
+    $('combat-hint').innerHTML = (first
+      ? '<b>Así funciona:</b> salen varios pulsadores a la vez —atacar, empujar, esquivar, huir…—. ' +
+        'En cada pulso, toca uno cuando el anillo llegue al círculo: cuanto más cerca del centro, ' +
+        'más sube su medidor (perfecto sube más que acierto; fallar sube la amenaza). ' +
+        'No hace falta pulsarlos todos: elige dónde gastas tus aciertos. ' +
+        'Al acabarse los pulsos se resuelve la acción que haya pasado su marca.'
+      : 'Pulsa cada acción al ritmo: cuanto más cerca del centro, más sube su medidor. No hace falta pulsarlas todas.');
+    $('combat-feedback').textContent = '';
+    $('combat-feedback').className = '';
     var canvas = $('combat-panel');
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(canvas.clientWidth * dpr) || 640;
@@ -196,7 +218,9 @@
       var pct = Math.min(100, m.value / m.total * 100);
       var pPct = Math.min(100, m.partial / m.total * 100);
       b.innerHTML = esc(E.COMBAT_ACTIONS[id].name) +
-        '<span class="val">' + m.value + ' / ' + m.partial + '·' + m.total + '</span>' +
+        '<span class="val">' + m.value + '</span>' +
+        '<span class="thresholds">marca parcial ' + m.partial + ' · marca total ' + m.total +
+        ' · acierto +' + m.perHit + ', perfecto +' + m.perPerfect + '</span>' +
         '<span class="bar"><span class="fill" style="width:' + pct + '%"></span>' +
         '<span class="mark" style="left:' + pPct + '%" title="éxito parcial"></span>' +
         '<span class="mark total" style="left:calc(100% - 5px)" title="éxito total"></span></span>';
@@ -209,6 +233,7 @@
       '<span class="bar"><span class="fill" style="width:' + Math.min(100, combat.threat / combat.threatThreshold * 100) + '%"></span></span>';
     box.appendChild(t);
     $('pulse-count').textContent = Math.min(combat.pulse + 1, combat.pulses) + '/' + combat.pulses;
+    $('combat-feedback').dataset.pulsesLeft = Math.max(0, combat.pulses - combat.pulse);
   }
   function nextPulse() {
     if (!combat) return;
@@ -229,6 +254,7 @@
     combatTimer = setTimeout(function () {
       if (!combat) return;
       E.combatPulse(state, combat, null, 'pass');
+      showFeedback(null, 'pass');
       sfx('latido'); renderMeters(); nextPulse();
     }, pulseDur + 60);
   }
@@ -240,11 +266,26 @@
     var goodWin = settings.wideWindow ? 0.30 : 0.22;
     if (E.hasTag(state, 'ritmo')) goodWin += 0.05;
     var quality = dist <= goodWin * 0.42 ? 'perfect' : dist <= goodWin ? 'good' : 'miss';
+    var beforeVal = combat.meters[id].value;
     E.combatPulse(state, combat, id, quality);
-    btn.classList.add('hit'); vibrate(quality === 'miss' ? 60 : 25);
+    showFeedback(id, quality, combat.meters[id].value - beforeVal);
+    btn.classList.add('hit', 'flash-' + quality); vibrate(quality === 'miss' ? 60 : 25);
     sfx(quality === 'perfect' ? 'perfecto' : quality === 'good' ? 'golpe' : 'fallo');
     renderMeters();
     setTimeout(nextPulse, 130);
+  }
+  function showFeedback(id, quality, gain) {
+    var fb = $('combat-feedback');
+    var left = combat ? Math.max(0, combat.pulses - combat.pulse) : 0;
+    var tail = left ? ' · quedan ' + left + ' pulso(s)' : ' · último pulso';
+    if (quality === 'pass') { fb.textContent = 'Dejas pasar: amenaza +1' + tail; fb.className = 'pass'; }
+    else if (quality === 'miss') { fb.textContent = '¡Fallo! ' + E.COMBAT_ACTIONS[id].name + ' a destiempo: amenaza +2, miedo +4' + tail; fb.className = 'miss'; }
+    else {
+      var m = combat.meters[id];
+      fb.textContent = (quality === 'perfect' ? '¡PERFECTO! ' : '¡Bien! ') + E.COMBAT_ACTIONS[id].name +
+        ' +' + gain + ' → ' + m.value + ' (parcial ' + m.partial + ' · total ' + m.total + ')' + tail;
+      fb.className = quality;
+    }
   }
   function finishCombat() {
     var res = E.resolveCombat(state, combat);
@@ -267,7 +308,7 @@
     if (outcome.result === 'derrota') sfx('fallo'); else sfx('perfecto');
     $('combat-continue').onclick = function () {
       $('combat').classList.add('hidden');
-      if (state.finished) sfx(state.ending && state.ending.id === 'cura' ? 'amanecer' : 'muerte');
+      if (state.finished) sfx(state.ending && ['cura','ritual','helicoptero','cerco'].includes(state.ending.id) ? 'amanecer' : 'muerte');
       render();
     };
   }
@@ -284,19 +325,38 @@
   $('btn-inv').onclick = function () {
     if (!state) return;
     var def = E.ORIGINS[state.origin];
-    var cure = state.cure;
-    var cureLines = [
-      ['verdad', 'Saber la verdad'], ['muestra', 'La muestra'], ['cuaderno', 'El cuaderno de Elena'],
-      ['cientifica', 'Elena comprometida'], ['alternativa', 'Vía alternativa (Lucía)'], ['sintetizada', 'Cura sintetizada'],
-    ].map(function (x) { return (cure[x[0]] ? '☑' : '☐') + ' ' + x[1]; }).join('<br>');
+    var cureLines = E.diary(state).thread.map(function (x) {
+      return (x.done ? '☑' : '☐') + ' ' + esc(x.label);
+    }).join('<br>');
     openModal('🎒 Mochila', (state.items.length
       ? state.items.map(function (id) {
           var it = def.items[id] || { name: id, desc: '' };
           return '<div class="inv-item"><b>' + esc(it.name) + '</b>' + esc(it.desc) + '</div>';
         }).join('')
       : '<p>Vacía. Todo lo que lleves tendrá una mecánica; nada decorativo.</p>') +
-      '<h3>Hilo de la cura</h3><p>' + cureLines + '</p>' +
+      '<h3>Hilo principal</h3><p>' + cureLines + '</p>' +
       '<p><b>Indicios del origen:</b> ' + (state.clues.length ? esc(state.clues.join(' · ')) : 'ninguno todavía') + '</p>');
+  };
+  $('btn-diary').onclick = function () {
+    if (!state) return;
+    var d = E.diary(state);
+    var thread = d.thread.map(function (x) { return (x.done ? '☑' : '☐') + ' ' + esc(x.label); }).join('<br>');
+    var routes = d.routes.length
+      ? '<h3>Vías de final que conoces</h3>' + d.routes.map(function (r) { return '<p>▸ ' + esc(r) + '</p>'; }).join('')
+      : '';
+    var rel = d.relations.length ? d.relations.map(function (r) {
+      return '<div class="rel-item"><b>' + esc(r.name) + (r.companion ? ' 🤝 te acompaña' : '') + '</b>' +
+        esc(r.look) + (r.alive ? (r.infected ? ' · infectado/a' : '') : ' · murió') +
+        (r.fear && r.fear !== '—' ? '<br>Le da miedo: ' + esc(r.fear) : '') +
+        '<span class="trustbar"><span style="width:' + r.trust + '%"></span></span>' +
+        'Confianza ' + r.trust + '/100</div>';
+    }).join('') : '<p>Todavía no conoces a nadie. Sal y habla con la gente.</p>';
+    openModal('📓 Diario', '<h3>Indicios del origen (' + d.clues.length + ')</h3><p>' +
+      (d.clues.length ? esc(d.clues.join(' · ')) : 'Ninguno todavía. El día 0 está lleno de señales.') + '</p>' +
+      '<h3>Qué buscas</h3><p>' + thread + '</p>' + routes +
+      '<h3>Gente que conoces</h3>' + rel +
+      (d.decisions.length ? '<h3>Últimas decisiones</h3><p>' +
+        d.decisions.map(function (x) { return 'Día ' + x.day + ': ' + esc(x.label); }).join('<br>') + '</p>' : ''));
   };
   $('btn-map').onclick = function () {
     if (!state) return;
@@ -320,19 +380,23 @@
       'Registrar hace ruido y agota los lugares; dar vueltas en círculo mata.</p>' +
       '<p><b>Combate por ritmo.</b> Llegan pulsos: pulsa un pulsador cuando el anillo toque el círculo rojo. ' +
       'No hace falta pulsarlos todos. Cada medidor tiene marca de éxito parcial y total; al final se resuelve la acción principal y, si da, una segunda combinada. Fallar sube el miedo y la amenaza.</p>' +
-      '<p><b>Final garantizado.</b> Cinco días y desenlace al amanecer del sexto. La cura necesita muestra o cuaderno, alguien que sepa (Elena, o Lucía por la vía cara) y el laboratorio. Si alguien clave muere, la vía se encarece, no se cierra.</p>' +
-      '<div class="set-row"><b>Texto:</b>' +
-      '<button data-set="textBig" data-val="0" class="' + (!settings.textBig ? 'sel' : '') + '">Normal</button>' +
-      '<button data-set="textBig" data-val="1" class="' + (settings.textBig ? 'sel' : '') + '">Grande</button></div>' +
+      '<p><b>Final garantizado.</b> Cinco días y desenlace al amanecer del sexto. El origen es secreto: laboratorio, meteorito o grimorio, cada uno con sus indicios el día 0 y sus vías de final (cura, helicóptero, cruzar el cerco, ritual inverso). Si alguien clave muere, la vía se encarece, no se cierra. El diario 📓 guarda indicios, hilos y relaciones.</p>' +
+      '<p><b>Texto del evento.</b> Toca el recuadro de texto para encogerlo y ver la viñeta grande; tócalo otra vez para ampliarlo. Igual que el registro 📜.</p>' +
+      '<div class="set-row"><b>Tamaño de texto:</b>' +
+      [0, 1, 2].map(function (v) {
+        return '<button data-set="textSize" data-val="' + v + '" class="' +
+          (settings.textSize === v ? 'sel' : '') + '">' + ['Pequeño', 'Normal', 'Grande'][v] + '</button>';
+      }).join('') + '</div>' +
       '<div class="set-row"><b>Ventana de ritmo:</b>' +
       '<button data-set="wideWindow" data-val="0" class="' + (!settings.wideWindow ? 'sel' : '') + '">Normal</button>' +
       '<button data-set="wideWindow" data-val="1" class="' + (settings.wideWindow ? 'sel' : '') + '">Amplia</button></div>' +
-      '<p>Origen de esta versión: <b>laboratorio</b>, final de cura. Meteorito y grimorio vendrán después; el motor ya está preparado.</p>';
+      '<p>Tres orígenes posibles, uno por partida y en secreto. Lo descubrirás por los indicios del día 0… o por las malas.</p>';
   }
   function bindSettings() {
     $('modal-body').querySelectorAll('[data-set]').forEach(function (b) {
       b.onclick = function () {
-        settings[b.dataset.set] = b.dataset.val === '1';
+        settings[b.dataset.set] = b.dataset.set === 'textSize'
+          ? parseInt(b.dataset.val, 10) : b.dataset.val === '1';
         try { localStorage.setItem('qv4-settings', JSON.stringify(settings)); } catch (e) {}
         openModal('Cómo se juega y ajustes', helpHtml()); bindSettings();
         if (state) render();
@@ -365,6 +429,9 @@
     $('btn-continue').classList.remove('hidden');
     $('btn-continue').textContent = 'Continuar partida (día ' + saved.day + ')';
     $('btn-continue').onclick = function () { sfx('puerta'); startGame(saved); };
+  }
+  if (window.QueVienenImages && window.QueVienenImages.zombi1) {
+    $('cover-img').src = window.QueVienenImages.zombi1;
   }
   renderCreation();
 })();
